@@ -6,29 +6,26 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.github.korurg.ui.Tooltip
 import com.github.korurg.ui.localizedText
 
 @Composable
 fun SidePanel(
     onSettingsClick: () -> Unit,
     onHomeClick: () -> Unit,
-    onSearchClick: () -> Unit
+    onSearchClick: () -> Unit,
+    onTorrentsClick: () -> Unit,
+    torrServerRunning: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var selectedButton by remember { mutableStateOf("home") }
@@ -76,6 +73,19 @@ fun SidePanel(
                 selectedButton = "search"
                 onSearchClick()
             }
+        )
+
+        // The TorrServer button sits right above Settings: see docs/mockups/torrents.html.
+        SidePanelButton(
+            Icons.Default.CloudDownload,
+            localizedText("torrents"),
+            expanded,
+            selected = selectedButton == "torrents",
+            onClick = {
+                selectedButton = "torrents"
+                onTorrentsClick()
+            },
+            indicator = if (torrServerRunning) Color(0xFF81C784) else null,
         )
 
         Spacer(modifier = Modifier.weight(1f))

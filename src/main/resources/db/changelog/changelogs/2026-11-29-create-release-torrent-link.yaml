@@ -1,0 +1,45 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-29-create-release-torrent-link
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: release_torrent
+      changes:
+        - createTable:
+            tableName: release_torrent
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: jackett_release_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_release_torrent_jackett
+                    references: jackett_release(id)
+                    deleteCascade: true
+              - column:
+                  name: torrserver_torrent_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_release_torrent_torrserver
+                    references: torrserver_torrent(id)
+                    deleteCascade: true
+        - createIndex:
+            tableName: release_torrent
+            indexName: ux_release_torrent_pair
+            unique: true
+            columns:
+              - column:
+                  name: jackett_release_id
+              - column:
+                  name: torrserver_torrent_id

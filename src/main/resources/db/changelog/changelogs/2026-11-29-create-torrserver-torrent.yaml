@@ -1,0 +1,54 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-29-create-torrserver-torrent
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: torrserver_torrent
+      changes:
+        - createTable:
+            tableName: torrserver_torrent
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: hash
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: category
+                  type: TEXT
+              - column:
+                  name: size_bytes
+                  type: BIGINT
+              - column:
+                  name: poster
+                  type: TEXT
+              - column:
+                  name: added_at
+                  type: BIGINT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: torrserver_torrent
+            indexName: ux_torrserver_torrent_hash
+            unique: true
+            columns:
+              - column:
+                  name: hash

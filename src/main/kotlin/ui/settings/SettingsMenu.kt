@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 
 private enum class ActiveSettingsMenu {
     GENERAL,
@@ -23,28 +22,28 @@ fun SettingsMenu(
     var activeSettingsMenu by remember { mutableStateOf(ActiveSettingsMenu.GENERAL) }
 
     Row(
-        modifier = Modifier
+        modifier = androidx.compose.ui.Modifier
             .fillMaxHeight()
             .fillMaxWidth()
     ) {
         SidePanel(
             onGeneralSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.GENERAL },
             onAiSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.AI },
-            onJacketSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.JACKET }
+            onJacketSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.JACKET },
+            onTorrServerSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.TORSERVE },
         )
         Column(
-            modifier = Modifier
+            modifier = androidx.compose.ui.Modifier
                 .fillMaxHeight()
-                .fillMaxWidth()
+                .weight(1f)
         ) {
             when (activeSettingsMenu) {
                 ActiveSettingsMenu.GENERAL -> GeneralSettingsMenu(language, onLanguageChange)
                 ActiveSettingsMenu.AI -> TODO()
                 ActiveSettingsMenu.JACKET -> JacketSettingsMenu()
-                ActiveSettingsMenu.TORSERVE -> TODO()
+                ActiveSettingsMenu.TORSERVE -> TorrServerSettingsMenu()
                 ActiveSettingsMenu.PROXY -> TODO()
             }
         }
     }
-
 }

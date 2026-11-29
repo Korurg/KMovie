@@ -4,5 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class AppConfig(
-    val jacketConfig: JackettConfig = JackettConfig()
+    val jacketConfig: JackettConfig = JackettConfig(),
+    val torrServerConfig: TorrServerConfig = TorrServerConfig()
 )
