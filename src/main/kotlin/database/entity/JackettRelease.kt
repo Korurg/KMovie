@@ -4,6 +4,7 @@ import org.babyfish.jimmer.sql.Entity
 import org.babyfish.jimmer.sql.GeneratedValue
 import org.babyfish.jimmer.sql.GenerationType
 import org.babyfish.jimmer.sql.Id
+import org.babyfish.jimmer.sql.Key
 import org.babyfish.jimmer.sql.Table
 
 /**
@@ -11,7 +12,9 @@ import org.babyfish.jimmer.sql.Table
  *
  * [releaseKey] is the deduplication key: the magnet or the .torrent link of the
  * result. Jackett's `guid` is not stable across indexers and is not always present,
- * so the link is used instead.
+ * so the link is used instead. It is marked `@Key` so Jimmer upserts by content
+ * instead of demanding an id: a new release must get a generated id, and the key
+ * must not be written into the row with id 0.
  */
 @Entity
 @Table(name = "jackett_release")
@@ -20,6 +23,7 @@ interface JackettRelease {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
 
+    @Key
     val releaseKey: String
 
     val title: String

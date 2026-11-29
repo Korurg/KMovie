@@ -17,7 +17,11 @@ data class TorrentFile(
 
 private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "avi", "ts", "m4v", "mov", "webm", "wmv", "mpg", "mpeg")
 
+/** Whether the file is something VLC can play as a movie. */
+fun TorrentFile.isVideo(): Boolean =
+    path.substringAfterLast('.', "").lowercase() in VIDEO_EXTENSIONS
+
 /** Picks the video by extension and size, never by [TorrentFile.id]. */
 fun List<TorrentFile>.pickVideo(): TorrentFile? =
-    filter { it.path.substringAfterLast('.', "").lowercase() in VIDEO_EXTENSIONS }
+    filter { it.isVideo() }
         .maxByOrNull { it.length }

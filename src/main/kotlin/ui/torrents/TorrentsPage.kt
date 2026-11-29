@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,16 +46,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.github.korurg.database.WatchProgressRepository
+import com.github.korurg.database.entity.WatchProgress
 import com.github.korurg.torrserver.TorrentAddService
 import com.github.korurg.torrserver.TorrentsController
 import com.github.korurg.torrserver.TorrServerService
 import com.github.korurg.torrserver.domain.AddTorrentResult
 import com.github.korurg.torrserver.api.response.TorrentStatus
 import com.github.korurg.torrserver.domain.TorrServerState
+import com.github.korurg.vlc.domain.PlaybackRequest
+import com.github.korurg.vlc.PlaybackService
 import com.github.korurg.ui.formatSize
 import com.github.korurg.ui.formatSpeed
 import com.github.korurg.ui.localizedText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /** Live torrents of TorrServer: counters, filters, list and forced removal. */
@@ -63,6 +70,8 @@ fun TorrentsPage(
     controller: TorrentsController = koinInject(),
     service: TorrServerService = koinInject(),
     addService: TorrentAddService = koinInject(),
+    playService: PlaybackService = koinInject(),
+    watchProgress: WatchProgressRepository = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
     val torrents by controller.torrents.collectAsState()
@@ -98,6 +107,27 @@ fun TorrentsPage(
     val worstCase = cacheLimit * caching.coerceAtLeast(1)
     val overBudget = storage.freeBytes > 0 && worstCase > storage.freeBytes
     val linked by controller.linked.collectAsState()
+
+    // Resume positions for the visible torrents, refreshed when the set of torrents
+    // changes and when a session ends (the position just watched is the freshest).
+    val activePlayback by playService.active.collectAsState()
+    var progressByHash by remember { mutableStateOf<Map<String, List<WatchProgress>>>(emptyMap()) }
+    val trackedHashes = remember(torrents) {
+        torrents.map { it.hash.lowercase() }.filter { it.isNotBlank() }.distinct()
+    }
+    LaunchedEffect(trackedHashes, activePlayback) {
+        progressByHash = withContext(Dispatchers.IO) {
+            runCatching { watchProgress.byHashes(trackedHashes) }.getOrDefault(emptyMap())
+        }
+    }
+
+    val playbackNotice by playService.notices.collectAsState()
+    LaunchedEffect(playbackNotice) {
+        playbackNotice?.let {
+            notice = it
+            playService.consumeNotice()
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TorrentsHeader(
@@ -186,6 +216,19 @@ fun TorrentsPage(
                         tracker = link?.release?.tracker,
                         quality = link?.release?.quality?.let { qualityLabel(it) },
                         addedAgo = addedAgo(torrent),
+                        progressByPath = progressByHash[torrent.hash.lowercase()]
+                            ?.associate { it.filePath to it.positionSeconds }
+                            .orEmpty(),
+                        onPlay = { file ->
+                            playService.play(
+                                PlaybackRequest(
+                                    torrentHash = torrent.hash,
+                                    filePath = file.path,
+                                    fileIndex = file.id,
+                                    fallbackFile = file,
+                                )
+                            )
+                        },
                         onToggle = {
                             expanded = if (torrent.hash in expanded) {
                                 expanded - torrent.hash
@@ -228,10 +271,21 @@ fun TorrentsPage(
             onAdd = { link, title ->
                 magnetOpen = false
                 scope.launch {
-                    notice = when (val result = addService.addManual(link, title)) {
-                        is AddTorrentResult.Ready -> "torrentAdded"
-                        is AddTorrentResult.NoVideo -> "torrentAddedNoVideo"
-                        is AddTorrentResult.Failed -> result.messageKey
+                    when (val result = addService.addManual(link, title)) {
+                        is AddTorrentResult.Ready -> {
+                            notice = "torrentAdded"
+                            playService.play(
+                                PlaybackRequest(
+                                    torrentHash = result.status.hash,
+                                    filePath = result.video.path,
+                                    fileIndex = result.video.id,
+                                    fallbackFile = result.video,
+                                )
+                            )
+                        }
+
+                        is AddTorrentResult.NoVideo -> notice = "torrentAddedNoVideo"
+                        is AddTorrentResult.Failed -> notice = result.messageKey
                     }
                     controller.refresh()
                     controller.updateStorage()

@@ -19,6 +19,7 @@ import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -36,6 +37,7 @@ class ReleaseTorrentRepositoryTest {
         HikariConfig().apply {
             jdbcUrl = "jdbc:sqlite:${databasePath.absolutePathString()}"
             maximumPoolSize = 1
+            addDataSourceProperty("busy_timeout", "5000")
             connectionInitSql = "PRAGMA foreign_keys = ON"
         }
     )
@@ -79,7 +81,7 @@ class ReleaseTorrentRepositoryTest {
     )
 
     @Test
-    fun `changelog creates the three tables`() {
+    fun `changelog creates the four tables`() {
         val tables = dataSource.connection.use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeQuery("SELECT name FROM sqlite_master WHERE type='table'").use { rows ->
@@ -91,6 +93,7 @@ class ReleaseTorrentRepositoryTest {
         assertTrue("jackett_release" in tables, "tables: $tables")
         assertTrue("torrserver_torrent" in tables, "tables: $tables")
         assertTrue("release_torrent" in tables, "tables: $tables")
+        assertTrue("watch_progress" in tables, "tables: $tables")
     }
 
     @Test
@@ -125,6 +128,36 @@ class ReleaseTorrentRepositoryTest {
         assertEquals(first.id, second.id)
         assertEquals("Dune: Part Two", second.title)
         assertEquals(9, second.seeders)
+        // A new row must receive a generated id, not the default one: an explicitly
+        // specified id = 0 made Jimmer upsert every new release into a single row.
+        assertTrue(first.id > 0, "new release must get a generated id, got ${first.id}")
+    }
+
+    @Test
+    fun `different releases get different rows`() {
+        val first = repository.saveRelease(
+            releaseKey = "magnet:first", title = "First", tracker = null, category = null,
+            sizeBytes = null, quality = null, seeders = null, peers = null,
+            publishedAt = null, releaseLink = null,
+        )
+        val second = repository.saveRelease(
+            releaseKey = "magnet:second", title = "Second", tracker = null, category = null,
+            sizeBytes = null, quality = null, seeders = null, peers = null,
+            publishedAt = null, releaseLink = null,
+        )
+
+        assertNotEquals(first.id, second.id)
+        assertEquals("Second", assertNotNull(repository.byReleaseKey("magnet:second")).title)
+        assertEquals("First", assertNotNull(repository.byReleaseKey("magnet:first")).title)
+    }
+
+    @Test
+    fun `different torrents get different rows`() {
+        val first = repository.saveTorrent(hash = "aaa1", title = "A")
+        val second = repository.saveTorrent(hash = "bbb2", title = "B")
+
+        assertNotEquals(first.id, second.id)
+        assertEquals("B", assertNotNull(repository.byHash("bbb2")).title)
     }
 
     @Test

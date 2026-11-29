@@ -75,7 +75,10 @@ fun SidePanel(
             }
         )
 
-        // The TorrServer button sits right above Settings: see docs/mockups/torrents.html.
+        // Torrents sits right above Settings: the two "services" of the app stay
+        // together at the bottom, apart from navigation.
+        Spacer(modifier = Modifier.weight(1f))
+
         SidePanelButton(
             Icons.Default.CloudDownload,
             localizedText("torrents"),
@@ -87,8 +90,6 @@ fun SidePanel(
             },
             indicator = if (torrServerRunning) Color(0xFF81C784) else null,
         )
-
-        Spacer(modifier = Modifier.weight(1f))
 
         SidePanelButton(
             Icons.Default.Settings,

@@ -1,0 +1,156 @@
+package database
+
+import com.github.korurg.database.WatchProgressRepository
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import liquibase.Contexts
+import liquibase.LabelExpression
+import liquibase.Liquibase
+import liquibase.database.DatabaseFactory
+import liquibase.database.jvm.JdbcConnection
+import liquibase.resource.ClassLoaderResourceAccessor
+import org.babyfish.jimmer.sql.dialect.SQLiteDialect
+import org.babyfish.jimmer.sql.kt.newKSqlClient
+import org.babyfish.jimmer.sql.runtime.ConnectionManager
+import java.nio.file.Files
+import kotlin.io.path.absolutePathString
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Watch history and resume points against the real changelog: one row per file,
+ * a start bumps the counter without moving the playhead, and a finished file resets
+ * the position so the next Watch starts from the beginning.
+ */
+class WatchProgressRepositoryTest {
+
+    private val directory = Files.createTempDirectory("kmovie-watch")
+    private val databasePath = directory.resolve("kmovie.db")
+    private val hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+
+    private val dataSource = HikariDataSource(
+        HikariConfig().apply {
+            jdbcUrl = "jdbc:sqlite:${databasePath.absolutePathString()}"
+            maximumPoolSize = 1
+            addDataSourceProperty("busy_timeout", "5000")
+        }
+    )
+
+    private val repository: WatchProgressRepository
+
+    init {
+        dataSource.connection.use { connection ->
+            val database = DatabaseFactory.getInstance()
+                .findCorrectDatabaseImplementation(JdbcConnection(connection))
+            Liquibase("db/changelog/db.changelog-master.yaml", ClassLoaderResourceAccessor(), database)
+                .use { it.update(Contexts(), LabelExpression()) }
+        }
+        val client = newKSqlClient {
+            setDialect(SQLiteDialect())
+            setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
+        }
+        repository = WatchProgressRepository(client)
+    }
+
+    @AfterTest
+    fun cleanUp() {
+        dataSource.close()
+        directory.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun `there is nothing to resume before the first session`() {
+        assertNull(repository.find(hash, "Sintel.mkv"))
+    }
+
+    @Test
+    fun `marking watched creates the row but keeps the playhead`() {
+        val created = repository.markWatched(hash, "Sintel.mkv", fileIndex = 6)
+
+        assertEquals(true, created.id > 0, "a new row must get a generated id, got ${created.id}")
+        val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
+        assertEquals(1, stored.watchCount)
+        assertEquals(6, stored.fileIndex)
+        assertEquals(0, stored.positionSeconds)
+    }
+
+    @Test
+    fun `saving a position stores it for the same file`() {
+        repository.markWatched(hash, "Sintel.mkv", 6)
+        repository.savePosition(hash, "Sintel.mkv", 6, positionSeconds = 754, durationSeconds = 888, finished = false)
+
+        val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
+        assertEquals(754, stored.positionSeconds)
+        assertEquals(888, stored.durationSeconds)
+        assertEquals(1, stored.watchCount, "saving a position must not count as a new session")
+    }
+
+    @Test
+    fun `a second session keeps one row and bumps the counter`() {
+        repository.markWatched(hash, "Sintel.mkv", 6)
+        repository.savePosition(hash, "Sintel.mkv", 6, 754, 888, finished = false)
+        repository.markWatched(hash, "Sintel.mkv", 6)
+
+        val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
+        assertEquals(2, stored.watchCount)
+        assertEquals(754, stored.positionSeconds, "starting again must not lose the resume point")
+    }
+
+    @Test
+    fun `a finished file resets the position but keeps the duration`() {
+        repository.markWatched(hash, "Sintel.mkv", 6)
+        repository.savePosition(hash, "Sintel.mkv", 6, 880, 888, finished = true)
+
+        val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
+        assertTrue(stored.finished)
+        assertEquals(0, stored.positionSeconds)
+        assertEquals(888, stored.durationSeconds)
+    }
+
+    @Test
+    fun `watching part of a finished film again does not unmark it`() {
+        repository.markWatched(hash, "Sintel.mkv", 6)
+        repository.savePosition(hash, "Sintel.mkv", 6, 880, 888, finished = true)
+        repository.markWatched(hash, "Sintel.mkv", 6)
+        repository.savePosition(hash, "Sintel.mkv", 6, 120, 888, finished = false)
+
+        val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
+        assertTrue(stored.finished)
+        assertEquals(0, stored.positionSeconds)
+        assertEquals(2, stored.watchCount)
+    }
+
+    @Test
+    fun `different files of one torrent are separate rows`() {
+        repository.markWatched(hash, "S01E01.mkv", 1)
+        repository.markWatched(hash, "S01E02.mkv", 2)
+        repository.savePosition(hash, "S01E01.mkv", 1, 100, 3000, finished = false)
+
+        val byHash = repository.byHashes(listOf(hash))
+        assertEquals(2, byHash[hash]?.size)
+        assertEquals(100, byHash[hash]?.first { it.filePath == "S01E01.mkv" }?.positionSeconds)
+    }
+
+    @Test
+    fun `the hash is matched case-insensitively`() {
+        repository.markWatched(hash, "Sintel.mkv", 6)
+
+        assertNotNull(repository.find(hash.uppercase(), "Sintel.mkv"))
+    }
+
+    @Test
+    fun `history is ordered by the last session`() {
+        repository.markWatched(hash, "first.mkv", 1)
+        repository.markWatched(hash, "second.mkv", 2)
+
+        val oldest = assertNotNull(repository.find(hash, "first.mkv"))
+        val newest = assertNotNull(repository.find(hash, "second.mkv"))
+        assertTrue(newest.lastWatchedAt >= oldest.lastWatchedAt)
+
+        assertEquals(listOf("second.mkv", "first.mkv"), repository.history().take(2).map { it.filePath })
+    }
+}

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Eject
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,7 +38,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.korurg.torrserver.domain.TorrentState
+import com.github.korurg.torrserver.api.response.TorrentFile
 import com.github.korurg.torrserver.api.response.TorrentStatus
+import com.github.korurg.torrserver.api.response.isVideo
+import com.github.korurg.ui.formatDuration
 import com.github.korurg.ui.formatSize
 import com.github.korurg.ui.formatSpeed
 import com.github.korurg.ui.localizedText
@@ -65,6 +69,8 @@ fun TorrentCard(
     onToggle: () -> Unit,
     onRemove: () -> Unit,
     onDrop: () -> Unit,
+    progressByPath: Map<String, Int> = emptyMap(),
+    onPlay: (TorrentFile) -> Unit = {},
 ) {
     Surface(
         color = Color(0xFF243342),
@@ -78,7 +84,7 @@ fun TorrentCard(
             TorrentCardHeader(torrent, quality, tracker, addedAgo)
             TorrentProgress(torrent)
             TorrentCardActions(torrent, expanded, onToggle, onRemove, onDrop)
-            if (expanded) QueuedFiles(torrent)
+            if (expanded) QueuedFiles(torrent, progressByPath, onPlay)
         }
     }
 }
@@ -256,7 +262,11 @@ private fun TorrentCardActions(
 }
 
 @Composable
-private fun QueuedFiles(torrent: TorrentStatus) {
+private fun QueuedFiles(
+    torrent: TorrentStatus,
+    progressByPath: Map<String, Int>,
+    onPlay: (TorrentFile) -> Unit,
+) {
     val files = torrent.allFiles
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     if (files.isEmpty()) {
@@ -282,11 +292,27 @@ private fun QueuedFiles(torrent: TorrentStatus) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            progressByPath[file.path]?.takeIf { it > 0 }?.let { seconds ->
+                Text(
+                    text = formatDuration(seconds.toLong()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             Text(
                 text = formatSize(file.length),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (file.isVideo()) {
+                IconButton(onClick = { onPlay(file) }, modifier = Modifier.size(26.dp)) {
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        contentDescription = localizedText("watch"),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
     }
 }

@@ -11,6 +11,7 @@ private enum class ActiveSettingsMenu {
     AI,
     JACKET,
     TORSERVE,
+    VLC,
     PROXY,
 }
 
@@ -31,6 +32,7 @@ fun SettingsMenu(
             onAiSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.AI },
             onJacketSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.JACKET },
             onTorrServerSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.TORSERVE },
+            onVlcSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.VLC },
         )
         Column(
             modifier = androidx.compose.ui.Modifier
@@ -42,6 +44,7 @@ fun SettingsMenu(
                 ActiveSettingsMenu.AI -> TODO()
                 ActiveSettingsMenu.JACKET -> JacketSettingsMenu()
                 ActiveSettingsMenu.TORSERVE -> TorrServerSettingsMenu()
+                ActiveSettingsMenu.VLC -> VlcSettingsMenu()
                 ActiveSettingsMenu.PROXY -> TODO()
             }
         }

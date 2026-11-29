@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +27,7 @@ fun SidePanel(
     onAiSettingsClick: () -> Unit,
     onJacketSettingsClick: () -> Unit,
     onTorrServerSettingsClick: () -> Unit,
+    onVlcSettingsClick: () -> Unit,
 ) {
     var selectedButton by remember { mutableStateOf("generalSettings") }
 
@@ -76,6 +78,15 @@ fun SidePanel(
             onClick = {
                 selectedButton = "torrServerSettings"
                 onTorrServerSettingsClick()
+            }
+        )
+        SidePanelButton(
+            imageVector = Icons.Default.PlayCircle,
+            contentDescription = localizedText("vlcSettings"),
+            selected = selectedButton == "vlcSettings",
+            onClick = {
+                selectedButton = "vlcSettings"
+                onVlcSettingsClick()
             }
         )
     }
