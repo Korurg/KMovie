@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -28,7 +30,9 @@ fun SidePanelButton(
     contentDescription: String,
     expanded: Boolean,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    /** Color of the status dot, e.g. "TorrServer is running". */
+    indicator: Color? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(6.dp)
@@ -62,10 +66,21 @@ fun SidePanelButton(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = imageVector,
-                        contentDescription = contentDescription
-                    )
+                    Box {
+                        Icon(
+                            imageVector = imageVector,
+                            contentDescription = contentDescription
+                        )
+                        if (indicator != null) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(7.dp)
+                                    .background(indicator, CircleShape)
+                            )
+                        }
+                    }
+
                     if (expanded) {
                         Spacer(Modifier.width(8.dp))
                         Text(contentDescription, maxLines = 1)

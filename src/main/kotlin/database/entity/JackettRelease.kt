@@ -1,0 +1,46 @@
+package com.github.korurg.database.entity
+
+import org.babyfish.jimmer.sql.Entity
+import org.babyfish.jimmer.sql.GeneratedValue
+import org.babyfish.jimmer.sql.GenerationType
+import org.babyfish.jimmer.sql.Id
+import org.babyfish.jimmer.sql.Table
+
+/**
+ * A release as Jackett returned it.
+ *
+ * [releaseKey] is the deduplication key: the magnet or the .torrent link of the
+ * result. Jackett's `guid` is not stable across indexers and is not always present,
+ * so the link is used instead.
+ */
+@Entity
+@Table(name = "jackett_release")
+interface JackettRelease {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    val id: Long
+
+    val releaseKey: String
+
+    val title: String
+
+    val tracker: String?
+
+    val category: String?
+
+    val sizeBytes: Long?
+
+    val quality: String?
+
+    val seeders: Int?
+
+    val peers: Int?
+
+    /** Publication date as reported by the tracker, kept as text: formats differ. */
+    val publishedAt: String?
+
+    /** Magnet or .torrent URL the release was added from. */
+    val releaseLink: String?
+
+    val createdAt: Long
+}

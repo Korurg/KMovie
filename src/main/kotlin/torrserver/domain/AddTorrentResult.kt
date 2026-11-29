@@ -1,0 +1,19 @@
+package com.github.korurg.torrserver.domain
+
+import com.github.korurg.torrserver.api.response.TorrentFile
+import com.github.korurg.torrserver.api.response.TorrentStatus
+
+/** Result of adding a search result to TorrServer. Playback itself is not part of this step. */
+sealed interface AddTorrentResult {
+    /** Torrent is in the library, the video file is chosen and the stream URL is ready. */
+    data class Ready(
+        val status: TorrentStatus,
+        val video: TorrentFile,
+        val playUrl: String,
+    ) : AddTorrentResult
+
+    /** Torrent was added, but metadata never arrived or it holds no video file. */
+    data class NoVideo(val status: TorrentStatus?) : AddTorrentResult
+
+    data class Failed(val messageKey: String) : AddTorrentResult
+}

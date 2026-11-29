@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Settings
@@ -24,6 +25,7 @@ fun SidePanel(
     onGeneralSettingsClick: () -> Unit,
     onAiSettingsClick: () -> Unit,
     onJacketSettingsClick: () -> Unit,
+    onTorrServerSettingsClick: () -> Unit,
 ) {
     var selectedButton by remember { mutableStateOf("generalSettings") }
 
@@ -67,7 +69,15 @@ fun SidePanel(
                 onJacketSettingsClick()
             }
         )
+        SidePanelButton(
+            imageVector = Icons.Default.CloudDownload,
+            contentDescription = localizedText("torrServerSettings"),
+            selected = selectedButton == "torrServerSettings",
+            onClick = {
+                selectedButton = "torrServerSettings"
+                onTorrServerSettingsClick()
+            }
+        )
     }
 
 }
-

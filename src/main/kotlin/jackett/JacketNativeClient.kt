@@ -1,6 +1,7 @@
 package com.github.korurg.jackett
 
 import com.github.korurg.configuration.data.RemoteJackettInstance
+import com.github.korurg.jackett.domain.MediaTrack
 import com.github.korurg.jackett.domain.SearchResult
 import com.github.korurg.jackett.domain.SearchResults
 import com.github.korurg.jackett.domain.VideoQuality
@@ -31,17 +32,19 @@ class JacketNativeClient(private val client: HttpClient, private val json: Json)
 }
 
 private fun NativeRelease.toResult(): SearchResult {
-    val videoStreams = ffprobe.orEmpty()
-        .filter { it.codecType.equals("video", true) && !it.codecName.equals("mjpeg", true) }
+    val streams = ffprobe.orEmpty()
+    val videoStreams = streams.filter { it.codecType.equals("video", true) && !it.codecName.equals("mjpeg", true) }
+    val audioStreams = streams.filter { it.codecType.equals("audio", true) }
     val durations = videoStreams.mapNotNull { it.tags?.duration?.let(::parseDurationSeconds) }
     val avg = durations.takeIf { it.isNotEmpty() }?.average()?.toLong()
+    val quality = qualityFromText(title)
+        ?: qualityFromProbe(videoStreams)
+        ?: qualityFromInfo(info)
+        ?: VideoQuality.UNKNOWN
     return SearchResult(
         title = title,
         size = size?.takeIf { it > 0 },
-        quality = qualityFromText(title)
-            ?: qualityFromProbe(videoStreams)
-            ?: qualityFromInfo(info)
-            ?: VideoQuality.UNKNOWN,
+        quality = quality,
         categories = category.orEmpty().map { it.toString() }.ifEmpty { listOfNotNull(categoryDesc) },
         audio = info?.voices.orEmpty().filter { it.isNotBlank() }
             .ifEmpty { languages.orEmpty().filter { it.isNotBlank() } },
@@ -50,8 +53,41 @@ private fun NativeRelease.toResult(): SearchResult {
         peers = peers?.takeIf { it >= 0 }?.toLong(),
         episodeCount = durations.size,
         avgEpisodeSeconds = avg,
-        totalSeconds = durations.sum().takeIf { it > 0 }
+        totalSeconds = durations.sum().takeIf { it > 0 },
+        link = link?.takeIf { it.isNotBlank() },
+        magnetUri = magnetUri?.takeIf { it.isNotBlank() },
+        tracker = tracker?.takeIf { it.isNotBlank() },
+        publishDate = publishDate?.takeIf { it.isNotBlank() },
+        sizeName = info?.sizeName?.takeIf { it.isNotBlank() },
+        originalName = info?.originalname?.takeIf { it.isNotBlank() },
+        releaseYear = info?.relased?.takeIf { it > 1900 },
+        videoCodec = videoStreams.firstOrNull()?.codecName,
+        resolution = videoStreams.firstOrNull()?.let { stream ->
+            val w = stream.width
+            val h = stream.height
+            if (w != null && h != null) "${w}×$h" else null
+        },
+        videoTracks = videoStreams.map { it.toMediaTrack(qualityLabelOf(quality)) },
+        audioTracks = audioStreams.map { it.toMediaTrack(null) },
     )
+}
+
+private fun NativeProbeStream.toMediaTrack(fallbackTitle: String?): MediaTrack = MediaTrack(
+    kind = codecType.orEmpty(),
+    codec = codecName?.takeIf { it.isNotBlank() },
+    language = tags?.language?.takeIf { it.isNotBlank() },
+    title = tags?.title?.takeIf { it.isNotBlank() } ?: fallbackTitle,
+    width = width,
+    height = height,
+    channels = channels,
+    durationSeconds = tags?.duration?.let(::parseDurationSeconds),
+)
+
+private fun qualityLabelOf(quality: VideoQuality): String? = when (quality) {
+    VideoQuality.P720 -> "720p"
+    VideoQuality.P1080 -> "1080p"
+    VideoQuality.P2160 -> "2160p"
+    VideoQuality.UNKNOWN -> null
 }
 
 private fun qualityFromText(text: String?): VideoQuality? {

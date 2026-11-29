@@ -1,0 +1,47 @@
+package com.github.korurg.ui.torrents
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.github.korurg.torrserver.domain.TorrentState
+import com.github.korurg.torrserver.api.response.TorrentStatus
+import com.github.korurg.ui.localizedText
+
+/** Colored label with the torrent state. */
+@Composable
+fun StateBadge(torrent: TorrentStatus) {
+    val (label, color) = when (torrent.state) {
+        TorrentState.WORKING -> if ((torrent.progress ?: 0f) >= STATE_COMPLETE) {
+            localizedText("torrentStateSeeding") to Color(0xFF81C784)
+        } else {
+            localizedText("torrentStateDownloading") to Color(0xFF64B5F6)
+        }
+
+        TorrentState.GETTING_INFO, TorrentState.ADDED ->
+            localizedText("torrentStateMetadata") to Color(0xFFF1C40F)
+
+        TorrentState.PRELOAD -> localizedText("torrentStatePreload") to Color(0xFF64B5F6)
+        TorrentState.CLOSED -> localizedText("torrentStateError") to MaterialTheme.colorScheme.error
+        TorrentState.IN_DB ->
+            localizedText("torrentStateInDb") to MaterialTheme.colorScheme.onSurfaceVariant
+
+        TorrentState.UNKNOWN -> torrent.statString to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(color = color.copy(alpha = 0.16f), shape = RoundedCornerShape(6.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = color,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
+}
+
+private const val STATE_COMPLETE = 0.999f

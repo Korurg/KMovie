@@ -1,0 +1,66 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-29-create-jackett-release
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: jackett_release
+      changes:
+        - createTable:
+            tableName: jackett_release
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: release_key
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tracker
+                  type: TEXT
+              - column:
+                  name: category
+                  type: TEXT
+              - column:
+                  name: size_bytes
+                  type: BIGINT
+              - column:
+                  name: quality
+                  type: TEXT
+              - column:
+                  name: seeders
+                  type: INTEGER
+              - column:
+                  name: peers
+                  type: INTEGER
+              - column:
+                  name: published_at
+                  type: TEXT
+              - column:
+                  name: release_link
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: jackett_release
+            indexName: ux_jackett_release_key
+            unique: true
+            columns:
+              - column:
+                  name: release_key
