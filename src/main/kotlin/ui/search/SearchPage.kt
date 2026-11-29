@@ -47,6 +47,8 @@ import com.github.korurg.jackett.SearchService
 import com.github.korurg.jackett.domain.SearchResult
 import com.github.korurg.torrserver.TorrentAddService
 import com.github.korurg.torrserver.domain.AddTorrentResult
+import com.github.korurg.vlc.domain.PlaybackRequest
+import com.github.korurg.vlc.PlaybackService
 import com.github.korurg.ui.localizedText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -63,6 +65,7 @@ fun SearchPage(
     state: SearchState = koinInject(),
     service: SearchService = koinInject(),
     addService: TorrentAddService = koinInject(),
+    playService: PlaybackService = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
     // Seeded from the applied query: after returning from Settings the local
@@ -128,11 +131,32 @@ fun SearchPage(
     fun watch(result: SearchResult) {
         if (result.torrentLink == null) return
         scope.launch {
-            state.notice = when (val outcome = addService.addAndResolve(result)) {
-                is AddTorrentResult.Ready -> "torrentAdded"
-                is AddTorrentResult.NoVideo -> "torrentAddedNoVideo"
-                is AddTorrentResult.Failed -> outcome.messageKey
+            when (val outcome = addService.addAndResolve(result)) {
+                is AddTorrentResult.Ready -> {
+                    state.notice = "watching"
+                    playService.play(
+                        PlaybackRequest(
+                            torrentHash = outcome.status.hash,
+                            filePath = outcome.video.path,
+                            fileIndex = outcome.video.id,
+                            fallbackFile = outcome.video,
+                        )
+                    )
+                }
+
+                is AddTorrentResult.NoVideo -> state.notice = "torrentAddedNoVideo"
+                is AddTorrentResult.Failed -> state.notice = outcome.messageKey
             }
+        }
+    }
+
+    // A failed playback (VLC missing, stream not ready) is reported through the same
+    // notice row the search already uses.
+    val playbackNotice by playService.notices.collectAsState()
+    LaunchedEffect(playbackNotice) {
+        playbackNotice?.let {
+            state.notice = it
+            playService.consumeNotice()
         }
     }
 

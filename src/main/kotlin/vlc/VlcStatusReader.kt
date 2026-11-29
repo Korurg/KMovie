@@ -1,0 +1,38 @@
+package com.github.korurg.vlc
+
+import com.github.korurg.vlc.domain.VlcStatus
+import com.github.korurg.vlc.domain.parseVlcStatus
+import io.github.oshai.kotlinlogging.KotlinLogging
+import java.net.URI
+import java.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
+
+private val logger = KotlinLogging.logger {}
+
+/**
+ * Reads the playhead out of VLC's own HTTP interface.
+ *
+ * The interface is protected with a password that [VlcCommandBuilder] generates per
+ * launch, and the user name is empty: that is the scheme VLC accepts.
+ */
+object VlcStatusReader {
+
+    suspend fun read(url: String, password: String): VlcStatus? = withContext(Dispatchers.IO) {
+        val body = runInterruptible {
+            runCatching {
+                val connection = URI(url).toURL().openConnection().apply {
+                    connectTimeout = 2_000
+                    readTimeout = 2_000
+                    setRequestProperty(
+                        "Authorization",
+                        "Basic " + Base64.getEncoder().encodeToString(":$password".toByteArray())
+                    )
+                }
+                connection.getInputStream().bufferedReader().use { it.readText() }
+            }.onFailure { logger.debug(it) { "vlc: status read failed" } }.getOrNull()
+        }
+        body?.let { parseVlcStatus(it) }
+    }
+}

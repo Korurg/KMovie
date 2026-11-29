@@ -54,7 +54,7 @@ class LiquibaseIdempotencyTest {
         val ids = appliedIds()
         val pattern = Regex("""\d{4}-\d{2}-\d{2}-[a-z0-9-]+""")
 
-        assertEquals(3, ids.size, "expected three changesets, got $ids")
+        assertEquals(4, ids.size, "expected four changesets, got $ids")
         ids.forEach { id ->
             assertTrue(pattern.matches(id), "changeset id does not follow yyyy-mm-dd-description: $id")
         }

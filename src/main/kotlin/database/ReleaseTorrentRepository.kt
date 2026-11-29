@@ -12,12 +12,6 @@ import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.eq
 import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
 
-/** A torrent row joined with the release it came from, for the torrents screen. */
-data class LinkedTorrent(
-    val torrent: TorrServerTorrent,
-    val release: JackettRelease,
-)
-
 /**
  * Stores releases, TorrServer torrents and the link between them.
  *
@@ -42,7 +36,6 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
     ): JackettRelease {
         val existing = byReleaseKey(releaseKey)
         val draft = JackettRelease {
-            id = existing?.id ?: 0
             this.releaseKey = releaseKey
             this.title = title
             this.tracker = tracker
@@ -69,7 +62,6 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
     ): TorrServerTorrent {
         val existing = byHash(hash)
         val draft = com.github.korurg.database.entity.TorrServerTorrent {
-            id = existing?.id ?: 0
             this.hash = hash.lowercase()
             this.title = title
             this.category = category ?: existing?.category

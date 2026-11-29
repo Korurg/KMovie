@@ -1,0 +1,99 @@
+package com.github.korurg.vlc
+
+import com.github.korurg.vlc.domain.Playhead
+import com.github.korurg.vlc.domain.VlcLaunch
+import com.github.korurg.vlc.domain.VlcStatus
+import io.github.oshai.kotlinlogging.KotlinLogging
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+
+private val logger = KotlinLogging.logger {}
+
+/**
+ * One running player: a child VLC process and the tracking of its playhead.
+ *
+ * The process is owned here, not by the caller, so it can always be shut down — on a
+ * new Watch, when the film ends, and on application exit. Nothing here touches the
+ * database: the playhead is handed to [storage], which keeps it testable.
+ */
+class PlaybackSession(
+    private val launch: VlcLaunch,
+    private val process: Process,
+    initial: Playhead,
+    private val storage: suspend (Playhead) -> Unit,
+    private val statusOf: suspend () -> VlcStatus? = {
+        VlcStatusReader.read(launch.statusUrl(), launch.httpPassword)
+    },
+    private val pollIntervalMs: Long = PlaybackTiming.POLL_INTERVAL_MS,
+    private val persistEveryMs: Long = PlaybackTiming.PERSIST_INTERVAL_MS,
+    private val maxFailures: Int = PlaybackTiming.MAX_FAILURES,
+) {
+    /** Latest known playhead; safe to read from another thread. */
+    @Volatile
+    var playhead: Playhead = initial
+        private set
+
+    val isRunning: Boolean get() = process.isAlive
+
+    /**
+     * Follows the playhead until the player exits, tracking gives up, or [scope] is
+     * cancelled. The last state is always handed to [storage], even on cancellation:
+     * that is what makes closing the application lose nothing.
+     */
+    suspend fun track(scope: CoroutineScope) {
+        var failures = 0
+        var lastPersistedAt = 0L
+
+        while (process.isAlive && scope.isActive) {
+            delay(pollIntervalMs)
+            val status = statusOf()
+            if (status == null) {
+                // The interface is slow to bind at start and gone at exit; a run of
+                // failures ends tracking, but the player itself is left alone.
+                if (++failures >= maxFailures) {
+                    logger.info { "vlc: status interface stopped answering, tracking ends" }
+                    break
+                }
+                continue
+            }
+            failures = 0
+            playhead = nextPlayhead(playhead, status)
+            if (System.currentTimeMillis() - lastPersistedAt >= persistEveryMs) {
+                store()
+                lastPersistedAt = System.currentTimeMillis()
+            }
+        }
+        // A read right at the end still knows the position a user saw a moment ago.
+        if (failures == 0 && process.isAlive) {
+            statusOf()?.let { playhead = nextPlayhead(playhead, it) }
+        }
+        withContext(NonCancellable) { store() }
+        logger.info { "vlc: session ended at ${playhead.position}s (finished=${playhead.finished})" }
+    }
+
+    /** Writes the current playhead through [storage]; failures never break playback. */
+    suspend fun store() {
+        runCatching { storage(playhead) }
+            .onFailure { logger.warn(it) { "database: cannot save watch position" } }
+    }
+
+    /**
+     * Shuts the player down: SIGTERM first, so VLC flushes its own state, then a hard
+     * kill if it ignores the signal. Safe to call more than once.
+     */
+    fun stop() {
+        if (!process.isAlive) return
+        logger.info { "vlc: stopping the player" }
+        process.destroy()
+        runCatching {
+            if (!process.waitFor(PlaybackTiming.STOP_GRACE_SECONDS, TimeUnit.SECONDS)) {
+                logger.warn { "vlc: player ignored SIGTERM, killing it" }
+                process.destroyForcibly()
+            }
+        }.onFailure { logger.debug(it) { "vlc: cannot wait for the player to exit" } }
+    }
+}

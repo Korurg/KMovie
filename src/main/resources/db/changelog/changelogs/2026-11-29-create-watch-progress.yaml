@@ -1,0 +1,85 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-29-create-watch-progress
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: watch_progress
+      changes:
+        - createTable:
+            tableName: watch_progress
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: torrent_hash
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_path
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_index
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: position_seconds
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: duration_seconds
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: finished
+                  type: BOOLEAN
+                  constraints:
+                    nullable: false
+                    defaultValueBoolean: false
+              - column:
+                  name: watch_count
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: first_watched_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_watched_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: watch_progress
+            indexName: ux_watch_progress_file
+            unique: true
+            columns:
+              - column:
+                  name: torrent_hash
+              - column:
+                  name: file_path
+        - createIndex:
+            tableName: watch_progress
+            indexName: ix_watch_progress_last
+            columns:
+              - column:
+                  name: last_watched_at
