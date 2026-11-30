@@ -1,0 +1,56 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-29-create-tmdb-release
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: tmdb_release
+      changes:
+        - createTable:
+            tableName: tmdb_release
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_release_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: jackett_release_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_release_jackett
+                    references: jackett_release(id)
+                    deleteCascade: true
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_release
+            indexName: ux_tmdb_release_title
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: jackett_release_id
+        - createIndex:
+            tableName: tmdb_release
+            indexName: ix_tmdb_release_jackett
+            columns:
+              - column:
+                  name: jackett_release_id

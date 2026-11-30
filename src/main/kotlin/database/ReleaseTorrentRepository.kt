@@ -3,11 +3,13 @@ package com.github.korurg.database
 import com.github.korurg.database.entity.JackettRelease
 import com.github.korurg.database.entity.ReleaseTorrentLink
 import com.github.korurg.database.entity.TorrServerTorrent
+import com.github.korurg.database.domain.TorrentWithRelease
 import com.github.korurg.database.entity.hash
 import com.github.korurg.database.entity.id
-import com.github.korurg.database.entity.jackettReleaseId
+import com.github.korurg.database.entity.jackettRelease
 import com.github.korurg.database.entity.releaseKey
-import com.github.korurg.database.entity.torrServerTorrentId
+import com.github.korurg.database.entity.torrServerTorrent
+import com.github.korurg.shared.video.VideoQuality
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.eq
 import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
@@ -17,7 +19,9 @@ import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
  *
  * Deduplication is by content: a release by its link, a torrent by its infohash.
  * Pressing Watch twice on the same result updates the row instead of adding a
- * second one.
+ * second one. A torrent joined with its release is expressed as a pair of entities
+ * (see [linkedByHashes]), not as a third DTO: [ReleaseTorrentLink] already holds both
+ * sides as real associations.
  */
 class ReleaseTorrentRepository(private val sql: KSqlClient) {
 
@@ -28,7 +32,7 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
         tracker: String?,
         category: String?,
         sizeBytes: Long?,
-        quality: String?,
+        quality: VideoQuality?,
         seeders: Int?,
         peers: Int?,
         publishedAt: String?,
@@ -61,7 +65,7 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
         addedAt: Long? = null,
     ): TorrServerTorrent {
         val existing = byHash(hash)
-        val draft = com.github.korurg.database.entity.TorrServerTorrent {
+        val draft = TorrServerTorrent {
             this.hash = hash.lowercase()
             this.title = title
             this.category = category ?: existing?.category
@@ -76,15 +80,15 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
     /** Links a release to a torrent; calling it twice keeps a single link. */
     fun link(release: JackettRelease, torrent: TorrServerTorrent) {
         val exists = sql.createQuery(ReleaseTorrentLink::class) {
-            where(table.jackettReleaseId eq release.id)
-            where(table.torrServerTorrentId eq torrent.id)
+            where(table.jackettRelease.id eq release.id)
+            where(table.torrServerTorrent.id eq torrent.id)
             select(table)
         }.fetchOneOrNull() != null
         if (exists) return
         sql.save(
             ReleaseTorrentLink {
-                jackettReleaseId = release.id
-                torrServerTorrentId = torrent.id
+                jackettRelease { id = release.id }
+                torrServerTorrent { id = torrent.id }
             }
         )
     }
@@ -103,30 +107,50 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
      * Torrents joined with their release, keyed by infohash. Used by the torrents
      * screen to show what TorrServer itself does not know: tracker and quality.
      */
-    fun linkedByHashes(hashes: Collection<String>): Map<String, LinkedTorrent> {
+    fun linkedByHashes(hashes: Collection<String>): Map<String, TorrentWithRelease> {
+        if (hashes.isEmpty()) return emptyMap()
+        val released = releasesByHashes(hashes)
+        if (released.isEmpty()) return emptyMap()
+        val torrents = sql.createQuery(TorrServerTorrent::class) {
+            where(table.hash valueIn released.keys)
+            select(table)
+        }.execute().associateBy { it.hash }
+        return released.mapNotNull { (hash, list) ->
+            val torrent = torrents[hash] ?: return@mapNotNull null
+            hash to TorrentWithRelease(torrent, list.first())
+        }.toMap()
+    }
+
+    /**
+     * Every release behind each torrent, keyed by infohash.
+     *
+     * One torrent can be reached through several releases (the same file offered by
+     * different trackers), and only one of them may carry the TMDB link. The home
+     * screen needs all of them to find a poster, while [linkedByHashes] deliberately
+     * picks a single release to show in the torrent list.
+     */
+    fun releasesByHashes(hashes: Collection<String>): Map<String, List<JackettRelease>> {
         if (hashes.isEmpty()) return emptyMap()
         val normalized = hashes.map { it.lowercase() }.toSet()
-
         val torrents = sql.createQuery(TorrServerTorrent::class) {
             where(table.hash valueIn normalized)
             select(table)
         }.execute()
         if (torrents.isEmpty()) return emptyMap()
-
         val links = sql.createQuery(ReleaseTorrentLink::class) {
-            where(table.torrServerTorrentId valueIn torrents.map { it.id })
+            where(table.torrServerTorrent.id valueIn torrents.map { it.id })
             select(table)
         }.execute()
         if (links.isEmpty()) return emptyMap()
         val releases = sql.createQuery(JackettRelease::class) {
-            where(table.id valueIn links.map { it.jackettReleaseId })
+            where(table.id valueIn links.map { it.jackettRelease.id }.distinct())
             select(table)
         }.execute().associateBy { it.id }
-
-        return torrents.mapNotNull { torrent ->
-            val link = links.firstOrNull { it.torrServerTorrentId == torrent.id } ?: return@mapNotNull null
-            val release = releases[link.jackettReleaseId] ?: return@mapNotNull null
-            torrent.hash to LinkedTorrent(torrent, release)
-        }.toMap()
+        val hashById = torrents.associate { it.id to it.hash }
+        return links.mapNotNull { link ->
+            val hash = hashById[link.torrServerTorrent.id] ?: return@mapNotNull null
+            val release = releases[link.jackettRelease.id] ?: return@mapNotNull null
+            hash to release
+        }.groupBy({ it.first }, { it.second })
     }
 }

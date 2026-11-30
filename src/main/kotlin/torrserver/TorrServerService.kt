@@ -2,17 +2,18 @@ package com.github.korurg.torrserver
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.data.TorrServerConfig
-import com.github.korurg.torrserver.client.DockerCli
+import com.github.korurg.docker.DockerCli
+import com.github.korurg.docker.domain.ContainerSnapshot
+import com.github.korurg.docker.domain.ContainerSpec
+import com.github.korurg.docker.domain.MountPoint
+import com.github.korurg.docker.domain.TorrServerContainer
+import com.github.korurg.docker.exception.DockerCommandException
+import com.github.korurg.docker.exception.DockerUnavailableException
 import com.github.korurg.torrserver.client.TorrServerClient
-import com.github.korurg.torrserver.docker.ContainerSnapshot
-import com.github.korurg.torrserver.docker.ContainerSpec
-import com.github.korurg.torrserver.docker.MountPoint
 import com.github.korurg.torrserver.domain.StorageInfo
 import com.github.korurg.torrserver.api.response.TorrentStatus
 import com.github.korurg.torrserver.api.response.TorrServerSettings
 import com.github.korurg.torrserver.domain.TorrServerState
-import com.github.korurg.torrserver.exception.DockerCommandException
-import com.github.korurg.torrserver.exception.DockerUnavailableException
 import com.github.korurg.torrserver.exception.TorrServerUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
@@ -87,7 +88,7 @@ class TorrServerService(
         if (!stopped.compareAndSet(false, true)) return
         if (!config.manageContainer) return
         runCatching {
-            runBlocking { docker.stop(TorrServerConfig.CONTAINER_NAME) }
+            runBlocking { docker.stop(TorrServerContainer.NAME) }
         }.onFailure { logger.warn(it) { "torrserver: cannot stop container on exit" } }
     }
 
@@ -99,7 +100,7 @@ class TorrServerService(
             val problem = docker.unavailableReason()
             return@withContext failed(problem?.messageKey ?: "dockerUnavailable", problem?.detail)
         }
-        val snapshot = docker.inspect(TorrServerConfig.CONTAINER_NAME)
+        val snapshot = docker.inspect(TorrServerContainer.NAME)
         if (snapshot != null && !snapshot.managedByKm) {
             return@withContext failed("torrServerNameTaken")
         }
@@ -115,7 +116,7 @@ class TorrServerService(
         if (snapshot == null || containerDrifted(snapshot, cfg)) {
             if (snapshot != null) {
                 preparing("torrServerRecreating")
-                docker.remove(TorrServerConfig.CONTAINER_NAME)
+                docker.remove(TorrServerContainer.NAME)
             }
             ensureImage(cfg.image)
             prepareDirectories(cfg)
@@ -123,7 +124,7 @@ class TorrServerService(
             docker.run(containerSpec(cfg))
         } else if (!snapshot.running) {
             preparing("torrServerStarting")
-            docker.start(TorrServerConfig.CONTAINER_NAME)
+            docker.start(TorrServerContainer.NAME)
         } else {
             // The container survived a previous run: adopt it instead of recreating.
             preparing("torrServerConnecting")
@@ -144,9 +145,9 @@ class TorrServerService(
     /** Recreates the container after the image, port or folders changed. */
     suspend fun restartContainer(): TorrServerState = withContext(Dispatchers.IO) {
         if (!config.manageContainer) return@withContext attachExternal()
-        docker.inspect(TorrServerConfig.CONTAINER_NAME)
+        docker.inspect(TorrServerContainer.NAME)
             ?.takeIf { it.managedByKm }
-            ?.let { docker.remove(TorrServerConfig.CONTAINER_NAME) }
+            ?.let { docker.remove(TorrServerContainer.NAME) }
         _state.value = TorrServerState.Idle
         ensureRunning()
     }
@@ -167,7 +168,7 @@ class TorrServerService(
      * hammers the disk. Free space is a cheap file-system call.
      */
     suspend fun storageInfo(torrents: List<TorrentStatus>): StorageInfo = withContext(Dispatchers.IO) {
-        val cachePath = Path.of(resolveHostPath(config.cachePath))
+        val cachePath = Path.of(configuration.paths.resolve(config.cachePath))
         // The cache directory may not exist yet, so ask the file system about the
         // nearest existing ancestor instead.
         val store: FileStore? = runCatching { Files.getFileStore(nearestExisting(cachePath)) }.getOrNull()
@@ -198,21 +199,31 @@ class TorrServerService(
     }
 
     private fun containerSpec(cfg: TorrServerConfig) = ContainerSpec(
-        name = TorrServerConfig.CONTAINER_NAME,
+        name = TorrServerContainer.NAME,
         image = cfg.image,
         port = cfg.port,
-        configPathOnHost = resolveHostPath(cfg.configPath),
+        configPathOnHost = configuration.paths.resolve(cfg.configPath),
         configPathInContainer = CONFIG_IN_CONTAINER,
-        cachePathOnHost = resolveHostPath(cfg.cachePath),
+        cachePathOnHost = configuration.paths.resolve(cfg.cachePath),
         cachePathInContainer = CACHE_IN_CONTAINER,
     )
 
     /** A meaningful difference from the running container: image, port or mounts. */
     private fun containerDrifted(snapshot: ContainerSnapshot, cfg: TorrServerConfig): Boolean =
         snapshot.image != cfg.image ||
-            !snapshot.portBindings.contains("127.0.0.1:${cfg.port}:${cfg.port}") ||
-            !snapshot.mountPoints.contains(MountPoint(resolveHostPath(cfg.configPath), CONFIG_IN_CONTAINER)) ||
-            !snapshot.mountPoints.contains(MountPoint(resolveHostPath(cfg.cachePath), CACHE_IN_CONTAINER))
+                !snapshot.portBindings.contains("127.0.0.1:${cfg.port}:${cfg.port}") ||
+                !snapshot.mountPoints.contains(
+                    MountPoint(
+                        configuration.paths.resolve(cfg.configPath),
+                        CONFIG_IN_CONTAINER
+                    )
+                ) ||
+                !snapshot.mountPoints.contains(
+                    MountPoint(
+                        configuration.paths.resolve(cfg.cachePath),
+                        CACHE_IN_CONTAINER
+                    )
+                )
 
     private suspend fun ensureImage(image: String) {
         if (docker.imagePresent(image)) return
@@ -225,7 +236,7 @@ class TorrServerService(
 
     private fun prepareDirectories(cfg: TorrServerConfig) {
         listOf(cfg.cachePath, cfg.configPath).forEach { raw ->
-            val dir = File(resolveHostPath(raw))
+            val dir = File(configuration.paths.resolve(raw))
             if (!dir.exists() && !dir.mkdirs()) {
                 throw DockerUnavailableException("cannot create directory ${dir.path}")
             }
@@ -251,7 +262,7 @@ class TorrServerService(
             }
             delay(1_000)
         }
-        val logs = runCatching { docker.logs(TorrServerConfig.CONTAINER_NAME) }.getOrDefault("")
+        val logs = runCatching { docker.logs(TorrServerContainer.NAME) }.getOrDefault("")
         logger.warn { "torrserver did not become ready in time: $logs" }
         return failed("torrServerStartTimeout", logs.lineSequence().lastOrNull { it.isNotBlank() })
     }
@@ -292,7 +303,7 @@ fun desiredServerSettings(cfg: TorrServerConfig): TorrServerSettings = TorrServe
  */
 fun torrServerRequiresContainerRecreate(before: TorrServerConfig, after: TorrServerConfig): Boolean =
     after.image != before.image ||
-        after.port != before.port ||
-        after.cachePath != before.cachePath ||
-        after.configPath != before.configPath ||
-        after.manageContainer != before.manageContainer
+            after.port != before.port ||
+            after.cachePath != before.cachePath ||
+            after.configPath != before.configPath ||
+            after.manageContainer != before.manageContainer

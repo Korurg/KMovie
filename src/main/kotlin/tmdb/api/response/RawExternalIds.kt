@@ -1,0 +1,11 @@
+package com.github.korurg.tmdb.api.response
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** `external_ids` of a title: the ids other services know it by. */
+@Serializable
+data class RawExternalIds(
+    @SerialName("imdb_id") val imdbId: String? = null,
+    @SerialName("tvdb_id") val tvdbId: Long? = null,
+)

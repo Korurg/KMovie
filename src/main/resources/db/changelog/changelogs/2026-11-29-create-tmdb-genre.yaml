@@ -1,0 +1,51 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-29-create-tmdb-genre
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: tmdb_genre
+      changes:
+        - createTable:
+            tableName: tmdb_genre
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: language
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: genre_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: media
+                  type: TEXT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_genre
+            indexName: ux_tmdb_genre_key
+            unique: true
+            columns:
+              - column:
+                  name: language
+              - column:
+                  name: media
+              - column:
+                  name: genre_id

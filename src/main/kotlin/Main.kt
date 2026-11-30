@@ -2,6 +2,7 @@ package com.github.korurg
 
 import androidx.compose.ui.window.application
 import com.github.korurg.di.*
+import com.github.korurg.tmdb.TmdbGenreLoader
 import com.github.korurg.torrserver.TorrentCleanupService
 import com.github.korurg.torrserver.TorrServerService
 import com.github.korurg.vlc.PlaybackService
@@ -22,14 +23,18 @@ object Main {
                 httpClientModule(),
                 jackettModule(),
                 torrServerModule(),
-                playerModule()
+                playerModule(),
+                tmdbModule(),
             )
         }
         val torrServer = getKoin().get<TorrServerService>()
         val cleanup = getKoin().get<TorrentCleanupService>()
         val playback = getKoin().get<PlaybackService>()
+        val genres = getKoin().get<TmdbGenreLoader>()
         torrServer.startWithShutdownHook()
         cleanup.start()
+        // Genres for the search screen; a configured key loads them on first start.
+        genres.refreshInBackground()
         // VLC is a child process: a SIGTERM from outside the window (IDE stop, kill)
         // must take it down too, and the `finally` below is skipped on that path.
         Runtime.getRuntime().addShutdownHook(

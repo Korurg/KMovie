@@ -13,14 +13,26 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.korurg.ui.localizedText
 
+/** Keys of the navigation items; [selected] is one of them. */
+const val HOME_KEY = "home"
+const val SEARCH_KEY = "search"
+const val TORRENTS_KEY = "torrents"
+const val SETTINGS_KEY = "settings"
+
 @Composable
 fun SidePanel(
+    /** Key of the screen that is open right now; the panel only reflects it. */
+    selected: String,
     onSettingsClick: () -> Unit,
     onHomeClick: () -> Unit,
     onSearchClick: () -> Unit,
@@ -28,7 +40,6 @@ fun SidePanel(
     torrServerRunning: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var selectedButton by remember { mutableStateOf("home") }
     val panelWidth by animateDpAsState(
         targetValue = if (expanded) 200.dp else 52.dp,
         label = "sidePanelWidth"
@@ -57,22 +68,16 @@ fun SidePanel(
             Icons.Default.Home,
             localizedText("home"),
             expanded,
-            selected = selectedButton == "home",
-            onClick = {
-                selectedButton = "home"
-                onHomeClick.invoke()
-            }
+            selected = selected == HOME_KEY,
+            onClick = onHomeClick
         )
 
         SidePanelButton(
             Icons.Default.Search,
             localizedText("search"),
             expanded,
-            selected = selectedButton == "search",
-            onClick = {
-                selectedButton = "search"
-                onSearchClick()
-            }
+            selected = selected == SEARCH_KEY,
+            onClick = onSearchClick
         )
 
         // Torrents sits right above Settings: the two "services" of the app stay
@@ -83,11 +88,8 @@ fun SidePanel(
             Icons.Default.CloudDownload,
             localizedText("torrents"),
             expanded,
-            selected = selectedButton == "torrents",
-            onClick = {
-                selectedButton = "torrents"
-                onTorrentsClick()
-            },
+            selected = selected == TORRENTS_KEY,
+            onClick = onTorrentsClick,
             indicator = if (torrServerRunning) Color(0xFF81C784) else null,
         )
 
@@ -95,11 +97,8 @@ fun SidePanel(
             Icons.Default.Settings,
             localizedText("settings"),
             expanded,
-            selected = selectedButton == "settings",
-            onClick = {
-                selectedButton = "settings"
-                onSettingsClick.invoke()
-            }
+            selected = selected == SETTINGS_KEY,
+            onClick = onSettingsClick
         )
 
     }

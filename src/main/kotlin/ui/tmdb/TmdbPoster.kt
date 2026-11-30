@@ -1,0 +1,89 @@
+package com.github.korurg.ui.tmdb
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.github.korurg.tmdb.posters.TmdbPosterCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
+
+/**
+ * A TMDB poster, served from the on-disk cache.
+ *
+ * The cache download is a coroutine, but the compose of a list happens per frame, so
+ * the image is loaded once per path through [LaunchedEffect] and the previous frame's
+ * image stays visible until the new one is ready. A missing poster keeps the mockup's
+ * gradient placeholder rather than leaving a hole in the grid.
+ */
+@Composable
+fun TmdbPoster(
+    posterPath: String?,
+    fallbackText: String?,
+    modifier: Modifier = Modifier,
+    size: String = "w342",
+    cache: TmdbPosterCache = koinInject(),
+) {
+    var image by remember(posterPath, size) { mutableStateOf<ImageBitmap?>(null) }
+    var failed by remember(posterPath, size) { mutableStateOf(false) }
+
+    LaunchedEffect(posterPath, size) {
+        if (posterPath.isNullOrBlank()) return@LaunchedEffect
+        val file = cache.file(posterPath, size)
+        if (file == null) {
+            failed = true
+            return@LaunchedEffect
+        }
+        image = withContext(Dispatchers.IO) {
+            PosterImages.load(file.toString())?.toComposeImageBitmap()
+        }
+        failed = image == null
+    }
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(
+                Brush.linearGradient(listOf(Color(0xFF33536A), Color(0xFF1E3040)))
+            ),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        val bitmap = image
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = fallbackText,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Text(
+                text = fallbackText?.take(4).orEmpty(),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = if (failed) 0.7f else 0.4f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+    }
+}

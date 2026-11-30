@@ -3,7 +3,6 @@ package torrserver
 import com.github.korurg.configuration.data.TorrServerConfig
 import com.github.korurg.torrserver.desiredServerSettings
 import com.github.korurg.torrserver.api.response.TorrServerSettings
-import com.github.korurg.torrserver.resolveHostPath
 import com.github.korurg.torrserver.torrServerRequiresContainerRecreate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -61,15 +60,6 @@ class TorrServerSettingsTest {
         assertTrue(current.differsFrom(desired.copy(CacheSize = 20)))
         assertTrue(current.differsFrom(desired.copy(DisableUpload = true)))
         assertFalse(current.differsFrom(desired.copy(PreloadCache = 50)))
-    }
-
-    @Test
-    fun `paths expand home and stay absolute`() {
-        val home = System.getProperty("user.home")
-
-        assertEquals("$home/.kmovie/torrserver/cache", resolveHostPath("~/.kmovie/torrserver/cache"))
-        assertEquals(home, resolveHostPath("~"))
-        assertTrue(resolveHostPath("relative/path").startsWith("/"))
     }
 
     @Test

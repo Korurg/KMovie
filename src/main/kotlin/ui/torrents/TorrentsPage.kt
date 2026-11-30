@@ -214,7 +214,7 @@ fun TorrentsPage(
                         torrent = torrent,
                         expanded = torrent.hash in expanded,
                         tracker = link?.release?.tracker,
-                        quality = link?.release?.quality?.let { qualityLabel(it) },
+                        quality = link?.release?.quality?.label,
                         addedAgo = addedAgo(torrent),
                         progressByPath = progressByHash[torrent.hash.lowercase()]
                             ?.associate { it.filePath to it.positionSeconds }
@@ -304,14 +304,6 @@ fun TorrentsPage(
             }
         )
     }
-}
-
-@Composable
-private fun qualityLabel(quality: String): String = when (quality) {
-    "P720" -> "720p"
-    "P1080" -> "1080p"
-    "P2160" -> "2160p"
-    else -> quality
 }
 
 /** "added 2 h ago" caption, or `null` when the server reports no timestamp. */

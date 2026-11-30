@@ -1,0 +1,82 @@
+package com.github.korurg.tmdb.popular
+
+import com.github.korurg.database.TmdbPopularCacheRepository
+import com.github.korurg.database.entity.TmdbPopularCache
+import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.media.MediaType
+import com.github.korurg.tmdb.TmdbService
+import com.github.korurg.tmdb.domain.TmdbTitle
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+private val logger = KotlinLogging.logger {}
+
+/**
+ * The "popular" rails of the home screen, served from a database cache.
+ *
+ * TMDB's popular lists move slowly and are requested on every home visit, so the list
+ * is stored per media type and refreshed at most once per
+ * [TmdbPopularCache.MEDIA_TTL_MILLIS] (three days). A failed refresh is not fatal:
+ * the stale list is returned instead of an empty rail.
+ *
+ * The cache is keyed by language as well: TMDB localizes the titles it returns, so a
+ * row fetched in English must never be shown after a switch to Russian. The first
+ * visit in a new language fetches its own list and keeps it for the same TTL.
+ *
+ * The uncached [TmdbService.popular] stays available for anything that must see
+ * today's list; [com.github.korurg.di.tmdbModule] wires it as [fetchPopular].
+ */
+class PopularTmdbService(
+    /** The uncached source; a lambda keeps this class testable without a network. */
+    private val fetchPopular: suspend (MediaType) -> List<TmdbTitle>,
+    private val repository: TmdbPopularCacheRepository,
+    private val json: Json,
+) {
+    private val titlesSerializer = ListSerializer(TmdbTitle.serializer())
+
+    /**
+     * The popular list of [media] in [language], from the cache when it is younger
+     * than the TTL. [force] refreshes even a fresh list, for a user-requested retry.
+     */
+    suspend fun popular(
+        media: MediaType,
+        language: Language,
+        force: Boolean = false,
+    ): List<TmdbTitle> = withContext(Dispatchers.IO) {
+        val cached = repository.find(media, language)
+        if (!force && cached != null && isFresh(cached)) {
+            decode(cached.payload)?.let { return@withContext it }
+        }
+        val fetched = runCatching { fetchPopular(media) }
+            .onFailure { logger.warn(it) { "tmdb: cannot refresh the ${media.apiValue} popular list" } }
+            .getOrNull()
+        if (fetched == null) {
+            // Stale data beats no data: the rail stays populated while TMDB is down.
+            if (cached != null) decode(cached.payload)?.let { return@withContext it }
+            return@withContext emptyList()
+        }
+        return@withContext persist(media, language, fetched)
+    }
+
+    /** Drops the cached list of [media], so the next call fetches it again. */
+    fun invalidate(media: MediaType) = repository.clearAll(media)
+
+    private fun persist(media: MediaType, language: Language, titles: List<TmdbTitle>): List<TmdbTitle> {
+        val payload = runCatching { json.encodeToString(titlesSerializer, titles) }
+            .onFailure { logger.warn(it) { "tmdb: cannot serialize the popular list" } }
+            .getOrNull() ?: return titles
+        repository.save(media, language, payload, System.currentTimeMillis())
+        return titles
+    }
+
+    private fun decode(payload: String): List<TmdbTitle>? =
+        runCatching { json.decodeFromString(titlesSerializer, payload) }
+            .onFailure { logger.warn(it) { "tmdb: cannot read the cached popular list" } }
+            .getOrNull()
+
+    private fun isFresh(cached: TmdbPopularCache): Boolean =
+        System.currentTimeMillis() - cached.fetchedAt < TmdbPopularCache.MEDIA_TTL_MILLIS
+}

@@ -1,5 +1,6 @@
 package com.github.korurg.database.entity
 
+import com.github.korurg.shared.video.VideoQuality
 import org.babyfish.jimmer.sql.Entity
 import org.babyfish.jimmer.sql.GeneratedValue
 import org.babyfish.jimmer.sql.GenerationType
@@ -34,7 +35,7 @@ interface JackettRelease {
 
     val sizeBytes: Long?
 
-    val quality: String?
+    val quality: VideoQuality?
 
     val seeders: Int?
 

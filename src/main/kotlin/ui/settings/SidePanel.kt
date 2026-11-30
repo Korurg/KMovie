@@ -2,14 +2,17 @@ package com.github.korurg.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocalMovies
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
@@ -26,8 +29,10 @@ fun SidePanel(
     onGeneralSettingsClick: () -> Unit,
     onAiSettingsClick: () -> Unit,
     onJacketSettingsClick: () -> Unit,
+    onTmdbSettingsClick: () -> Unit,
     onTorrServerSettingsClick: () -> Unit,
     onVlcSettingsClick: () -> Unit,
+    onAboutClick: () -> Unit,
 ) {
     var selectedButton by remember { mutableStateOf("generalSettings") }
 
@@ -72,6 +77,15 @@ fun SidePanel(
             }
         )
         SidePanelButton(
+            imageVector = Icons.Default.LocalMovies,
+            contentDescription = localizedText("tmdbSettings"),
+            selected = selectedButton == "tmdbSettings",
+            onClick = {
+                selectedButton = "tmdbSettings"
+                onTmdbSettingsClick()
+            }
+        )
+        SidePanelButton(
             imageVector = Icons.Default.CloudDownload,
             contentDescription = localizedText("torrServerSettings"),
             selected = selectedButton == "torrServerSettings",
@@ -87,6 +101,19 @@ fun SidePanel(
             onClick = {
                 selectedButton = "vlcSettings"
                 onVlcSettingsClick()
+            }
+        )
+
+        // About sits last: it is reference material, not a setting.
+        Spacer(Modifier.weight(1f))
+
+        SidePanelButton(
+            imageVector = Icons.Default.Info,
+            contentDescription = localizedText("aboutSettings"),
+            selected = selectedButton == "aboutSettings",
+            onClick = {
+                selectedButton = "aboutSettings"
+                onAboutClick()
             }
         )
     }

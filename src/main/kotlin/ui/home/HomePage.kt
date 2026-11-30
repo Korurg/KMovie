@@ -1,0 +1,334 @@
+package com.github.korurg.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.github.korurg.feature.home.ContinueWatchingFeed
+import com.github.korurg.feature.home.domain.ContinueWatchingItem
+import com.github.korurg.tmdb.popular.PopularTmdbService
+import com.github.korurg.tmdb.TmdbService
+import com.github.korurg.shared.media.MediaType
+import com.github.korurg.tmdb.domain.TmdbTitle
+import com.github.korurg.tmdb.domain.TmdbUnreachableException
+import com.github.korurg.tmdb.TmdbGenreLoader
+import com.github.korurg.torrserver.api.response.TorrentFile
+import com.github.korurg.torrserver.client.TorrServerClient
+import com.github.korurg.ui.LanguageState
+import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.tmdb.RatingBadge
+import com.github.korurg.ui.tmdb.SearchSource
+import com.github.korurg.ui.tmdb.TmdbPoster
+import com.github.korurg.ui.tmdb.TmdbState
+import com.github.korurg.vlc.PlaybackService
+import com.github.korurg.vlc.domain.PlaybackRequest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
+
+/**
+ * Home screen.
+ *
+ * Top to bottom: "continue watching", then — when a TMDB integration is available —
+ * the popular films and popular series rails. Without TMDB the rails are absent and
+ * the continue-watching cards show the Jackett release title instead of a poster.
+ */
+@Composable
+fun HomePage(
+    onOpenTmdbTitle: (TmdbTitle) -> Unit,
+    feed: ContinueWatchingFeed = koinInject(),
+    tmdbService: TmdbService = koinInject(),
+    popularService: PopularTmdbService = koinInject(),
+    tmdbState: TmdbState = koinInject(),
+    genreLoader: TmdbGenreLoader = koinInject(),
+    playService: PlaybackService = koinInject(),
+    torrServer: TorrServerClient = koinInject(),
+    language: LanguageState = koinInject(),
+) {
+    val scope = rememberCoroutineScope()
+    val tmdbAvailable = tmdbService.available
+    var continueWatching by remember { mutableStateOf<List<ContinueWatchingItem>>(emptyList()) }
+    var loadingContinue by remember { mutableStateOf(true) }
+    val activePlayback by playService.active.collectAsState()
+    // Refreshed when the screen appears and when a session ends: the position just
+    // watched is the freshest entry of the rail.
+    LaunchedEffect(activePlayback) {
+        loadingContinue = true
+        continueWatching = feed.load()
+        loadingContinue = false
+    }
+
+    LaunchedEffect(tmdbAvailable, language.language) {
+        if (!tmdbAvailable) return@LaunchedEffect
+        tmdbState.genreNames = genreLoader.genreNames(language.language)
+        genreLoader.refreshInBackground()
+    }
+
+    // Popular lists come from the database cache: refreshed at most once per three
+    // days, so the screen re-reads them on every visit without a network round trip.
+    // The cache is per language, so switching the language reloads the rails.
+    LaunchedEffect(tmdbAvailable, language.language) {
+        if (!tmdbAvailable || tmdbState.popularLoading) return@LaunchedEffect
+        tmdbState.popularLoading = true
+        tmdbState.popularError = null
+        try {
+            val movies = popularService.popular(MediaType.MOVIE, language.language)
+            val series = popularService.popular(MediaType.TV, language.language)
+            tmdbState.popularMovies = movies
+            tmdbState.popularSeries = series
+            tmdbState.popularLoaded = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: TmdbUnreachableException) {
+            tmdbState.popularError = "tmdbUnreachable"
+        } catch (_: Exception) {
+            tmdbState.popularError = "tmdbPopularFailed"
+        } finally {
+            tmdbState.popularLoading = false
+        }
+    }
+
+    fun resume(item: ContinueWatchingItem) {
+        scope.launch {
+            val status = runCatching { torrServer.status(item.torrentHash) }.getOrNull()
+            val file = status?.allFiles?.firstOrNull { it.path == item.filePath }
+                ?: TorrentFile(id = item.fileIndex, path = item.filePath)
+            playService.play(
+                PlaybackRequest(
+                    torrentHash = item.torrentHash,
+                    filePath = item.filePath,
+                    fileIndex = if (file.id > 0) file.id else item.fileIndex,
+                    fallbackFile = file,
+                )
+            )
+        }
+    }
+
+    fun openPopular(title: TmdbTitle) {
+        // The item view lives in the search screen's state; opening it from home
+        // switches there, so one place owns the open title.
+        tmdbState.source = SearchSource.TMDB
+        tmdbState.openedTitle = title
+        tmdbState.resetDetails()
+        onOpenTmdbTitle(title)
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Text(localizedText("home"), style = MaterialTheme.typography.headlineMedium)
+
+        ContinueWatchingRail(
+            items = continueWatching,
+            loading = loadingContinue,
+            showPosters = tmdbAvailable,
+            onPlay = ::resume,
+        )
+
+        if (tmdbAvailable) {
+            tmdbState.popularError?.let {
+                Text(localizedText(it), color = MaterialTheme.colorScheme.error)
+            }
+            PopularRail(
+                title = localizedText("tmdbPopularMovies"),
+                items = tmdbState.popularMovies,
+                loading = tmdbState.popularLoading,
+                listState = tmdbState.moviesListState,
+                onOpen = ::openPopular,
+            )
+            PopularRail(
+                title = localizedText("tmdbPopularSeries"),
+                items = tmdbState.popularSeries,
+                loading = tmdbState.popularLoading,
+                listState = tmdbState.seriesListState,
+                onOpen = ::openPopular,
+            )
+        }
+    }
+}
+
+/** Placeholder card when nothing has been watched yet. */
+@Composable
+private fun ContinueWatchingRail(
+    items: List<ContinueWatchingItem>,
+    loading: Boolean,
+    showPosters: Boolean,
+    onPlay: (ContinueWatchingItem) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(localizedText("homeContinueWatching"), style = MaterialTheme.typography.titleMedium)
+        if (items.isEmpty() && !loading) {
+            Text(
+                text = localizedText("homeContinueWatchingEmpty"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            return@Column
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(items, key = { it.torrentHash + it.filePath }) { item ->
+                ContinueWatchingCard(
+                    item = item,
+                    showPoster = showPosters && item.tmdbPosterPath != null,
+                    onPlay = { onPlay(item) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContinueWatchingCard(
+    item: ContinueWatchingItem,
+    showPoster: Boolean,
+    onPlay: () -> Unit,
+) {
+    Surface(
+        color = Color(0xFF243342),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.width(180.dp).clickable(onClick = onPlay)
+    ) {
+        Column {
+            if (showPoster) {
+                TmdbPoster(
+                    posterPath = item.tmdbPosterPath,
+                    fallbackText = null,
+                    modifier = Modifier.fillMaxWidth().height(240.dp),
+                    size = "w342",
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .background(Brush.linearGradient(listOf(Color(0xFF33536A), Color(0xFF1E3040))))
+                        .padding(10.dp),
+                    contentAlignment = Alignment.BottomStart
+                ) {
+                    Text(
+                        text = item.quality ?: item.tracker ?: "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                }
+            }
+            Column(
+                Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                item.tracker?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (!item.finished && item.durationSeconds > 0) {
+                    LinearProgressIndicator(
+                        progress = { (item.positionSeconds.toFloat() / item.durationSeconds).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(3.dp),
+                    )
+                }
+                Text(
+                    text = if (item.finished) localizedText("homeWatched")
+                    else localizedText("homeResume"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PopularRail(
+    title: String,
+    items: List<TmdbTitle>,
+    loading: Boolean,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    onOpen: (TmdbTitle) -> Unit,
+) {
+    if (!loading && items.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+        }
+        LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(items, key = { it.key }) { item ->
+                PopularCard(item, onOpen = { onOpen(item) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun PopularCard(item: TmdbTitle, onOpen: () -> Unit) {
+    Column(
+        modifier = Modifier.width(128.dp).clickable(onClick = onOpen),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        TmdbPoster(
+            posterPath = item.posterPath,
+            fallbackText = item.releaseYear?.toString(),
+            modifier = Modifier.width(128.dp).height(192.dp),
+            size = "w342",
+        )
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            item.releaseYear?.let {
+                Text(
+                    text = it.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            RatingBadge(item.voteAverage)
+        }
+    }
+}

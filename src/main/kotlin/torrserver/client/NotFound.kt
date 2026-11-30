@@ -1,0 +1,4 @@
+package com.github.korurg.torrserver.client
+
+/** Marker for "404 = no such object"; never escapes the client package. */
+internal class NotFound : RuntimeException()
