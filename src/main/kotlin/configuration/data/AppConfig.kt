@@ -11,4 +11,5 @@ data class AppConfig(
     val torrServerConfig: TorrServerConfig = TorrServerConfig(),
     val vlcConfig: VlcConfig = VlcConfig(),
     val tmdbConfig: TmdbConfig = TmdbConfig(),
+    val proxyConfig: ProxyConfig = ProxyConfig(),
 )

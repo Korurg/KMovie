@@ -198,7 +198,12 @@ private fun ContinueWatchingRail(
             )
             return@Column
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Top alignment is explicit: the cards are equal height by construction, and this
+        // keeps a future variable-height card from stretching its neighbours.
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
             items(items, key = { it.torrentHash + it.filePath }) { item ->
                 ContinueWatchingCard(
                     item = item,
@@ -219,21 +224,21 @@ private fun ContinueWatchingCard(
     Surface(
         color = Color(0xFF243342),
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.width(180.dp).clickable(onClick = onPlay)
+        modifier = Modifier.width(CARD_WIDTH).clickable(onClick = onPlay)
     ) {
         Column {
             if (showPoster) {
                 TmdbPoster(
                     posterPath = item.tmdbPosterPath,
                     fallbackText = null,
-                    modifier = Modifier.fillMaxWidth().height(240.dp),
+                    modifier = Modifier.fillMaxWidth().height(POSTER_HEIGHT),
                     size = "w342",
                 )
             } else {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(72.dp)
+                        .height(POSTER_HEIGHT)
                         .background(Brush.linearGradient(listOf(Color(0xFF33536A), Color(0xFF1E3040))))
                         .padding(10.dp),
                     contentAlignment = Alignment.BottomStart
@@ -245,41 +250,56 @@ private fun ContinueWatchingCard(
                     )
                 }
             }
+            // Every element below reserves its slot even when it has nothing to show: a
+            // fixed number of lines for the title, an empty tracker line, an empty bar.
+            // The cards are then equal height by construction, without hard-coding a total
+            // that would clip content under a larger system font or a longer translation.
             Column(
-                Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.bodyMedium,
+                    // Two lines are reserved even for a short title, so the rows below
+                    // line up across the rail.
+                    minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                item.tracker?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (!item.finished && item.durationSeconds > 0) {
-                    LinearProgressIndicator(
-                        progress = { (item.positionSeconds.toFloat() / item.durationSeconds).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(3.dp),
-                    )
+                // Rendered even when empty: it holds its line's height for every card.
+                Text(
+                    text = item.tracker.orEmpty(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                // The bar is a fixed row, swapped for an empty box when there is no progress
+                // (a finished item), never removed, or the cards around it would shrink.
+                Box(modifier = Modifier.fillMaxWidth().height(PROGRESS_HEIGHT)) {
+                    if (!item.finished && item.durationSeconds > 0) {
+                        LinearProgressIndicator(
+                            progress = { (item.positionSeconds.toFloat() / item.durationSeconds).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(PROGRESS_HEIGHT),
+                        )
+                    }
                 }
                 Text(
                     text = if (item.finished) localizedText("homeWatched")
                     else localizedText("homeResume"),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
                 )
             }
         }
     }
 }
+
+private val CARD_WIDTH = 180.dp
+private val POSTER_HEIGHT = 240.dp
+private val PROGRESS_HEIGHT = 3.dp
 
 @Composable
 private fun PopularRail(

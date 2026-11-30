@@ -1,0 +1,126 @@
+package com.github.korurg.proxy
+
+import com.github.korurg.configuration.data.ProxyServer
+import com.github.korurg.proxy.domain.Route
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.UserAgent
+import io.ktor.client.plugins.api.createClientPlugin
+import io.ktor.http.HttpHeaders
+import java.net.Proxy
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Builds the HTTP engines.
+ *
+ * The route-aware client is built once and never rebuilt: it carries a [LearnedRouteSelector]
+ * that reads the live config on every request, so editing proxies takes effect without
+ * recreating an engine (each engine owns a dispatcher and a connection pool, and rebuilding
+ * them on every keystroke in settings would leak both).
+ *
+ * Pinned engines — one proxy, or no proxy at all — exist only for explicit checks in
+ * settings: a route probe or a speed measurement must not be silently rerouted, because the
+ * whole point is to answer "does *this* route work". They are created on demand and cached
+ * by route, so a handful of manual checks costs nothing.
+ */
+class HttpClientFactory(
+    private val router: ProxyRouter,
+    /**
+     * How a host name becomes an address. `null` keeps OkHttp's system resolver; a caller
+     * that must pin a name (a test, or a machine whose DNS lies) passes its own.
+     */
+    private val dns: okhttp3.Dns? = null,
+) {
+
+    private val pinned = ConcurrentHashMap<String, HttpClient>()
+    private var routedClient: HttpClient? = null
+
+    /**
+     * Client whose route is decided per request by the selector: the one the app uses.
+     * One instance for the whole process, so no leftover engine can outlive a shutdown.
+     */
+    @Synchronized
+    fun routed(): HttpClient = routedClient ?: build(
+        expectSuccess = true,
+        configure = {
+            config {
+                proxySelector(LearnedRouteSelector(router))
+                proxyAuthenticator(ProxyCredentialsAuthenticator { router.servers() })
+                eventListener(RoutingProxyEventListener({ router.servers() }, router::record))
+            }
+        },
+    ).also { routedClient = it }
+
+    fun direct(expectSuccess: Boolean = true): HttpClient = pinned.computeIfAbsent(key("direct", expectSuccess)) {
+        build(expectSuccess = expectSuccess) {
+            config { proxy(Proxy.NO_PROXY) }
+        }
+    }
+
+    fun via(server: ProxyServer, expectSuccess: Boolean = true): HttpClient =
+        pinned.computeIfAbsent(key("proxy:${server.id}:${server.host}:${server.port}", expectSuccess)) {
+            build(expectSuccess = expectSuccess) {
+                config {
+                    proxy(server.toJavaProxy())
+                    proxyAuthenticator(ProxyCredentialsAuthenticator { listOf(server) })
+                }
+            }
+        }
+
+    fun forRoute(route: Route?, expectSuccess: Boolean = true): HttpClient =
+        route?.proxy?.let { via(it, expectSuccess) } ?: direct(expectSuccess)
+
+    /**
+     * One engine shape for every client: the same user agent, the same Host header plugin
+     * and the same timeouts, so a request through a proxy behaves exactly like a direct one.
+     */
+    private fun build(
+        expectSuccess: Boolean,
+        configure: io.ktor.client.engine.okhttp.OkHttpConfig.() -> Unit,
+    ): HttpClient {
+        val hostHeaderPlugin = createClientPlugin("HostHeaderPlugin") {
+            onRequest { request, _ ->
+                val url = request.url
+                val defaultPort = if (url.protocol.name == "https") 443 else 80
+                request.headers[HttpHeaders.Host] =
+                    if (url.port == defaultPort) url.host else "${url.host}:${url.port}"
+            }
+        }
+
+        return HttpClient(OkHttp) {
+            this.expectSuccess = expectSuccess
+            install(UserAgent) { agent = USER_AGENT }
+            install(HttpTimeout) {
+                connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
+                socketTimeoutMillis = SOCKET_TIMEOUT_MILLIS
+                requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
+            }
+            install(hostHeaderPlugin)
+            engine {
+                this@HttpClientFactory.dns?.let { this.dns = it }
+                configure()
+            }
+        }
+    }
+
+    private fun key(route: String, expectSuccess: Boolean) = "$route|$expectSuccess"
+
+    /** Closes every engine; called from Koin when the graph shuts down. */
+    @Synchronized
+    fun close() {
+        routedClient?.let { runCatching { it.close() } }
+        routedClient = null
+        pinned.values.forEach { runCatching { it.close() } }
+        pinned.clear()
+    }
+
+    companion object {
+        const val USER_AGENT = "KMovie/1.0"
+
+        /** A proxy that answers nothing must fail the settings check, not hang it. */
+        const val CONNECT_TIMEOUT_MILLIS = 10_000L
+        const val SOCKET_TIMEOUT_MILLIS = 30_000L
+        const val REQUEST_TIMEOUT_MILLIS = 60_000L
+    }
+}

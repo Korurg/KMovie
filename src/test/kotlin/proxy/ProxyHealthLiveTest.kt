@@ -1,0 +1,78 @@
+package com.github.korurg.proxy
+
+import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.configuration.data.AppConfig
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * A live smoke test of the availability check.
+ *
+ * It is skipped when the machine has no network, because a CI box without egress would
+ * otherwise fail for the wrong reason. When it does run, it proves the panel shows real
+ * answers rather than a list of errors.
+ */
+class ProxyHealthLiveTest {
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val directory = Files.createTempDirectory("kmovie-live")
+
+    @AfterTest
+    fun cleanUp() {
+        directory.toFile().deleteRecursively()
+    }
+
+    private fun health(): ProxyHealthService {
+        val path = directory.resolve("config.json")
+        Files.writeString(path, json.encodeToString(AppConfig.serializer(), AppConfig()))
+        val configuration = ConfigurationService(json, path)
+        val learning = RouteLearningStore(
+            config = { configuration.appConfig.proxyConfig },
+            classifier = { HostClassifier() },
+            statePath = directory.resolve(RouteLearningStore.STATE_FILE_NAME),
+            json = json,
+        )
+        val router = ProxyRouter(configuration, learning)
+        return ProxyHealthService(configuration, HttpClientFactory(router), router)
+    }
+
+    @Test
+    fun `the tmdb api answers through the direct route`() {
+        val reachable = runBlocking { health().probe(target = apiTarget(), route = null) }
+
+        if (!hasNetwork()) return
+        assertTrue(
+            reachable is Reachability.Reachable,
+            "api.themoviedb.org must answer directly, got: $reachable",
+        )
+    }
+
+    @Test
+    fun `the speed target answers with a real body`() {
+        val result = runBlocking { health().speed(route = null) }
+
+        if (!hasNetwork()) return
+        assertTrue(result is SpeedResult.Measured, "the poster must download, got: $result")
+        assertTrue((result as SpeedResult.Measured).bytes > 100_000, "a real image, not an error page")
+    }
+
+    private fun apiTarget() = ProbeTarget(
+        label = "TMDB API",
+        host = "api.themoviedb.org",
+        url = "https://api.themoviedb.org/3/configuration",
+        local = false,
+    )
+
+    /**
+     * A quick gate: the test asserts nothing when the machine is offline, so a build box
+     * without egress does not fail for the wrong reason. A TCP connect is used rather than
+     * ICMP, which most hosts drop.
+     */
+    private fun hasNetwork(): Boolean = runCatching {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress("api.themoviedb.org", 443), 2_000) }
+    }.isSuccess
+}
