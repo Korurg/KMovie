@@ -53,11 +53,8 @@ data class TorrServerConfig(
         const val MIN_DELETE_OLDER_THAN_DAYS = 0
         const val MAX_DELETE_OLDER_THAN_DAYS = 365
 
-        const val DEFAULT_CACHE_PATH = "~/.kmovie/torrserver/cache"
-        const val DEFAULT_CONFIG_PATH = "~/.kmovie/torrserver/config"
-
-        const val CONTAINER_NAME = "kmovie-torrserver"
-        const val MANAGED_LABEL = "kmovie.managed"
-        const val MANAGED_LABEL_VALUE = "torrserver"
+        /** Relative to [AppPaths.root]; the root is configurable in one place. */
+        const val DEFAULT_CACHE_PATH = "torrserver/cache"
+        const val DEFAULT_CONFIG_PATH = "torrserver/config"
     }
 }

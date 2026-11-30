@@ -1,0 +1,11 @@
+package com.github.korurg.tmdb.api.response
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** `/3/configuration`: API availability plus the image CDN base URL. */
+@Serializable
+data class RawConfiguration(
+    val images: RawImageConfiguration = RawImageConfiguration(),
+    @SerialName("change_keys") val changeKeys: List<String> = emptyList(),
+)

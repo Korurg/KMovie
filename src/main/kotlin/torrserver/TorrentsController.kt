@@ -1,6 +1,6 @@
 package com.github.korurg.torrserver
 
-import com.github.korurg.database.LinkedTorrent
+import com.github.korurg.database.domain.TorrentWithRelease
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.torrserver.client.TorrServerClient
 import com.github.korurg.torrserver.domain.StorageInfo
@@ -34,8 +34,8 @@ class TorrentsController(
     val torrents: StateFlow<List<TorrentStatus>> = _torrents.asStateFlow()
 
     /** Release data joined by infohash: tracker and quality, which TorrServer lacks. */
-    private val _linked = MutableStateFlow<Map<String, LinkedTorrent>>(emptyMap())
-    val linked: StateFlow<Map<String, LinkedTorrent>> = _linked.asStateFlow()
+    private val _linked = MutableStateFlow<Map<String, TorrentWithRelease>>(emptyMap())
+    val linked: StateFlow<Map<String, TorrentWithRelease>> = _linked.asStateFlow()
 
     private val _storage = MutableStateFlow(StorageInfo())
     val storage: StateFlow<StorageInfo> = _storage.asStateFlow()

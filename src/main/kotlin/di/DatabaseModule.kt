@@ -18,10 +18,15 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 fun databaseModule(
-    databasePath: Path = Path.of(System.getProperty("user.home"), ".kmovie", "kmovie.db"),
+    databasePath: (com.github.korurg.configuration.ConfigurationService) -> Path = { configuration ->
+        configuration.paths.rootPath()
+            .resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME)
+    },
     changelog: String = "db/changelog/db.changelog-master.yaml",
 ) = module {
     single(createdAtStart = true) {
+        // The database lives under the configured data root, next to the caches.
+        val databasePath = databasePath(get())
         databasePath.toAbsolutePath().parent?.let(Files::createDirectories)
         val dataSource = HikariDataSource(HikariConfig().apply {
             jdbcUrl = "jdbc:sqlite:${databasePath.toAbsolutePath()}"

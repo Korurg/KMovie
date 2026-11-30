@@ -1,0 +1,228 @@
+package database
+
+import com.github.korurg.database.ReleaseTorrentRepository
+import com.github.korurg.database.domain.GenreRow
+import com.github.korurg.database.TmdbRepository
+import com.github.korurg.database.entity.JackettRelease
+import com.github.korurg.database.entity.TitleTranslation
+import com.github.korurg.database.entity.TmdbTitle
+import com.github.korurg.shared.video.VideoQuality
+import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.media.MediaType
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import liquibase.Contexts
+import liquibase.LabelExpression
+import liquibase.Liquibase
+import liquibase.database.DatabaseFactory
+import liquibase.database.jvm.JdbcConnection
+import liquibase.resource.ClassLoaderResourceAccessor
+import org.babyfish.jimmer.sql.dialect.SQLiteDialect
+import org.babyfish.jimmer.sql.kt.newKSqlClient
+import org.babyfish.jimmer.sql.runtime.ConnectionManager
+import java.nio.file.Files
+import kotlin.io.path.absolutePathString
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * TMDB persistence against the real changelog: titles deduplicate by media type and
+ * TMDB id, name and description live in a per-language translation table, genres are
+ * replaced wholesale per language, and a release links to the title it was picked for.
+ */
+class TmdbRepositoryTest {
+
+    private val directory = Files.createTempDirectory("kmovie-tmdb")
+    private val databasePath = directory.resolve("kmovie.db")
+
+    private val dataSource = HikariDataSource(
+        HikariConfig().apply {
+            jdbcUrl = "jdbc:sqlite:${databasePath.absolutePathString()}"
+            maximumPoolSize = 1
+            addDataSourceProperty("busy_timeout", "5000")
+            connectionInitSql = "PRAGMA foreign_keys = ON"
+        }
+    )
+
+    private val repository: TmdbRepository
+
+    init {
+        dataSource.connection.use { connection ->
+            val database = DatabaseFactory.getInstance()
+                .findCorrectDatabaseImplementation(JdbcConnection(connection))
+            Liquibase("db/changelog/db.changelog-master.yaml", ClassLoaderResourceAccessor(), database)
+                .use { it.update(Contexts(), LabelExpression()) }
+        }
+        val client = newKSqlClient {
+            setDialect(SQLiteDialect())
+            setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
+        }
+        repository = TmdbRepository(client)
+    }
+
+    @AfterTest
+    fun cleanUp() {
+        dataSource.close()
+        directory.toFile().deleteRecursively()
+    }
+
+    private fun saveTitle(
+        mediaType: MediaType = MediaType.MOVIE,
+        tmdbId: Long = 693134,
+        title: String = "Дюна: Часть вторая",
+        language: Language = Language.RU,
+    ) = repository.saveTitle(
+        mediaType = mediaType,
+        tmdbId = tmdbId,
+        translation = TitleTranslation(
+            language = language,
+            title = title,
+            originalTitle = "Dune: Part Two",
+            overview = "overview",
+        ),
+        posterPath = "/poster.jpg",
+        backdropPath = "/backdrop.jpg",
+        releaseYear = 2024,
+        voteAverage = 8.1,
+    )
+
+    private fun translatedTitle(title: TmdbTitle, language: Language = Language.RU): String? =
+        repository.translations(title.id)[language]?.title
+
+    @Test
+    fun `saving the same title twice keeps one row`() {
+        val first = saveTitle()
+        val second = saveTitle(title = "Dune: Part Two")
+
+        assertEquals(first.id, second.id)
+        assertEquals("Dune: Part Two", translatedTitle(second))
+        assertEquals(1, repository.translations(second.id).size)
+        assertTrue(first.id > 0, "a new title must get a generated id, got ${first.id}")
+    }
+
+    @Test
+    fun `a movie and a series may share the TMDB id`() {
+        val movie = saveTitle(mediaType = MediaType.MOVIE, tmdbId = 1234)
+        val series = saveTitle(mediaType = MediaType.TV, tmdbId = 1234, title = "Series 1234")
+
+        assertTrue(movie.id != series.id)
+        assertEquals(MediaType.MOVIE, assertNotNull(repository.byTmdbId(MediaType.MOVIE, 1234)).mediaType)
+        assertEquals("Series 1234", translatedTitle(assertNotNull(repository.byTmdbId(MediaType.TV, 1234))))
+    }
+
+    @Test
+    fun `a second language is stored next to the first`() {
+        val title = saveTitle(title = "Дюна: Часть вторая", language = Language.RU)
+
+        repository.saveTranslation(
+            title.id,
+            TitleTranslation(
+                language = Language.EN,
+                title = "Dune: Part Two",
+                originalTitle = "Dune: Part Two",
+                overview = "overview",
+            ),
+        )
+
+        val translations = repository.translations(title.id)
+
+        assertEquals(setOf(Language.RU, Language.EN), translations.keys)
+        assertEquals("Дюна: Часть вторая", translations.getValue(Language.RU).title)
+        assertEquals("Dune: Part Two", translations.getValue(Language.EN).title)
+    }
+
+    @Test
+    fun `recent titles are ordered by the last update`() {
+        val movie = saveTitle(mediaType = MediaType.MOVIE, tmdbId = 1, title = "First")
+        Thread.sleep(2)
+        saveTitle(mediaType = MediaType.MOVIE, tmdbId = 2, title = "Second")
+
+        val recent = repository.recentTitles()
+
+        assertEquals(listOf(2L, 1L), recent.map { it.tmdbId })
+        // Updating the first title moves it to the front without adding a row.
+        Thread.sleep(2)
+        saveTitle(mediaType = MediaType.MOVIE, tmdbId = 1, title = "First")
+        assertEquals(1L, repository.recentTitles().first().tmdbId)
+        assertEquals(2, repository.recentTitles().size)
+        assertEquals(movie.id, repository.byTmdbId(MediaType.MOVIE, 1)?.id)
+    }
+
+    @Test
+    fun `genres are stored per language and replaced on reload`() {
+        repository.replaceGenres(
+            Language.EN,
+            listOf(
+                GenreRow(28, "Action", MediaType.MOVIE),
+                GenreRow(10759, "Action & Adventure", MediaType.TV),
+            ),
+        )
+        repository.replaceGenres(Language.RU, listOf(GenreRow(28, "Боевик", MediaType.MOVIE)))
+
+        assertEquals(mapOf(28 to "Action", 10759 to "Action & Adventure"), repository.genres(Language.EN))
+        assertEquals(mapOf(28 to "Боевик"), repository.genres(Language.RU))
+        assertEquals(2, repository.genreCount(Language.EN))
+        assertEquals(1, repository.genreCount(Language.RU))
+        assertEquals(listOf("Action"), repository.genresByMedia(Language.EN, MediaType.MOVIE).map { it.name })
+
+        // A reload of one language must not touch the other.
+        repository.replaceGenres(Language.EN, listOf(GenreRow(28, "Action (new)", MediaType.MOVIE)))
+
+        assertEquals(mapOf(28 to "Action (new)"), repository.genres(Language.EN))
+        assertEquals(mapOf(28 to "Боевик"), repository.genres(Language.RU))
+    }
+
+    @Test
+    fun `release link is idempotent and joins back to the title`() {
+        val title = saveTitle()
+        val release = saveRelease("magnet:dune")
+
+        repository.linkRelease(title, release)
+        repository.linkRelease(title, release)
+
+        assertEquals(title.id, assertNotNull(repository.titlesByReleaseIds(listOf(release.id))[release.id]).id)
+        assertEquals(1, repository.linkedReleases(title).size)
+    }
+
+    @Test
+    fun `unknown release has no title`() {
+        assertNull(repository.linkByReleaseId(999))
+        assertTrue(repository.titlesByReleaseIds(listOf(999)).isEmpty())
+        assertTrue(repository.titlesByReleaseIds(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `genres are visible for the requested language only`() {
+        repository.replaceGenres(Language.EN, listOf(GenreRow(28, "Action", MediaType.MOVIE)))
+        repository.replaceGenres(Language.RU, listOf(GenreRow(28, "Боевик", MediaType.MOVIE)))
+
+        assertEquals("Action", repository.genres(Language.EN).getValue(28))
+        assertEquals("Боевик", repository.genres(Language.RU).getValue(28))
+        assertTrue(repository.genres(Language.FALLBACK).isNotEmpty())
+    }
+
+    private fun saveRelease(key: String): JackettRelease {
+        val releaseRepository = ReleaseTorrentRepository(
+            newKSqlClient {
+                setDialect(SQLiteDialect())
+                setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
+            }
+        )
+        return releaseRepository.saveRelease(
+            releaseKey = key,
+            title = "Dune: Part Two 2024",
+            tracker = "rutracker",
+            category = "movie",
+            sizeBytes = 1024,
+            quality = VideoQuality.P2160,
+            seeders = 10,
+            peers = 1,
+            publishedAt = null,
+            releaseLink = key,
+        )
+    }
+}

@@ -1,7 +1,7 @@
 package torrserver
 
-import com.github.korurg.jackett.SortOption
-import com.github.korurg.jackett.domain.VideoQuality
+import com.github.korurg.jackett.domain.SortOption
+import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.ui.search.SearchState
 import kotlin.test.Test
 import kotlin.test.assertEquals

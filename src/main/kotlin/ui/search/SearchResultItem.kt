@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.korurg.jackett.domain.SearchResult
-import com.github.korurg.jackett.domain.VideoQuality
+import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.ui.formatDuration
 import com.github.korurg.ui.formatSize
 import com.github.korurg.ui.localizedText

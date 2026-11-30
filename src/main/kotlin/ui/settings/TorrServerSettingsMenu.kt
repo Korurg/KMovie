@@ -11,108 +11,12 @@ import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.data.TorrServerConfig
 import com.github.korurg.torrserver.TorrServerService
 import com.github.korurg.torrserver.domain.TorrServerState
-import com.github.korurg.torrserver.resolveHostPath
 import com.github.korurg.torrserver.torrServerRequiresContainerRecreate
 import com.github.korurg.ui.localizedText
 import com.github.korurg.ui.torrents.TorrServerStatusRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import java.util.Locale
-
-private const val GIB = 1024.0 * 1024.0 * 1024.0
-
-/** Form draft: numbers are strings so a field can be emptied while typing. */
-private data class Draft(
-    val manageContainer: Boolean,
-    val image: String,
-    val port: String,
-    val cachePerTorrent: String,
-    val cacheGlobal: String,
-    val lifetime: String,
-    val deleteOlderThanDays: String,
-    val seeding: Boolean,
-    val cachePath: String,
-    val configPath: String,
-) {
-    companion object {
-        fun from(cfg: TorrServerConfig) = Draft(
-            manageContainer = cfg.manageContainer,
-            image = cfg.image,
-            port = cfg.port.toString(),
-            cachePerTorrent = String.format(Locale.ROOT, "%.0f", cfg.cachePerTorrentBytes / GIB),
-            cacheGlobal = String.format(Locale.ROOT, "%.0f", cfg.cacheGlobalBytes / GIB),
-            lifetime = cfg.torrentLifetimeSeconds.toString(),
-            deleteOlderThanDays = cfg.deleteOlderThanDays.toString(),
-            seeding = cfg.seedingEnabled,
-            cachePath = cfg.cachePath,
-            configPath = cfg.configPath,
-        )
-    }
-}
-
-private fun String.toGibBytes(): Long? =
-    replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.let { (it * GIB).toLong() }
-
-/** Parsed draft: per-field validity flags plus the assembled config. */
-private data class ParsedDraft(
-    val imageValid: Boolean,
-    val portValid: Boolean,
-    val perTorrentValid: Boolean,
-    val globalValid: Boolean,
-    val lifetimeValid: Boolean,
-    val deleteOlderThanValid: Boolean,
-    val cachePathValid: Boolean,
-    val configPathValid: Boolean,
-    val config: TorrServerConfig,
-) {
-    val allValid: Boolean
-        get() = imageValid && portValid && perTorrentValid && globalValid && lifetimeValid &&
-            deleteOlderThanValid && cachePathValid && configPathValid
-
-    companion object {
-        fun of(draft: Draft, fallback: TorrServerConfig): ParsedDraft {
-            val perTorrent = draft.cachePerTorrent.toGibBytes()
-            val global = draft.cacheGlobal.toGibBytes()
-            val port = draft.port.toIntOrNull()?.takeIf { it in 1..65535 }
-            val lifetime = draft.lifetime.toIntOrNull()?.takeIf {
-                it in TorrServerConfig.MIN_TORRENT_LIFETIME_SECONDS..TorrServerConfig.MAX_TORRENT_LIFETIME_SECONDS
-            }
-            val deleteOlderThan = draft.deleteOlderThanDays.toIntOrNull()?.takeIf {
-                it in TorrServerConfig.MIN_DELETE_OLDER_THAN_DAYS..TorrServerConfig.MAX_DELETE_OLDER_THAN_DAYS
-            }
-            val cachePath = draft.cachePath.trim().takeIf(::isUsablePath)
-            val configPath = draft.configPath.trim().takeIf(::isUsablePath)
-            val image = draft.image.trim().takeIf { it.contains(':') || it.contains('/') }
-            return ParsedDraft(
-                imageValid = image != null,
-                portValid = port != null,
-                perTorrentValid = perTorrent != null,
-                globalValid = global != null,
-                lifetimeValid = lifetime != null,
-                deleteOlderThanValid = deleteOlderThan != null,
-                cachePathValid = cachePath != null,
-                configPathValid = configPath != null,
-                config = fallback.copy(
-                    manageContainer = draft.manageContainer,
-                    image = image ?: draft.image,
-                    port = port ?: fallback.port,
-                    cachePerTorrentBytes = perTorrent ?: fallback.cachePerTorrentBytes,
-                    cacheGlobalBytes = global ?: fallback.cacheGlobalBytes,
-                    torrentLifetimeSeconds = lifetime ?: fallback.torrentLifetimeSeconds,
-                    deleteOlderThanDays = deleteOlderThan ?: fallback.deleteOlderThanDays,
-                    seedingEnabled = draft.seeding,
-                    cachePath = cachePath ?: draft.cachePath,
-                    configPath = configPath ?: draft.configPath,
-                ),
-            )
-        }
-
-        /** Docker mounts accept only an absolute path or one starting with `~/`. */
-        private fun isUsablePath(path: String): Boolean =
-            path.startsWith("/") || path.startsWith("~/") || (path.length > 2 && path[1] == ':')
-    }
-}
 
 @Composable
 fun TorrServerSettingsMenu(
@@ -283,7 +187,8 @@ fun TorrServerSettingsMenu(
                 PathField(
                     value = draft.cachePath,
                     onValueChange = { draft = draft.copy(cachePath = it) },
-                    isError = !parsed.cachePathValid
+                    isError = !parsed.cachePathValid,
+                    resolve = configurationService.paths::resolve,
                 )
             }
             SettingsDivider()
@@ -294,7 +199,8 @@ fun TorrServerSettingsMenu(
                 PathField(
                     value = draft.configPath,
                     onValueChange = { draft = draft.copy(configPath = it) },
-                    isError = !parsed.configPathValid
+                    isError = !parsed.configPathValid,
+                    resolve = configurationService.paths::resolve,
                 )
             }
         }
@@ -430,7 +336,12 @@ private fun NumberField(
 }
 
 @Composable
-private fun PathField(value: String, onValueChange: (String) -> Unit, isError: Boolean) {
+private fun PathField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    isError: Boolean,
+    resolve: (String) -> String,
+) {
     Column {
         OutlinedTextField(
             value = value,
@@ -444,7 +355,7 @@ private fun PathField(value: String, onValueChange: (String) -> Unit, isError: B
         )
         if (!isError) {
             Text(
-                text = resolveHostPath(value),
+                text = resolve(value),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

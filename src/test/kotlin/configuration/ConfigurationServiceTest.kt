@@ -2,7 +2,9 @@ package configuration
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.data.AppConfig
+import com.github.korurg.configuration.data.GeneralConfig
 import com.github.korurg.configuration.data.TorrServerConfig
+import com.github.korurg.shared.language.Language
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
@@ -67,6 +69,32 @@ class ConfigurationServiceTest {
 
         assertEquals(9100, reloaded.torrServerConfig.port)
         assertEquals(3, reloaded.torrServerConfig.deleteOlderThanDays)
+    }
+
+    @Test
+    fun `the chosen language is written and survives a reload`() {
+        val service = ConfigurationService(json, path)
+        assertEquals(Language.EN, service.appConfig.generalConfig.language)
+
+        service.save(appConfig = service.appConfig.copy(generalConfig = GeneralConfig(language = Language.RU)))
+        val reloaded = ConfigurationService(json, path)
+
+        assertEquals(Language.RU, reloaded.appConfig.generalConfig.language)
+        // Stored by its language code, not by the enum constant's name.
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+            .getValue("generalConfig").jsonObject
+            .getValue("language").toString()
+        assertEquals("\"ru\"", written)
+    }
+
+    @Test
+    fun `a config without general options falls back to English`() {
+        Files.writeString(path, """{"paths":{"root":"/data"}}""")
+
+        val service = ConfigurationService(json, path)
+
+        assertEquals(Language.EN, service.appConfig.generalConfig.language)
+        assertTrue(json.parseToJsonElement(path.readText()).jsonObject.containsKey("generalConfig"))
     }
 
     @Test

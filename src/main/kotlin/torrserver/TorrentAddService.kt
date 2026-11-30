@@ -1,8 +1,14 @@
 package com.github.korurg.torrserver
 
 import com.github.korurg.database.ReleaseTorrentRepository
+import com.github.korurg.database.TmdbRepository
+import com.github.korurg.database.entity.TitleTranslation
 import com.github.korurg.database.entity.JackettRelease
+import com.github.korurg.jackett.categoryKey
 import com.github.korurg.jackett.domain.SearchResult
+import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.video.VideoQuality
+import com.github.korurg.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.torrserver.client.TorrServerClient
 import com.github.korurg.torrserver.domain.AddTorrentResult
 import com.github.korurg.torrserver.api.response.TorrentStatus
@@ -31,6 +37,13 @@ private val logger = KotlinLogging.logger {}
 class TorrentAddService(
     private val client: TorrServerClient,
     private val repository: ReleaseTorrentRepository,
+    /**
+     * Stores the TMDB title a release was picked for. The search screen's plain
+     * Jackett path does not use it, so the title is optional on [addAndResolve].
+     */
+    private val tmdbRepository: TmdbRepository,
+    /** Language the title's name and description are stored in. */
+    private val language: () -> Language,
 ) {
     private val _inProgress = MutableStateFlow<Set<String>>(emptySet())
 
@@ -43,7 +56,7 @@ class TorrentAddService(
      * Adds the torrent, waits for magnet metadata and picks the video file by
      * extension and size (the file id can never be guessed — docs/torrserver.md, 3.4).
      */
-    suspend fun addAndResolve(result: SearchResult): AddTorrentResult {
+    suspend fun addAndResolve(result: SearchResult, tmdbTitle: TmdbTitleDetails? = null): AddTorrentResult {
         val link = result.torrentLink
             ?: return AddTorrentResult.Failed("noTorrentLink")
         if (isAdding(link)) return AddTorrentResult.Failed("torrServerAddInProgress")
@@ -52,6 +65,9 @@ class TorrentAddService(
             // Written first: the release is what the user chose, and it survives a
             // failed add so the history is not lost.
             val release = storeRelease(result, link)
+            // A title picked in TMDB is written here too, and joined to the release:
+            // this is the moment the title enters the user's library.
+            storeTmdbTitle(tmdbTitle, release)
 
             val added = try {
                 client.add(link, result.title, result.categoryKey(), saveToDb = true)
@@ -117,7 +133,7 @@ class TorrentAddService(
                     tracker = result.tracker,
                     category = result.categoryKey(),
                     sizeBytes = result.size,
-                    quality = result.quality.name,
+                    quality = result.quality.takeIf { it != VideoQuality.UNKNOWN },
                     seeders = result.seeders?.toInt(),
                     peers = result.peers?.toInt(),
                     publishedAt = result.publishDate,
@@ -142,13 +158,31 @@ class TorrentAddService(
                 if (release != null) repository.link(release, torrent)
             }.onFailure { logger.warn(it) { "database: cannot store torrent" } }
         }
-}
 
-/** TorrServer category from the first digit of the Torznab group. */
-fun SearchResult.categoryKey(): String? = when (categories.firstOrNull()?.toIntOrNull()?.div(1000)) {
-    2 -> "movie"
-    5 -> "tv"
-    3 -> "audio"
-    7 -> "book"
-    else -> null
+    /**
+     * Stores the TMDB title a release was picked for and joins the two. The name and
+     * description are written in the current language, so a title watched again after
+     * a language switch ends up translated instead of overwritten.
+     */
+    private suspend fun storeTmdbTitle(details: TmdbTitleDetails?, release: JackettRelease?) =
+        withContext(Dispatchers.IO) {
+            if (details == null || release == null) return@withContext
+            runCatching {
+                val title = tmdbRepository.saveTitle(
+                    mediaType = details.type,
+                    tmdbId = details.id.value,
+                    translation = TitleTranslation(
+                        language = language(),
+                        title = details.title,
+                        originalTitle = details.originalTitle,
+                        overview = details.overview.takeIf { it.isNotBlank() },
+                    ),
+                    posterPath = details.posterPath,
+                    backdropPath = details.backdropPath,
+                    releaseYear = details.releaseYear,
+                    voteAverage = details.voteAverage,
+                )
+                tmdbRepository.linkRelease(title, release)
+            }.onFailure { logger.warn(it) { "database: cannot store TMDB title" } }
+        }
 }

@@ -1,0 +1,61 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-29-create-tmdb-title
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: tmdb_title
+      changes:
+        - createTable:
+            tableName: tmdb_title
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: media_type
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tmdb_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: poster_path
+                  type: TEXT
+              - column:
+                  name: backdrop_path
+                  type: TEXT
+              - column:
+                  name: release_year
+                  type: INTEGER
+              - column:
+                  name: vote_average
+                  type: DOUBLE
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_title
+            indexName: ux_tmdb_title_key
+            unique: true
+            columns:
+              - column:
+                  name: media_type
+              - column:
+                  name: tmdb_id

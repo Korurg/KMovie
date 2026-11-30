@@ -1,11 +1,11 @@
 package com.github.korurg.torrserver.client
 
-import com.github.korurg.torrserver.api.response.TorrentFile
-import com.github.korurg.torrserver.domain.TorrentState
-import com.github.korurg.torrserver.api.response.TorrentStatus
-import com.github.korurg.torrserver.api.response.TorrServerSettings
 import com.github.korurg.torrserver.api.request.SettingsRequest
 import com.github.korurg.torrserver.api.request.TorrentsRequest
+import com.github.korurg.torrserver.api.response.TorrServerSettings
+import com.github.korurg.torrserver.api.response.TorrentFile
+import com.github.korurg.torrserver.api.response.TorrentStatus
+import com.github.korurg.torrserver.domain.TorrentState
 import com.github.korurg.torrserver.exception.TorrServerRequestException
 import com.github.korurg.torrserver.exception.TorrServerUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -21,13 +21,8 @@ import io.ktor.http.contentType
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonPrimitive
 
 private val logger = KotlinLogging.logger {}
-
-/** Marker for "404 = no such object"; never escapes this file. */
-private class NotFound : RuntimeException()
 
 /**
  * Minimal TorrServer REST client.

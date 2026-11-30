@@ -5,10 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.github.korurg.jackett.SearchResponse
-import com.github.korurg.jackett.SortOption
+import com.github.korurg.jackett.domain.SearchResponse
 import com.github.korurg.jackett.domain.SearchResult
-import com.github.korurg.jackett.domain.VideoQuality
+import com.github.korurg.jackett.domain.SortOption
+import com.github.korurg.shared.video.VideoQuality
 
 /**
  * Search screen state, hoisted above the screen switcher.

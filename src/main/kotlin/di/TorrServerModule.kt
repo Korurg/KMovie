@@ -6,8 +6,9 @@ import com.github.korurg.torrserver.TorrentAddService
 import com.github.korurg.torrserver.TorrentCleanupService
 import com.github.korurg.torrserver.TorrentsController
 import com.github.korurg.torrserver.TorrServerService
-import com.github.korurg.torrserver.client.DockerCli
+import com.github.korurg.docker.DockerCli
 import com.github.korurg.torrserver.client.TorrServerClient
+import com.github.korurg.ui.LanguageState
 import com.github.korurg.ui.search.SearchState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +36,14 @@ fun torrServerModule() = module {
         )
     }
     single { ReleaseTorrentRepository(get()) }
-    single { TorrentAddService(get(), get()) }
+    single {
+        TorrentAddService(
+            client = get(),
+            repository = get(),
+            tmdbRepository = get(),
+            language = { get<LanguageState>().language },
+        )
+    }
     single { TorrentsController(get(), get(), get(), get()) }
     single { TorrentCleanupService(get(), { get<ConfigurationService>().appConfig.torrServerConfig }, get()) }
     // Hoisted above the screen switcher, so the search survives navigation.

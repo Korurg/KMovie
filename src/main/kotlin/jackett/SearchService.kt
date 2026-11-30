@@ -2,41 +2,19 @@ package com.github.korurg.jackett
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.data.RemoteJackettInstance
+import com.github.korurg.jackett.domain.FilterOption
+import com.github.korurg.jackett.domain.SearchFilters
+import com.github.korurg.jackett.domain.SearchResponse
 import com.github.korurg.jackett.domain.SearchResult
 import com.github.korurg.jackett.domain.SearchResults
-import com.github.korurg.jackett.domain.VideoQuality
+import com.github.korurg.jackett.domain.SortOption
+import com.github.korurg.shared.video.VideoQuality
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.LinkedHashMap
-
-enum class SortOption(val defaultDescending: Boolean) {
-    PEERS(true), SIZE(true), QUALITY(true)
-}
-
-data class SearchFilters(
-    val category: String? = null,
-    val voice: String? = null,
-    val quality: VideoQuality? = null,
-    val season: Int? = null
-)
-
-data class FilterOption<T>(val value: T, val available: Boolean)
-
-data class SearchResponse(
-    val items: List<SearchResult> = emptyList(),
-    val categories: List<FilterOption<String>> = emptyList(),
-    val voices: List<FilterOption<String>> = emptyList(),
-    val qualities: List<FilterOption<VideoQuality>> = VideoQuality.entries
-        .filter { it != VideoQuality.UNKNOWN }.map { FilterOption(it, false) },
-    val seasons: List<FilterOption<Int>> = emptyList(),
-    val failedIndexers: List<String> = emptyList(),
-    val totalResults: Int = 0
-)
-
-class JackettNotConfiguredException : IllegalStateException()
 
 class SearchService(
     private val instanceProvider: () -> RemoteJackettInstance?,

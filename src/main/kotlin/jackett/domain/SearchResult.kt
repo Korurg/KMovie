@@ -1,6 +1,6 @@
 package com.github.korurg.jackett.domain
 
-import kotlinx.serialization.Serializable
+import com.github.korurg.shared.video.VideoQuality
 
 /**
  * One search result. Beyond the fields the list needs, it carries what the
@@ -40,16 +40,3 @@ data class SearchResult(
     val key: String
         get() = torrentLink ?: "${title.orEmpty()}|${size ?: 0}|${tracker.orEmpty()}"
 }
-
-/** A track from the Jackett ffprobe response. */
-@Serializable
-data class MediaTrack(
-    val kind: String,
-    val codec: String? = null,
-    val language: String? = null,
-    val title: String? = null,
-    val width: Int? = null,
-    val height: Int? = null,
-    val channels: Int? = null,
-    val durationSeconds: Long? = null,
-)

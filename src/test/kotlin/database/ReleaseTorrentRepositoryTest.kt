@@ -2,7 +2,7 @@ package database
 
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.jackett.domain.SearchResult
-import com.github.korurg.jackett.domain.VideoQuality
+import com.github.korurg.shared.video.VideoQuality
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import liquibase.Contexts
@@ -81,7 +81,7 @@ class ReleaseTorrentRepositoryTest {
     )
 
     @Test
-    fun `changelog creates the four tables`() {
+    fun `changelog creates the tables`() {
         val tables = dataSource.connection.use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeQuery("SELECT name FROM sqlite_master WHERE type='table'").use { rows ->
@@ -94,6 +94,9 @@ class ReleaseTorrentRepositoryTest {
         assertTrue("torrserver_torrent" in tables, "tables: $tables")
         assertTrue("release_torrent" in tables, "tables: $tables")
         assertTrue("watch_progress" in tables, "tables: $tables")
+        assertTrue("tmdb_title" in tables, "tables: $tables")
+        assertTrue("tmdb_genre" in tables, "tables: $tables")
+        assertTrue("tmdb_release" in tables, "tables: $tables")
     }
 
     @Test
@@ -106,7 +109,7 @@ class ReleaseTorrentRepositoryTest {
             tracker = "rutracker",
             category = "movie",
             sizeBytes = 100,
-            quality = "P1080",
+            quality = VideoQuality.P1080,
             seeders = 5,
             peers = 1,
             publishedAt = null,
@@ -118,7 +121,7 @@ class ReleaseTorrentRepositoryTest {
             tracker = "rutracker",
             category = "movie",
             sizeBytes = 200,
-            quality = "P2160",
+            quality = VideoQuality.P2160,
             seeders = 9,
             peers = 3,
             publishedAt = null,
@@ -195,5 +198,30 @@ class ReleaseTorrentRepositoryTest {
     fun `linkedByHashes ignores unknown torrents`() {
         assertTrue(repository.linkedByHashes(listOf("deadbeef")).isEmpty())
         assertTrue(repository.linkedByHashes(emptyList()).isEmpty())
+        assertTrue(repository.releasesByHashes(listOf("deadbeef")).isEmpty())
+        assertTrue(repository.releasesByHashes(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `releaseIdsByHashes returns every release behind a torrent`() {
+        val hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
+        val torrent = repository.saveTorrent(hash = hash, title = "Dune")
+        val releaseA = repository.saveRelease(
+            releaseKey = "magnet:ra", title = "A", tracker = "t", category = null,
+            sizeBytes = null, quality = null, seeders = null, peers = null,
+            publishedAt = null, releaseLink = "magnet:ra",
+        )
+        val releaseB = repository.saveRelease(
+            releaseKey = "magnet:rb", title = "B", tracker = "t", category = null,
+            sizeBytes = null, quality = null, seeders = null, peers = null,
+            publishedAt = null, releaseLink = "magnet:rb",
+        )
+        repository.link(releaseA, torrent)
+        repository.link(releaseB, torrent)
+
+        // The torrent list shows one release; the home screen needs both, because the
+        // TMDB link may be attached to either of them.
+        assertEquals(setOf("A", "B"), repository.releasesByHashes(listOf(hash)).getValue(hash).map { it.title }.toSet())
+        assertEquals(1, repository.linkedByHashes(listOf(hash)).size)
     }
 }

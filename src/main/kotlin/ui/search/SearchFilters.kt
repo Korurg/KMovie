@@ -22,8 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.github.korurg.jackett.SortOption
-import com.github.korurg.jackett.domain.VideoQuality
+import com.github.korurg.jackett.domain.SortOption
+import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.ui.localizedText
 
 /** Label plus its chips, one row per filter. */
@@ -199,10 +199,9 @@ fun sortLabel(option: SortOption): String = when (option) {
 
 @Composable
 fun qualityLabel(quality: VideoQuality): String = when (quality) {
-    VideoQuality.P720 -> "720p"
-    VideoQuality.P1080 -> "1080p"
     VideoQuality.P2160 -> localizedText("quality4k")
     VideoQuality.UNKNOWN -> localizedText("unknown")
+    else -> quality.label
 }
 
 @Composable

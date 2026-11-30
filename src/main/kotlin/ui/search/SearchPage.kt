@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -23,10 +25,13 @@ import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,17 +44,29 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.korurg.jackett.JackettNotConfiguredException
-import com.github.korurg.jackett.SearchFilters
-import com.github.korurg.jackett.SearchResponse
 import com.github.korurg.jackett.SearchService
+import com.github.korurg.jackett.domain.SearchFilters
+import com.github.korurg.jackett.domain.SearchResponse
 import com.github.korurg.jackett.domain.SearchResult
+import com.github.korurg.tmdb.TmdbGenreLoader
+import com.github.korurg.tmdb.TmdbService
+import com.github.korurg.tmdb.domain.TmdbTitle
+import com.github.korurg.tmdb.domain.TmdbUnreachableException
 import com.github.korurg.torrserver.TorrentAddService
 import com.github.korurg.torrserver.domain.AddTorrentResult
-import com.github.korurg.vlc.domain.PlaybackRequest
-import com.github.korurg.vlc.PlaybackService
+import com.github.korurg.ui.LanguageState
 import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.tmdb.SearchSource
+import com.github.korurg.ui.tmdb.TmdbState
+import com.github.korurg.ui.tmdb.TmdbSuggestionPreview
+import com.github.korurg.ui.tmdb.TmdbSuggestionPreviewHint
+import com.github.korurg.ui.tmdb.TmdbSuggestionRow
+import com.github.korurg.ui.tmdb.TmdbTitlePage
+import com.github.korurg.vlc.PlaybackService
+import com.github.korurg.vlc.domain.PlaybackRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -59,6 +76,11 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * Search screen. All state lives in [SearchState], hoisted to the main window,
  * so switching to Settings and back keeps the query, filters, results and scroll.
+ *
+ * With a working TMDB integration the screen is a TMDB search by default: the field
+ * suggests titles and picking one opens the title with its Jackett releases. The
+ * source switch at the top falls back to the plain Jackett search for anything TMDB
+ * does not know.
  */
 @Composable
 fun SearchPage(
@@ -66,12 +88,33 @@ fun SearchPage(
     service: SearchService = koinInject(),
     addService: TorrentAddService = koinInject(),
     playService: PlaybackService = koinInject(),
+    tmdbService: TmdbService = koinInject(),
+    tmdbState: TmdbState = koinInject(),
+    genreLoader: TmdbGenreLoader = koinInject(),
+    language: LanguageState = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
+    val tmdbAvailable = tmdbService.available
     // Seeded from the applied query: after returning from Settings the local
     // remember is fresh, and an empty value would make filter changes no-ops.
     var debouncedQuery by remember { mutableStateOf(state.appliedQuery) }
     val adding by addService.inProgress.collectAsState()
+
+    // Genres come from the database, loaded on start or from the settings screen.
+    LaunchedEffect(tmdbAvailable, language.language) {
+        if (tmdbAvailable) {
+            tmdbState.genreNames = genreLoader.genreNames(language.language)
+            genreLoader.refreshInBackground()
+        }
+    }
+
+    // TMDB becomes the default source as soon as it is usable; an explicit choice
+    // made by the user is respected afterwards.
+    LaunchedEffect(tmdbAvailable) {
+        if (!tmdbState.sourceChosen) {
+            tmdbState.source = if (tmdbAvailable) SearchSource.TMDB else SearchSource.JACKETT
+        }
+    }
 
     // Runs only when the query text really changes, not when the screen comes
     // back from Settings: `appliedQuery` keeps the results on a plain re-entry.
@@ -97,9 +140,13 @@ fun SearchPage(
         state.season,
         state.sort,
         state.descending,
-        state.refreshGeneration
+        state.refreshGeneration,
+        tmdbState.source,
     ) {
         if (debouncedQuery.isEmpty()) return@LaunchedEffect
+        // TMDB mode does not query Jackett behind the user's back: the title's own
+        // release search is started by its detail view.
+        if (tmdbAvailable && tmdbState.source == SearchSource.TMDB) return@LaunchedEffect
         val runKey = state.runKey(debouncedQuery)
         // Coming back to the screen restarts every effect; re-running the same
         // search would reset the scroll and lose the detail view.
@@ -128,6 +175,36 @@ fun SearchPage(
         }
     }
 
+    // TMDB suggestions: debounced separately, so the two sources do not fight over
+    // one coroutine when the switch is toggled.
+    LaunchedEffect(state.query, tmdbState.source, tmdbAvailable) {
+        if (!tmdbAvailable || tmdbState.source != SearchSource.TMDB) return@LaunchedEffect
+        val query = state.query.trim()
+        if (query.length < 3) {
+            tmdbState.suggestions = emptyList()
+            tmdbState.searching = false
+            tmdbState.searchError = null
+            tmdbState.appliedQuery = ""
+            return@LaunchedEffect
+        }
+        if (query == tmdbState.appliedQuery && tmdbState.suggestions.isNotEmpty()) return@LaunchedEffect
+        delay(500.milliseconds)
+        tmdbState.searching = true
+        tmdbState.searchError = null
+        try {
+            tmdbState.suggestions = tmdbService.search(query)
+            tmdbState.appliedQuery = query
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: TmdbUnreachableException) {
+            tmdbState.searchError = "tmdbUnreachable"
+        } catch (_: Exception) {
+            tmdbState.searchError = "tmdbSearchFailed"
+        } finally {
+            tmdbState.searching = false
+        }
+    }
+
     fun watch(result: SearchResult) {
         if (result.torrentLink == null) return
         scope.launch {
@@ -150,6 +227,27 @@ fun SearchPage(
         }
     }
 
+    /** Opens a TMDB title: stores nothing yet, only fetches the full details. */
+    fun openTitle(title: TmdbTitle) {
+        tmdbState.openedTitle = title
+        tmdbState.openedDetails = null
+        tmdbState.detailsError = null
+        scope.launch {
+            tmdbState.detailsLoading = true
+            try {
+                tmdbState.openedDetails = tmdbService.details(title.type, title.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: TmdbUnreachableException) {
+                tmdbState.detailsError = "tmdbUnreachable"
+            } catch (_: Exception) {
+                tmdbState.detailsError = "tmdbDetailsFailed"
+            } finally {
+                tmdbState.detailsLoading = false
+            }
+        }
+    }
+
     // A failed playback (VLC missing, stream not ready) is reported through the same
     // notice row the search already uses.
     val playbackNotice by playService.notices.collectAsState()
@@ -158,6 +256,23 @@ fun SearchPage(
             state.notice = it
             playService.consumeNotice()
         }
+    }
+
+    val openedTitle = tmdbState.openedTitle
+    if (tmdbAvailable && openedTitle != null) {
+        TmdbTitlePage(
+            title = openedTitle,
+            details = tmdbState.openedDetails,
+            detailsLoading = tmdbState.detailsLoading,
+            detailsError = tmdbState.detailsError,
+            genreNames = tmdbState.genreNames,
+            onBack = {
+                tmdbState.openedTitle = null
+                tmdbState.resetDetails()
+            },
+            onRetryDetails = { openTitle(openedTitle) },
+        )
+        return
     }
 
     val openedResult = state.openedResult
@@ -172,13 +287,31 @@ fun SearchPage(
     }
 
     Column(Modifier.fillMaxSize().padding(24.dp)) {
-        SearchHeader(state) { state.refreshGeneration++ }
+        SearchHeader(
+            state = state,
+            tmdb = tmdbState,
+            tmdbAvailable = tmdbAvailable,
+            onSourceChange = { chosen ->
+                tmdbState.sourceChosen = true
+                tmdbState.source = chosen
+            },
+            onRefresh = { state.refreshGeneration++ },
+        )
         Spacer(Modifier.height(12.dp))
-        SearchFilterRows(state)
-        Spacer(Modifier.height(12.dp))
-        SearchStatusRows(state)
-        Spacer(Modifier.height(8.dp))
-        ResultsList(state, adding, onOpen = { result -> state.openedResult = result }, onWatch = ::watch)
+
+        if (tmdbAvailable && tmdbState.source == SearchSource.TMDB) {
+            TmdbResults(
+                state = state,
+                tmdb = tmdbState,
+                onOpen = ::openTitle,
+            )
+        } else {
+            SearchFilterRows(state)
+            Spacer(Modifier.height(12.dp))
+            SearchStatusRows(state)
+            Spacer(Modifier.height(8.dp))
+            ResultsList(state, adding, onOpen = { result -> state.openedResult = result }, onWatch = ::watch)
+        }
     }
 }
 
@@ -192,38 +325,152 @@ private fun SearchResult.categoryKey(): String? = when (categories.firstOrNull()
 }
 
 @Composable
-private fun SearchHeader(state: SearchState, onRefresh: () -> Unit) {
+private fun SearchHeader(
+    state: SearchState,
+    tmdb: TmdbState,
+    tmdbAvailable: Boolean,
+    onSourceChange: (SearchSource) -> Unit,
+    onRefresh: () -> Unit,
+) {
     Column {
         Text(localizedText("search"), style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
+        if (tmdbAvailable) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SourceChip(
+                    label = "TMDB",
+                    selected = tmdb.source == SearchSource.TMDB,
+                    onClick = { onSourceChange(SearchSource.TMDB) },
+                )
+                SourceChip(
+                    label = localizedText("searchSourceJackett"),
+                    selected = tmdb.source == SearchSource.JACKETT,
+                    onClick = { onSourceChange(SearchSource.JACKETT) },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             SearchField(
                 value = state.query,
                 onValueChange = { state.query = it },
-                onClear = { state.query = "" },
+                onClear = {
+                    state.query = ""
+                    tmdb.suggestions = emptyList()
+                    tmdb.appliedQuery = ""
+                    tmdb.searchError = null
+                },
                 placeholder = localizedText("searchPlaceholder"),
+                showTmdbMark = tmdbAvailable && tmdb.source == SearchSource.TMDB,
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
-            IconButton(
-                enabled = state.query.trim().length >= 3 && !state.loading,
-                onClick = onRefresh
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = localizedText("refreshSearch"))
-            }
-            if (state.hasFilters) {
-                TextButton(onClick = { state.resetFilters() }) {
-                    Icon(
-                        Icons.Default.FilterAltOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(localizedText("resetFilters"))
+            if (tmdbAvailable && tmdb.source == SearchSource.TMDB) {
+                if (tmdb.searching) {
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+            } else {
+                IconButton(
+                    enabled = state.query.trim().length >= 3 && !state.loading,
+                    onClick = onRefresh
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = localizedText("refreshSearch"))
+                }
+                if (state.hasFilters) {
+                    TextButton(onClick = { state.resetFilters() }) {
+                        Icon(
+                            Icons.Default.FilterAltOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(localizedText("resetFilters"))
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SourceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+        )
+    )
+}
+
+/** Suggestion list of the TMDB source. */
+@Composable
+private fun ColumnScope.TmdbResults(
+    state: SearchState,
+    tmdb: TmdbState,
+    onOpen: (TmdbTitle) -> Unit,
+) {
+    tmdb.searchError?.let {
+        Text(localizedText(it), color = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.height(8.dp))
+    }
+    if (state.query.trim().length < 3) {
+        Text(
+            text = localizedText("tmdbSearchHint"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+    if (!tmdb.searching && tmdb.suggestions.isEmpty() && tmdb.appliedQuery == state.query.trim() &&
+        tmdb.searchError == null
+    ) {
+        Text(localizedText("nothingFound"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    // Narrow list on the left, details on the right: the rows are short, and the
+    // right half of a wide window would otherwise stay empty. The panel previews the
+    // title under the cursor, so a click is not a leap into the unknown.
+    Row(
+        modifier = Modifier.fillMaxWidth().weight(1f),
+        horizontalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        LazyColumn(
+            state = tmdb.suggestionsListState,
+            modifier = Modifier.widthIn(max = 620.dp).fillMaxHeight()
+        ) {
+            itemsIndexed(tmdb.suggestions, key = { _, title -> title.key }) { index, title ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+                }
+                TmdbSuggestionRow(
+                    title = title,
+                    onOpen = { onOpen(title) },
+                    onHover = { tmdb.previewedTitle = title },
+                )
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            tmdb.previewedTitle?.let { previewed ->
+                TmdbSuggestionPreview(
+                    title = previewed,
+                    onOpen = { onOpen(previewed) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } ?: TmdbSuggestionPreviewHint(Modifier.fillMaxWidth())
+        }
+    }
+    Text(
+        text = localizedText("tmdbSuggestionHint"),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp)
+    )
 }
 
 @Composable
@@ -351,6 +598,7 @@ private fun SearchField(
     onValueChange: (String) -> Unit,
     onClear: () -> Unit,
     placeholder: String,
+    showTmdbMark: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     OutlinedTextField(
@@ -360,9 +608,26 @@ private fun SearchField(
         singleLine = true,
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         trailingIcon = {
-            if (value.isNotEmpty()) {
-                IconButton(onClick = onClear) {
-                    Icon(Icons.Default.Close, contentDescription = localizedText("clear"))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // The mockup marks a TMDB-backed field so the source of the
+                // suggestions is never in doubt.
+                if (showTmdbMark) {
+                    Surface(
+                        color = Color(0x2264B5F6),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Text(
+                            text = "TMDB",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF64B5F6),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                if (value.isNotEmpty()) {
+                    IconButton(onClick = onClear) {
+                        Icon(Icons.Default.Close, contentDescription = localizedText("clear"))
+                    }
                 }
             }
         },
