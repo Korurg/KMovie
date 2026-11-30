@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocalMovies
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Settings
@@ -32,6 +33,7 @@ fun SidePanel(
     onTmdbSettingsClick: () -> Unit,
     onTorrServerSettingsClick: () -> Unit,
     onVlcSettingsClick: () -> Unit,
+    onProxySettingsClick: () -> Unit,
     onAboutClick: () -> Unit,
 ) {
     var selectedButton by remember { mutableStateOf("generalSettings") }
@@ -101,6 +103,16 @@ fun SidePanel(
             onClick = {
                 selectedButton = "vlcSettings"
                 onVlcSettingsClick()
+            }
+        )
+
+        SidePanelButton(
+            imageVector = Icons.Default.Language,
+            contentDescription = localizedText("proxySettings"),
+            selected = selectedButton == "proxySettings",
+            onClick = {
+                selectedButton = "proxySettings"
+                onProxySettingsClick()
             }
         )
 

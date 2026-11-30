@@ -36,6 +36,7 @@ fun SettingsMenu(
             onTmdbSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.TMDB },
             onTorrServerSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.TORSERVE },
             onVlcSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.VLC },
+            onProxySettingsClick = { activeSettingsMenu = ActiveSettingsMenu.PROXY },
             onAboutClick = { activeSettingsMenu = ActiveSettingsMenu.ABOUT },
         )
         Column(
@@ -51,7 +52,7 @@ fun SettingsMenu(
                 ActiveSettingsMenu.TORSERVE -> TorrServerSettingsMenu()
                 ActiveSettingsMenu.VLC -> VlcSettingsMenu()
                 ActiveSettingsMenu.ABOUT -> AboutSettingsMenu()
-                ActiveSettingsMenu.PROXY -> TODO()
+                ActiveSettingsMenu.PROXY -> ProxySettingsMenu()
             }
         }
     }

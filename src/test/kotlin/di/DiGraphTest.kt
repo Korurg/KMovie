@@ -66,4 +66,28 @@ class DiGraphTest {
         // satisfiable from the graph, or Watch fails at the first click.
         assertNotNull(koin.get<TorrentAddService>())
     }
+
+    @Test
+    fun `the proxy layer resolves and is wired into the http client`() {
+        startKoin {
+            modules(
+                databaseModule(databasePath = { directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME) }),
+                configurationModule(configurationPath = directory.resolve("config.json")),
+                serializationModule(),
+                httpClientModule(),
+                jackettModule(),
+                torrServerModule(),
+                playerModule(),
+                tmdbModule(),
+            )
+        }
+        val koin = org.koin.mp.KoinPlatform.getKoin()
+
+        // A missing single here is not a compile error; it fails when the proxy page or the
+        // router first asks for it, which no test would reach otherwise.
+        assertNotNull(koin.get<com.github.korurg.proxy.ProxyRouter>())
+        assertNotNull(koin.get<com.github.korurg.proxy.HttpClientFactory>())
+        assertNotNull(koin.get<com.github.korurg.proxy.ProxyHealthService>())
+        assertNotNull(koin.get<io.ktor.client.HttpClient>())
+    }
 }
