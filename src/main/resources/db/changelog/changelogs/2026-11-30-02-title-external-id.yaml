@@ -1,0 +1,62 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-30-02-create-title-external-id
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: title_external_id
+      changes:
+        - createTable:
+            tableName: title_external_id
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_title_external_id_title
+                    references: title(id)
+                    deleteCascade: true
+              - column:
+                  name: source
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: external_id
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: title_external_id
+            indexName: ux_title_external_id_key
+            unique: true
+            columns:
+              - column:
+                  name: source
+              - column:
+                  name: external_id
+        - createIndex:
+            tableName: title_external_id
+            indexName: ix_title_external_id_title
+            columns:
+              - column:
+                  name: title_id
+        - sql:
+            sql: |
+              INSERT INTO title_external_id (title_id, source, external_id, created_at)
+              SELECT id, 'TMDB', CAST(tmdb_id AS TEXT), created_at FROM tmdb_title

@@ -29,6 +29,8 @@ import com.github.korurg.ui.sidepanel.SidePanel
 import com.github.korurg.ui.sidepanel.TORRENTS_KEY
 import com.github.korurg.ui.tmdb.SearchSource
 import com.github.korurg.ui.tmdb.TmdbState
+import com.github.korurg.ui.tmdb.TitlePageState
+import com.github.korurg.feature.episodes.domain.TitleTarget
 import com.github.korurg.ui.torrents.TorrentsPage
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -78,6 +80,7 @@ fun MainWindow(onCloseRequest: () -> Unit) {
     val searchState: SearchState = koinInject()
     val tmdbState: TmdbState = koinInject()
     val tmdbService: TmdbService = koinInject()
+    val titlePage: TitlePageState = koinInject()
     val genreLoader: TmdbGenreLoader = koinInject()
     val languageState: LanguageState = koinInject()
     val torrServer: TorrServerService = koinInject()
@@ -127,10 +130,18 @@ fun MainWindow(onCloseRequest: () -> Unit) {
                         Row(Modifier.weight(1f)) {
                             when (currentScreen) {
                                 Screen.HOME -> HomePage(
+                                    onOpenContinue = { currentScreen = Screen.SEARCH },
                                     onOpenTmdbTitle = { title: TmdbTitle ->
                                         tmdbState.source = SearchSource.TMDB
-                                        tmdbState.openedTitle = title
-                                        tmdbState.resetDetails()
+                                        titlePage.open(
+                                            TitleTarget.Tmdb(
+                                                id = title.id,
+                                                type = title.type,
+                                                title = title.title,
+                                                originalTitle = title.originalTitle,
+                                                releaseYear = title.releaseYear,
+                                            ),
+                                        )
                                         currentScreen = Screen.SEARCH
                                     },
                                 )

@@ -2,6 +2,7 @@ package com.github.korurg.database
 
 import com.github.korurg.database.entity.WatchProgress
 import com.github.korurg.database.entity.filePath
+import com.github.korurg.database.entity.episodeId
 import com.github.korurg.database.entity.lastWatchedAt
 import com.github.korurg.database.entity.torrentHash
 import org.babyfish.jimmer.sql.kt.KSqlClient
@@ -45,7 +46,12 @@ class WatchProgressRepository(private val sql: KSqlClient) {
      * Records the start of a session: bumps the counter and the timestamps without
      * touching the resume point, which only real playback reports can change.
      */
-    fun markWatched(torrentHash: String, filePath: String, fileIndex: Int): WatchProgress {
+    fun markWatched(
+        torrentHash: String,
+        filePath: String,
+        fileIndex: Int,
+        episodeId: Long? = null,
+    ): WatchProgress {
         val now = System.currentTimeMillis()
         val existing = find(torrentHash, filePath)
         val draft = WatchProgress {
@@ -55,6 +61,7 @@ class WatchProgressRepository(private val sql: KSqlClient) {
             positionSeconds = existing?.positionSeconds ?: 0
             durationSeconds = existing?.durationSeconds ?: 0
             finished = existing?.finished ?: false
+            this.episodeId = episodeId ?: existing?.episodeId
             watchCount = (existing?.watchCount ?: 0) + 1
             firstWatchedAt = existing?.firstWatchedAt ?: now
             lastWatchedAt = now
@@ -62,10 +69,30 @@ class WatchProgressRepository(private val sql: KSqlClient) {
         return sql.save(draft).modifiedEntity
     }
 
+    /** Progress rows of one episode's files, across every torrent. */
+    fun byEpisode(episodeId: Long): List<WatchProgress> = sql.createQuery(WatchProgress::class) {
+        where(table.episodeId eq episodeId)
+        orderBy(table.lastWatchedAt.desc())
+        select(table)
+    }.execute()
+
+    /** Progress rows of the given episodes, keyed by episode id, most recent first. */
+    fun byEpisodes(episodeIds: Collection<Long>): Map<Long, List<WatchProgress>> {
+        if (episodeIds.isEmpty()) return emptyMap()
+        return sql.createQuery(WatchProgress::class) {
+            where(table.episodeId valueIn episodeIds)
+            orderBy(table.lastWatchedAt.desc())
+            select(table)
+        }.execute().groupBy { it.episodeId!! }
+    }
+
     /**
-     * Stores a playhead. A finished file keeps its duration and the flag but resets
-     * the position, so the next Watch starts from the beginning instead of the end.
-     * Watching part of an already finished film again does not unmark it watched.
+     * Stores a playhead and whether it reached the (guessed) end of the file.
+     *
+     * A finished file keeps its position: "finished" is a share of the length, so the
+     * last minutes may well be unwatched, and the resume point is the only thing that
+     * lets the user get back to them. Watching a finished file again does not clear
+     * the flag, and neither does a later partial re-watch.
      */
     fun savePosition(
         torrentHash: String,
@@ -74,6 +101,7 @@ class WatchProgressRepository(private val sql: KSqlClient) {
         positionSeconds: Int,
         durationSeconds: Int,
         finished: Boolean,
+        episodeId: Long? = null,
     ): WatchProgress {
         val now = System.currentTimeMillis()
         val existing = find(torrentHash, filePath)
@@ -82,9 +110,10 @@ class WatchProgressRepository(private val sql: KSqlClient) {
             this.torrentHash = torrentHash.lowercase()
             this.filePath = filePath
             this.fileIndex = if (fileIndex > 0) fileIndex else existing?.fileIndex ?: 0
-            this.positionSeconds = if (watchedToEnd) 0 else positionSeconds.coerceAtLeast(0)
+            this.positionSeconds = positionSeconds.coerceAtLeast(0)
             this.durationSeconds = if (durationSeconds > 0) durationSeconds else existing?.durationSeconds ?: 0
             this.finished = watchedToEnd
+            this.episodeId = episodeId ?: existing?.episodeId
             watchCount = existing?.watchCount ?: 0
             firstWatchedAt = existing?.firstWatchedAt ?: now
             lastWatchedAt = now

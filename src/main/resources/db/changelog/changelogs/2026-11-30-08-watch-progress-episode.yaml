@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-30-08-watch-progress-episode
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: watch_progress
+                columnName: episode_id
+      changes:
+        - addColumn:
+            tableName: watch_progress
+            columns:
+              - column:
+                  name: episode_id
+                  type: INTEGER
+        - createIndex:
+            tableName: watch_progress
+            indexName: ix_watch_progress_episode
+            columns:
+              - column:
+                  name: episode_id

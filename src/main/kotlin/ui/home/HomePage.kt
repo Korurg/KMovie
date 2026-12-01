@@ -38,6 +38,8 @@ import com.github.korurg.feature.home.ContinueWatchingFeed
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.tmdb.popular.PopularTmdbService
 import com.github.korurg.tmdb.TmdbService
+import com.github.korurg.feature.episodes.domain.TitleTarget
+import com.github.korurg.ui.tmdb.TitlePageState
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.tmdb.domain.TmdbTitle
 import com.github.korurg.tmdb.domain.TmdbUnreachableException
@@ -68,6 +70,7 @@ import org.koin.compose.koinInject
 @Composable
 fun HomePage(
     onOpenTmdbTitle: (TmdbTitle) -> Unit,
+    onOpenContinue: () -> Unit,
     feed: ContinueWatchingFeed = koinInject(),
     tmdbService: TmdbService = koinInject(),
     popularService: PopularTmdbService = koinInject(),
@@ -75,6 +78,7 @@ fun HomePage(
     genreLoader: TmdbGenreLoader = koinInject(),
     playService: PlaybackService = koinInject(),
     torrServer: TorrServerClient = koinInject(),
+    titlePage: TitlePageState = koinInject(),
     language: LanguageState = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
@@ -120,28 +124,33 @@ fun HomePage(
         }
     }
 
-    fun resume(item: ContinueWatchingItem) {
-        scope.launch {
-            val status = runCatching { torrServer.status(item.torrentHash) }.getOrNull()
-            val file = status?.allFiles?.firstOrNull { it.path == item.filePath }
-                ?: TorrentFile(id = item.fileIndex, path = item.filePath)
-            playService.play(
-                PlaybackRequest(
-                    torrentHash = item.torrentHash,
-                    filePath = item.filePath,
-                    fileIndex = if (file.id > 0) file.id else item.fileIndex,
-                    fallbackFile = file,
-                )
+    /**
+     * The rail opens the card of the title instead of starting the player.
+     *
+     * Continuing is the card's first button now, and the card is what shows the other
+     * episodes and releases of the title: pressing the rail card is "open what I was
+     * watching", not "resume this exact file blindly".
+     */
+    fun openContinue(item: ContinueWatchingItem) {
+        titlePage.open(
+            TitleTarget.Resume(
+                torrentHash = item.torrentHash,
+                filePath = item.filePath,
+                fileName = item.filePath.substringAfterLast('/'),
+                name = item.title,
+                year = null,
+                type = item.mediaType,
+                season = item.season,
+                episode = item.episode,
             )
-        }
+        )
+        onOpenContinue()
     }
 
     fun openPopular(title: TmdbTitle) {
-        // The item view lives in the search screen's state; opening it from home
-        // switches there, so one place owns the open title.
+        // The card lives in the search screen's state; opening it from home switches
+        // there, so one place owns the open title.
         tmdbState.source = SearchSource.TMDB
-        tmdbState.openedTitle = title
-        tmdbState.resetDetails()
         onOpenTmdbTitle(title)
     }
 
@@ -155,7 +164,7 @@ fun HomePage(
             items = continueWatching,
             loading = loadingContinue,
             showPosters = tmdbAvailable,
-            onPlay = ::resume,
+            onPlay = ::openContinue,
         )
 
         if (tmdbAvailable) {
@@ -268,17 +277,21 @@ private fun ContinueWatchingCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 // Rendered even when empty: it holds its line's height for every card.
+                // For a series it names the season and episode the user stopped at,
+                // before the tracker, so the rail answers "where was I?" at a glance.
                 Text(
-                    text = item.tracker.orEmpty(),
+                    text = item.subtitle(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                // The bar is a fixed row, swapped for an empty box when there is no progress
-                // (a finished item), never removed, or the cards around it would shrink.
+                // The bar is a fixed row, swapped for an empty box when there is no
+                // progress, never removed, or the cards around it would shrink. A
+                // finished item keeps its bar too: "finished" is a share of the length,
+                // so the last minutes may still be waiting and the user should see it.
                 Box(modifier = Modifier.fillMaxWidth().height(PROGRESS_HEIGHT)) {
-                    if (!item.finished && item.durationSeconds > 0) {
+                    if (item.durationSeconds > 0) {
                         LinearProgressIndicator(
                             progress = { (item.positionSeconds.toFloat() / item.durationSeconds).coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().height(PROGRESS_HEIGHT),
@@ -286,7 +299,7 @@ private fun ContinueWatchingCard(
                     }
                 }
                 Text(
-                    text = if (item.finished) localizedText("homeWatched")
+                    text = if (item.finished) localizedText("homeWatched") + " · " + localizedText("homeResume")
                     else localizedText("homeResume"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
@@ -300,6 +313,21 @@ private fun ContinueWatchingCard(
 private val CARD_WIDTH = 180.dp
 private val POSTER_HEIGHT = 240.dp
 private val PROGRESS_HEIGHT = 3.dp
+
+/** `Season 2 · Episode 5 · tracker` for a series, just the tracker for a film. */
+@Composable
+private fun ContinueWatchingItem.subtitle(): String {
+    val stopped = when {
+        season != null && episode != null ->
+            localizedText("homeSeasonEpisode")
+                .replace("{season}", season.toString())
+                .replace("{episode}", episode.toString())
+        season != null ->
+            localizedText("seasonNumber").replace("{number}", season.toString())
+        else -> null
+    }
+    return listOfNotNull(stopped, tracker?.takeIf { it.isNotBlank() }).joinToString(" · ")
+}
 
 @Composable
 private fun PopularRail(

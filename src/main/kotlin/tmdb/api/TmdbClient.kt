@@ -2,6 +2,7 @@ package com.github.korurg.tmdb.api
 
 import com.github.korurg.tmdb.api.response.PagedResponse
 import com.github.korurg.tmdb.api.response.RawConfiguration
+import com.github.korurg.tmdb.api.response.RawSeasonDetails
 import com.github.korurg.tmdb.api.response.RawError
 import com.github.korurg.tmdb.api.response.RawGenre
 import com.github.korurg.tmdb.api.response.RawGenreList
@@ -86,6 +87,24 @@ class TmdbClient(
         RawTitleDetails.serializer(),
         language = language,
         extra = { parameter("append_to_response", "credits,external_ids") },
+    )
+
+    /**
+     * One season's episodes: the only endpoint that returns their names.
+     *
+     * The title's own `seasons` array carries a count but not the episodes, so the
+     * series block asks per season — one call, cached in the database afterwards.
+     */
+    suspend fun season(
+        apiKey: String,
+        id: Long,
+        seasonNumber: Int,
+        language: String,
+    ): RawSeasonDetails = get(
+        apiKey,
+        "/tv/$id/season/$seasonNumber",
+        RawSeasonDetails.serializer(),
+        language = language,
     )
 
     /**

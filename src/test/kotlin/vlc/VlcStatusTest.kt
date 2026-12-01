@@ -53,9 +53,13 @@ class VlcStatusTest {
     }
 
     @Test
-    fun `the last seconds count as finished`() {
+    fun `the last share of the file counts as finished`() {
         assertTrue(parseVlcStatus(status("playing", time = 887, length = 888, position = 0.999f)).isFinished)
         assertFalse(parseVlcStatus(status("playing", time = 800, length = 888, position = 0.9f)).isFinished)
+        // The same share whatever the length: an episode is not judged by a film's
+        // margin of a few seconds.
+        assertTrue(parseVlcStatus(status("playing", time = 1_140, length = 1_200, position = 0.95f)).isFinished)
+        assertFalse(parseVlcStatus(status("playing", time = 1_080, length = 1_200, position = 0.9f)).isFinished)
     }
 
     @Test

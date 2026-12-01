@@ -29,12 +29,16 @@ data class VlcStatus(
             else -> 0
         }
 
-    /** Stopped, or within the last couple of seconds: nothing left to resume to. */
+    /**
+     * Whether playback reached the (guessed) end: a share of the length, not a fixed
+     * number of seconds, so a film and an episode are judged the same way.
+     */
     val isFinished: Boolean
-        get() = length > 0 && resumeSeconds >= length - FINISH_MARGIN_SECONDS
+        get() = position > 0f && position >= FINISH_FRACTION
 
     companion object {
-        private const val FINISH_MARGIN_SECONDS = 2
+        /** Share of the file after which nothing is worth resuming. */
+        private const val FINISH_FRACTION = 0.95f
     }
 }
 

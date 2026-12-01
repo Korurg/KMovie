@@ -1,10 +1,12 @@
 package com.github.korurg.feature.home
 
 import com.github.korurg.database.entity.JackettRelease
-import com.github.korurg.database.entity.TmdbTitle
+import com.github.korurg.database.entity.Title
 import com.github.korurg.database.entity.WatchProgress
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
+import com.github.korurg.feature.episodes.EpisodeNameParser
 import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.media.MediaType
 
 /**
  * Maps database entities of the "continue watching" join to its card model.
@@ -15,13 +17,19 @@ import com.github.korurg.shared.language.Language
  */
 internal object ContinueWatchingMapper {
 
+    /** A file name with a season and episode belongs to a series, not a film. */
+    private fun String.looksLikeEpisode(): Boolean =
+        EpisodeNameParser.parse(this).episode != null
+
+
     fun WatchProgress.toItem(
         release: JackettRelease?,
-        title: TmdbTitle?,
+        title: Title?,
         titleText: String?,
         language: Language,
     ): ContinueWatchingItem {
         val fileTitle = filePath.substringAfterLast('/').substringBeforeLast('.')
+        val parsed = EpisodeNameParser.parse(filePath)
         return ContinueWatchingItem(
             torrentHash = torrentHash,
             filePath = filePath,
@@ -35,6 +43,13 @@ internal object ContinueWatchingMapper {
             tmdbTitle = titleText,
             tmdbPosterPath = title?.posterPath,
             lastWatchedAt = lastWatchedAt,
+            mediaType = title?.mediaType ?: if (fileTitle.looksLikeEpisode()) {
+                MediaType.TV
+            } else {
+                MediaType.MOVIE
+            },
+            season = parsed.season,
+            episode = parsed.episode,
         )
     }
 }

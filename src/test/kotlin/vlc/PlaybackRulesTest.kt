@@ -1,6 +1,7 @@
 package vlc
 
 import com.github.korurg.torrserver.api.response.TorrentFile
+import com.github.korurg.vlc.isWatchedToEnd
 import com.github.korurg.vlc.nextPlayhead
 import com.github.korurg.vlc.pickFile
 import com.github.korurg.vlc.resumePosition
@@ -51,19 +52,37 @@ class PlaybackRulesTest {
     }
 
     @Test
-    fun `a finished file starts over`() {
-        assertEquals(0, resumePosition(progress(0, duration = 888, finished = true)))
+    fun `a finished file still resumes where it stopped`() {
+        // "Finished" is a share of the length, so the verdict is a guess: the last
+        // minutes may be unwatched, and refusing to resume them would hide the very
+        // thing the user is looking for.
+        assertEquals(880, resumePosition(progress(880, duration = 888, finished = true)))
     }
 
     @Test
-    fun `a position at the very end counts as finished`() {
-        assertEquals(0, resumePosition(progress(884, duration = 888)))
+    fun `a position at the very end is still resumed`() {
+        assertEquals(884, resumePosition(progress(884, duration = 888)))
         assertEquals(870, resumePosition(progress(870, duration = 888)))
     }
 
     @Test
     fun `a negative stored position is clamped`() {
         assertEquals(0, resumePosition(progress(-5, duration = 888)))
+    }
+
+    @Test
+    fun `finished is a share of the length, not a number of seconds`() {
+        // 95% of the length, so a 20-minute episode finishes at 19 minutes and a
+        // two-hour film at 1h54 — the same guess for both, which seconds cannot give.
+        assertFalse(isWatchedToEnd(position = 900, duration = 1_200))
+        assertTrue(isWatchedToEnd(position = 1_140, duration = 1_200))
+        assertFalse(isWatchedToEnd(position = 6_000, duration = 7_200))
+        assertTrue(isWatchedToEnd(position = 6_840, duration = 7_200))
+    }
+
+    @Test
+    fun `nothing is finished while the length is unknown`() {
+        assertFalse(isWatchedToEnd(position = 500, duration = 0))
     }
 
     @Test
@@ -87,6 +106,27 @@ class PlaybackRulesTest {
 
         assertTrue(ended.finished)
         assertEquals(888, ended.duration)
+    }
+
+    @Test
+    fun `a session that reached the end stays finished after a partial re-watch`() {
+        // The flag records what happened in a session; a later partial re-watch is
+        // a new viewing and must not claim the file was never finished.
+        val ended = playhead(position = 885, duration = 888, finished = true)
+        val rewatched = nextPlayhead(ended, status(state = "playing", time = 120, length = 888))
+
+        assertTrue(rewatched.finished)
+        assertEquals(885, rewatched.position, "the playhead only moves forward")
+    }
+
+    @Test
+    fun `an episode reaching its own share of the length is finished`() {
+        // A 20-minute episode: 95% is 19 minutes. The old fixed 15-second margin did
+        // not treat 18 minutes as the end, and a film's margin does not scale.
+        val episode = playhead(position = 1_140, duration = 1_200)
+        val watched = nextPlayhead(episode, status(state = "playing", time = 1_140, length = 1_200))
+
+        assertTrue(watched.finished)
     }
 
     @Test

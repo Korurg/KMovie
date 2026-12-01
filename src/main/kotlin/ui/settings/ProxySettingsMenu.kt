@@ -45,9 +45,13 @@ import java.util.Locale
 /**
  * Proxy settings: routing mode, the server list, the exclusion list and the checks.
  *
- * The page is split in two on purpose. Everything that changes routing is a draft applied
- * with a button, so typing a host does not rewrite `config.json` on every keystroke and
- * does not churn the learning; the checks are read-only and run against the saved config.
+ * Routing settings are written as they are edited: a text field commits on every change,
+ * a picker on every click. There is no "Apply" step to forget. A field edits a draft and
+ * the draft is persisted on each change, so the file on disk is always what the screen
+ * shows; the learning is cleared only when the set of servers actually changes, not on
+ * every keystroke, so it is not churned by typing a host name.
+ *
+ * The checks are read-only and run against the saved config.
  */
 @Composable
 fun ProxySettingsMenu(
@@ -61,7 +65,6 @@ fun ProxySettingsMenu(
     var mode by remember { mutableStateOf(saved.mode) }
     var servers by remember { mutableStateOf(saved.servers) }
     var exclusions by remember { mutableStateOf(saved.excludePatterns.joinToString("\n")) }
-    var dirty by remember { mutableStateOf(false) }
 
     var availability by remember { mutableStateOf<List<AddressHealth>>(emptyList()) }
     var checking by remember { mutableStateOf(false) }
@@ -74,7 +77,11 @@ fun ProxySettingsMenu(
         configurationService.save(appConfig = configurationService.appConfig.copy(proxyConfig = next))
     }
 
-    fun applyDraft() {
+    /**
+     * Saves the draft now. Called from every editor, so nothing is lost by leaving the
+     * page or closing the window before pressing anything else.
+     */
+    fun saveDraft(clearLearning: Boolean = false) {
         persist(
             current().copy(
                 mode = mode,
@@ -82,11 +89,12 @@ fun ProxySettingsMenu(
                 excludePatterns = exclusions.lines().map { it.trim() }.filter { it.isNotBlank() },
             )
         )
-        // The learned routes were learned against the old list; keeping them would let a
-        // deleted proxy stay "preferred" for a host.
-        router.clearLearning()
-        learnedRevision++
-        dirty = false
+        if (clearLearning) {
+            // Learned routes were learned against the old server list; keeping them
+            // would let a removed proxy stay "preferred" for a host.
+            router.clearLearning()
+            learnedRevision++
+        }
     }
 
     fun checkAll() {
@@ -116,7 +124,7 @@ fun ProxySettingsMenu(
                     selected = mode,
                     onSelect = {
                         mode = it
-                        dirty = true
+                        saveDraft()
                     },
                 )
             }
@@ -141,11 +149,11 @@ fun ProxySettingsMenu(
                     server = server,
                     onChange = { updated ->
                         servers = servers.toMutableList().also { it[index] = updated }
-                        dirty = true
+                        saveDraft(clearLearning = updated.enabled != server.enabled)
                     },
                     onRemove = {
                         servers = servers.toMutableList().also { it.removeAt(index) }
-                        dirty = true
+                        saveDraft(clearLearning = true)
                     },
                     health = health,
                     configurationService = configurationService,
@@ -159,7 +167,7 @@ fun ProxySettingsMenu(
                         host = "",
                         port = DEFAULT_HTTP_PROXY_PORT,
                     )
-                    dirty = true
+                    saveDraft(clearLearning = true)
                 },
                 modifier = Modifier.padding(top = 12.dp)
             ) {
@@ -176,7 +184,7 @@ fun ProxySettingsMenu(
                     value = exclusions,
                     onValueChange = {
                         exclusions = it
-                        dirty = true
+                        saveDraft()
                     },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
@@ -188,20 +196,6 @@ fun ProxySettingsMenu(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp)
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(onClick = { applyDraft() }, enabled = dirty) {
-                    Text(localizedText("apply"))
-                }
-                Text(
-                    text = if (dirty) localizedText("proxyUnsaved") else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.tertiary,
-                )
-            }
         }
 
         SettingsSection(title = localizedText("proxyAvailability")) {

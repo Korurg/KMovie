@@ -41,6 +41,8 @@ import com.github.korurg.torrserver.domain.TorrentState
 import com.github.korurg.torrserver.api.response.TorrentFile
 import com.github.korurg.torrserver.api.response.TorrentStatus
 import com.github.korurg.torrserver.api.response.isVideo
+import com.github.korurg.torrserver.magnetLink
+import com.github.korurg.ui.MagnetCopyButton
 import com.github.korurg.ui.formatDuration
 import com.github.korurg.ui.formatSize
 import com.github.korurg.ui.formatSpeed
@@ -215,6 +217,7 @@ private fun TorrentCardActions(
     onDrop: () -> Unit,
 ) {
     val fileCount = torrent.allFiles.size
+    val magnet = magnetLink(torrent.hash, torrent.displayTitle)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = "${localizedText("seeders")} ${torrent.connectedSeeders} · " +
@@ -230,6 +233,9 @@ private fun TorrentCardActions(
             )
         }
         Spacer(Modifier.weight(1f))
+        if (magnet != null) {
+            MagnetCopyButton(magnet, modifier = Modifier.size(26.dp), iconSize = 16.dp)
+        }
         if (fileCount > 0) {
             IconButton(onClick = onToggle, modifier = Modifier.size(26.dp)) {
                 Icon(
