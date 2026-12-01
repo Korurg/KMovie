@@ -1,0 +1,332 @@
+package com.github.korurg.ui.tmdb
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.github.korurg.feature.episodes.domain.EpisodeRow
+import com.github.korurg.feature.episodes.domain.SeasonRow
+import com.github.korurg.feature.episodes.domain.TitleEpisodes
+import com.github.korurg.ui.localizedText
+
+/**
+ * The series block: season chips over the rows of the selected season.
+ *
+ * The block works for a series whose episodes came from a catalog and for one whose
+ * episodes were parsed out of file names: [SeasonRow.knownEpisodes] and
+ * [SeasonRow.availableEpisodes] carry the difference, and an episode with no file is
+ * still listed, so the user sees what is missing rather than nothing.
+ *
+ * The card is the mockup's: one titled card, season chips inside it, rows with a
+ * thumbnail, a name, a runtime and an air date, and one trailing control — a filled
+ * play circle for a downloaded episode, a grey one for an episode that is missing.
+ */
+@Composable
+fun SeasonEpisodes(
+    episodes: TitleEpisodes,
+    selectedSeason: Int?,
+    onSeasonSelected: (Int) -> Unit,
+    onPlay: (EpisodeRow) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (episodes.seasons.isEmpty()) return
+    val season = episodes.seasons.firstOrNull { it.season == selectedSeason } ?: episodes.seasons.first()
+    CardSurface(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(localizedText("seasonsTitle"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = localizedText("seasonsSummary")
+                    .replace("{seasons}", episodes.seasons.size.toString())
+                    .replace("{episodes}", episodes.totalEpisodes.toString()),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 10.dp),
+        ) {
+            episodes.seasons.forEach { row -> SeasonChip(row, row.season == season.season, onSeasonSelected) }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 12.dp),
+        ) {
+            Text(
+                text = season.name ?: localizedText("seasonNumber").replace("{number}", season.season.toString()),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = localizedText("seasonEpisodesCount")
+                    .replace("{available}", season.availableEpisodes.toString())
+                    .replace("{total}", season.knownEpisodes.toString()),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val continueRef = episodes.continueWatching?.ref
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 6.dp)) {
+            season.episodes.forEach { row -> EpisodeLine(row, onPlay, isCurrent = row.ref == continueRef) }
+        }
+    }
+}
+
+/**
+ * One season chip: the number and how much of it is downloaded.
+ *
+ * Unlike a Material chip it is a plain rounded button, because the selected state is a
+ * filled amber pill in the mockup, not an outlined one.
+ */
+@Composable
+private fun SeasonChip(season: SeasonRow, selected: Boolean, onSelect: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        color = if (selected) colors.primary else Color.Transparent,
+        shape = RoundedCornerShape(8.dp),
+        border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
+        modifier = Modifier.clickable { onSelect(season.season) },
+    ) {
+        Text(
+            text = localizedText("seasonChip")
+                .replace("{number}", season.season.toString())
+                .replace("{available}", season.availableEpisodes.toString())
+                .replace("{total}", season.knownEpisodes.toString()),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
+}
+
+/**
+ * One episode: number, still, name, runtime with air date, and its state.
+ *
+ * The state has three shapes and they are exclusive: watched (green tick), in
+ * progress (percent and a bar), or not started. An episode with no file shows no
+ * play button at all — pressing it could only fail. [isCurrent] is the episode
+ * the card resumes from: its name turns primary so the row the hero names is
+ * obvious in the list.
+ */
+@Composable
+fun EpisodeLine(row: EpisodeRow, onPlay: (EpisodeRow) -> Unit, isCurrent: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val progress = row.progress
+    val watched = progress?.watchedToEnd == true
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = row.ref.episode?.toString() ?: localizedText("seasonPackLabel"),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (watched) colors.onSurfaceVariant else colors.outline,
+            modifier = Modifier.width(18.dp),
+        )
+        EpisodeThumb(row)
+        // The text column takes the rest of the row (`weight(1f)`), so every row's
+        // column is the same width and the play buttons line up in one column at the
+        // right edge. Sized by its content instead, the column widened with the
+        // length of the name and the button drifted from row to row.
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = row.name ?: localizedText("episodeUnnamed")
+                    .replace("{number}", row.ref.episode?.toString().orEmpty()),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (isCurrent) colors.primary
+                else if (watched) colors.onSurfaceVariant else colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // The file name is what the user sees in TorrServer and on disk, so it sits
+            // under the episode name: the two are not always the same title.
+            row.fileName?.takeIf { it.isNotBlank() }?.let { name ->
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                row.runtimeMinutes?.let {
+                    Text(
+                        "${it} ${localizedText("minutesShort")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                row.airDate?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                }
+                when {
+                    !row.available -> Text(
+                        localizedText("episodeNotDownloaded"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.outline,
+                    )
+
+                    watched -> Text(
+                        localizedText("episodeWatched"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = EpisodeWatchedColor,
+                    )
+
+                    progress?.started == true -> Text(
+                        localizedText("episodeInProgress")
+                            .replace("{percent}", ((progress.fraction * 100).toInt()).toString()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.primary,
+                    )
+                }
+            }
+            if (!watched && progress?.started == true) {
+                ProgressFraction(progress.fraction)
+            }
+        }
+        EpisodeTrailing(row, watched, onPlay)
+    }
+}
+
+/** A square-ish still; the mockup's gradient stands in when TMDB has none. */
+@Composable
+private fun EpisodeThumb(row: EpisodeRow) {
+    val shape = RoundedCornerShape(6.dp)
+    if (row.stillPath != null) {
+        TmdbPoster(
+            posterPath = row.stillPath,
+            fallbackText = null,
+            modifier = Modifier.size(width = 58.dp, height = 34.dp).clip(shape),
+            size = "w300",
+        )
+    } else {
+        Box(
+            Modifier
+                .size(width = 58.dp, height = 34.dp)
+                .clip(shape)
+                .background(StillGradient(row.ref.episode ?: 0))
+        )
+    }
+}
+
+/**
+ * The trailing control: a play circle for a downloaded episode, a "continue" one for
+ * the episode the card was opened from, and a muted circle when nothing can be played.
+ */
+@Composable
+private fun EpisodeTrailing(row: EpisodeRow, watched: Boolean, onPlay: (EpisodeRow) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val canPlay = row.available && !watched
+    val background = when {
+        !row.available -> colors.surfaceVariant
+        watched -> colors.surfaceVariant
+        else -> colors.primary
+    }
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .then(if (canPlay) Modifier.clickable { onPlay(row) } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Default.PlayArrow,
+            contentDescription = if (canPlay) localizedText("watch") else null,
+            tint = if (row.available) colors.onPrimary else colors.outline,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+/** The watched fraction as a thin bar: no numbers, the label above has the percent. */
+@Composable
+private fun ProgressFraction(fraction: Float) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .background(colors.surfaceVariant, RoundedCornerShape(2.dp))
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .height(3.dp)
+                .background(colors.primary, RoundedCornerShape(2.dp))
+        )
+    }
+}
+
+/** Green of "watched", matching the mockup's tick. */
+private val EpisodeWatchedColor = Color(0xFF7FD1A0)
+
+/**
+ * Placeholder still of an episode without one: a muted gradient picked by number, so
+ * the rows look like a film strip instead of a column of empty boxes.
+ */
+private fun StillGradient(episode: Int): androidx.compose.ui.graphics.Brush {
+    val palettes = listOf(
+        Color(0xFF3B5A72) to Color(0xFF16232E),
+        Color(0xFF4A3C5E) to Color(0xFF1D1626),
+        Color(0xFF5A4A32) to Color(0xFF221A10),
+        Color(0xFF2E5A52) to Color(0xFF101F1C),
+        Color(0xFF5A3A3A) to Color(0xFF221010),
+        Color(0xFF354A6B) to Color(0xFF121A26),
+    )
+    val (start, end) = palettes[(episode - 1).coerceAtLeast(0) % palettes.size]
+    return androidx.compose.ui.graphics.Brush.linearGradient(listOf(start, end))
+}
+
+/** The card wrapper all blocks share: rounded surface with a hairline border. */
+@Composable
+fun CardSurface(
+    modifier: Modifier = Modifier,
+    maxWidth: androidx.compose.ui.unit.Dp = CardMaxWidth,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(10.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.fillMaxWidth().widthIn(max = maxWidth),
+    ) {
+        Column(Modifier.padding(14.dp)) { content() }
+    }
+}

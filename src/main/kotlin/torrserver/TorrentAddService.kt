@@ -11,6 +11,7 @@ import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.torrserver.client.TorrServerClient
 import com.github.korurg.torrserver.domain.AddTorrentResult
+import com.github.korurg.torrserver.api.response.TorrentFile
 import com.github.korurg.torrserver.api.response.TorrentStatus
 import com.github.korurg.torrserver.api.response.pickVideo
 import com.github.korurg.torrserver.exception.TorrServerUnavailableException
@@ -55,8 +56,25 @@ class TorrentAddService(
     /**
      * Adds the torrent, waits for magnet metadata and picks the video file by
      * extension and size (the file id can never be guessed — docs/torrserver.md, 3.4).
+     *
+     * [title] is the library title the release is watched for; when it is set, the
+     * release is joined to it, which is what lets a card show its releases later.
+     * A film watched from a plain Jackett result has none, and gains the link only
+     * through its own card.
+     *
+     * [pick] chooses which file of the torrent starts playing. The default is the
+     * largest video, which is right for a film and wrong for a series: a season pack
+     * holds every episode and the largest one is an arbitrary episode, so the card
+     * passes a picker that finds the file of the episode the series continues at.
      */
-    suspend fun addAndResolve(result: SearchResult, tmdbTitle: TmdbTitleDetails? = null): AddTorrentResult {
+    suspend fun addAndResolve(
+        result: SearchResult,
+        tmdbTitle: TmdbTitleDetails? = null,
+        title: com.github.korurg.database.entity.Title? = null,
+        pick: suspend (TorrentStatus, List<TorrentFile>) -> TorrentFile? = { _, files ->
+            files.pickVideo()
+        },
+    ): AddTorrentResult {
         val link = result.torrentLink
             ?: return AddTorrentResult.Failed("noTorrentLink")
         if (isAdding(link)) return AddTorrentResult.Failed("torrServerAddInProgress")
@@ -67,7 +85,7 @@ class TorrentAddService(
             val release = storeRelease(result, link)
             // A title picked in TMDB is written here too, and joined to the release:
             // this is the moment the title enters the user's library.
-            storeTmdbTitle(tmdbTitle, release)
+            storeTmdbTitle(tmdbTitle, release, title)
 
             val added = try {
                 client.add(link, result.title, result.categoryKey(), saveToDb = true)
@@ -86,7 +104,7 @@ class TorrentAddService(
                 logger.warn(e) { "torrserver: metadata wait failed" }
                 null
             } ?: return AddTorrentResult.NoVideo(added)
-            val video = files.pickVideo() ?: return AddTorrentResult.NoVideo(added)
+            val video = pick(added, files) ?: return AddTorrentResult.NoVideo(added)
             return AddTorrentResult.Ready(added, video, client.playUrl(added.hash, video.id))
         } finally {
             _inProgress.value -= link
@@ -97,7 +115,13 @@ class TorrentAddService(
      * Adds a magnet typed by hand: there is no Jackett release behind it, so only
      * the torrent row is stored, without a link to a release.
      */
-    suspend fun addManual(link: String, title: String?): AddTorrentResult {
+    suspend fun addManual(
+        link: String,
+        title: String?,
+        pick: suspend (TorrentStatus, List<TorrentFile>) -> TorrentFile? = { _, files ->
+            files.pickVideo()
+        },
+    ): AddTorrentResult {
         if (isAdding(link)) return AddTorrentResult.Failed("torrServerAddInProgress")
         _inProgress.value += link
         try {
@@ -117,7 +141,7 @@ class TorrentAddService(
                 logger.warn(e) { "torrserver: metadata wait failed" }
                 null
             } ?: return AddTorrentResult.NoVideo(added)
-            val video = files.pickVideo() ?: return AddTorrentResult.NoVideo(added)
+            val video = pick(added, files) ?: return AddTorrentResult.NoVideo(added)
             return AddTorrentResult.Ready(added, video, client.playUrl(added.hash, video.id))
         } finally {
             _inProgress.value -= link
@@ -164,8 +188,18 @@ class TorrentAddService(
      * description are written in the current language, so a title watched again after
      * a language switch ends up translated instead of overwritten.
      */
-    private suspend fun storeTmdbTitle(details: TmdbTitleDetails?, release: JackettRelease?) =
+    private suspend fun storeTmdbTitle(
+        details: TmdbTitleDetails?,
+        release: JackettRelease?,
+        title: com.github.korurg.database.entity.Title?,
+    ) =
         withContext(Dispatchers.IO) {
+            // A release born from the card is linked even with no TMDB details: the
+            // card exists on its own, and its releases must come back with it.
+            if (release != null && title != null) {
+                runCatching { tmdbRepository.linkRelease(title, release) }
+                    .onFailure { logger.warn(it) { "database: cannot link release to title" } }
+            }
             if (details == null || release == null) return@withContext
             runCatching {
                 val title = tmdbRepository.saveTitle(

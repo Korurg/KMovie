@@ -103,6 +103,21 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
         select(table)
     }.fetchOneOrNull()
 
+    /** Every torrent hash behind the given releases. */
+    fun hashesForReleases(releaseIds: Collection<Long>): List<String> {
+        if (releaseIds.isEmpty()) return emptyList()
+        val links = sql.createQuery(ReleaseTorrentLink::class) {
+            where(table.jackettRelease.id valueIn releaseIds)
+            select(table)
+        }.execute()
+        if (links.isEmpty()) return emptyList()
+        val torrentIds = links.map { it.torrServerTorrent.id }.distinct()
+        return sql.createQuery(TorrServerTorrent::class) {
+            where(table.id valueIn torrentIds)
+            select(table)
+        }.execute().map { it.hash }
+    }
+
     /**
      * Torrents joined with their release, keyed by infohash. Used by the torrents
      * screen to show what TorrServer itself does not know: tracker and quality.

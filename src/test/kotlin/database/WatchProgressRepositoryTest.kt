@@ -22,9 +22,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Watch history and resume points against the real changelog: one row per file,
- * a start bumps the counter without moving the playhead, and a finished file resets
- * the position so the next Watch starts from the beginning.
+ * Watch history and resume points against the real changelog: one row per file, a
+ * start bumps the counter without moving the playhead, and a finished file keeps its
+ * position so the last minutes can still be resumed.
  */
 class WatchProgressRepositoryTest {
 
@@ -101,13 +101,15 @@ class WatchProgressRepositoryTest {
     }
 
     @Test
-    fun `a finished file resets the position but keeps the duration`() {
+    fun `a finished file keeps its position and its duration`() {
         repository.markWatched(hash, "Sintel.mkv", 6)
         repository.savePosition(hash, "Sintel.mkv", 6, 880, 888, finished = true)
 
         val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
         assertTrue(stored.finished)
-        assertEquals(0, stored.positionSeconds)
+        // "Finished" comes from a share of the length, so it is a guess: the resume
+        // point is kept and Watch continues at it instead of starting over.
+        assertEquals(880, stored.positionSeconds)
         assertEquals(888, stored.durationSeconds)
     }
 
@@ -120,7 +122,9 @@ class WatchProgressRepositoryTest {
 
         val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
         assertTrue(stored.finished)
-        assertEquals(0, stored.positionSeconds)
+        // The new playhead is the last thing the user saw, even though the file is
+        // still marked as watched: the marker and the resume point are independent.
+        assertEquals(120, stored.positionSeconds)
         assertEquals(2, stored.watchCount)
     }
 

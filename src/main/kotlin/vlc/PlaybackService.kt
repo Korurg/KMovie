@@ -39,6 +39,14 @@ class PlaybackService(
     private val scope: CoroutineScope,
     private val executableProvider: () -> String,
     private val commandBuilder: VlcCommandBuilder = VlcCommandBuilder(),
+    /**
+     * Resolves the episode a request plays, when the file name names one.
+     *
+     * The mapping already exists when the card started the playback: the episode list
+     * was built from the same file list. Asking here keeps the player free of the
+     * episode model, and a title with no mapping simply counts no episode.
+     */
+    private val episodeResolver: suspend (PlaybackRequest) -> Long? = { null },
 ) {
     private val _notices = MutableStateFlow<String?>(null)
 
@@ -137,9 +145,13 @@ class PlaybackService(
             notice("torrServerFileMissing")
             return
         }
+        // The episode is resolved before the session starts, so the progress row
+        // carries it from the first write: the series block reads the history through
+        // the episode, and a hint that arrives later would only reach the last save.
+        val episodeId = episodeResolver(request)
         withContext(Dispatchers.IO) {
             runCatching {
-                progress.markWatched(hash, request.filePath, file.id)
+                progress.markWatched(hash, request.filePath, file.id, episodeId)
             }.onFailure { logger.warn(it) { "database: cannot mark watched" } }
         }
 
@@ -165,7 +177,7 @@ class PlaybackService(
             launch = launch,
             process = process,
             initial = initial,
-            storage = { playhead -> store(hash, request.filePath, file.id, playhead) },
+            storage = { playhead -> store(hash, request.filePath, file.id, episodeId, playhead) },
         )
         session.set(running)
         _active.value = request
@@ -178,17 +190,23 @@ class PlaybackService(
         }
     }
 
-    private suspend fun store(hash: String, filePath: String, fileIndex: Int, playhead: Playhead) =
-        withContext(Dispatchers.IO) {
-            progress.savePosition(
-                torrentHash = hash,
-                filePath = filePath,
-                fileIndex = fileIndex,
-                positionSeconds = playhead.position,
-                durationSeconds = playhead.duration,
-                finished = playhead.finished,
-            )
-        }
+    private suspend fun store(
+        hash: String,
+        filePath: String,
+        fileIndex: Int,
+        episodeId: Long?,
+        playhead: Playhead,
+    ) = withContext(Dispatchers.IO) {
+        progress.savePosition(
+            torrentHash = hash,
+            filePath = filePath,
+            fileIndex = fileIndex,
+            positionSeconds = playhead.position,
+            durationSeconds = playhead.duration,
+            finished = playhead.finished,
+            episodeId = episodeId,
+        )
+    }
 
     /**
      * Identifies the file to play. It is called after the torrent is awake, so the

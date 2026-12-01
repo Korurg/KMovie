@@ -21,4 +21,14 @@ data class ContinueWatchingItem(
     val tmdbTitle: String?,
     val tmdbPosterPath: String?,
     val lastWatchedAt: Long,
+    /**
+     * Whether the title behind the resume point is a series.
+     *
+     * A resume note carries it so the card it opens knows where to look for episodes
+     * before any metadata arrives; a film simply has none.
+     */
+    val mediaType: com.github.korurg.shared.media.MediaType = com.github.korurg.shared.media.MediaType.MOVIE,
+    /** Season and episode the user stopped at, parsed from the file name; null for a film. */
+    val season: Int? = null,
+    val episode: Int? = null,
 )

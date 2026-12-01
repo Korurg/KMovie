@@ -107,6 +107,28 @@ class ContinueWatchingFeedTest {
         assertEquals("Dune.Part.Two.2024", item.title)
         assertNull(item.tmdbPosterPath)
         assertNull(item.tracker)
+        // A film has no season or episode to name.
+        assertEquals(MediaType.MOVIE, item.mediaType)
+        assertNull(item.season)
+        assertNull(item.episode)
+    }
+
+    @Test
+    fun `a series card names the season and episode it stopped at`() {
+        progress.savePosition(
+            torrentHash = hash,
+            filePath = "Show/S02E05.mkv",
+            fileIndex = 5,
+            positionSeconds = 120,
+            durationSeconds = 2400,
+            finished = false,
+        )
+
+        val item = assertNotNull(runBlocking { feed.load() }.firstOrNull())
+
+        assertEquals(MediaType.TV, item.mediaType)
+        assertEquals(2, item.season)
+        assertEquals(5, item.episode)
     }
 
     @Test
@@ -149,7 +171,7 @@ class ContinueWatchingFeedTest {
         )
         // The link is written for an equivalent-but-separately-loaded title draft:
         // only its id matters, so the stored row must come back with its columns.
-        tmdb.linkRelease(assertNotNull(tmdb.byTmdbId(MediaType.MOVIE, 693134)), second)
+        tmdb.linkRelease(assertNotNull(tmdb.byExternalId(TmdbRepository.EXTERNAL_SOURCE_TMDB, MediaType.MOVIE, "693134")), second)
 
         val item = assertNotNull(runBlocking { feed.load() }.firstOrNull())
 
@@ -198,6 +220,86 @@ class ContinueWatchingFeedTest {
         )
 
         assertEquals(1, runBlocking { feed.load() }.size)
+    }
+
+    @Test
+    fun `two torrents of the same film take one card`() {
+        // The same film downloaded twice: a different release link, a different
+        // infohash, the same title. The rail must not show it twice.
+        val secondHash = "1".repeat(40)
+        watch()
+        progress.savePosition(
+            torrentHash = secondHash,
+            filePath = "Dune.Part.Two.2024.WEB-DL.mkv",
+            fileIndex = 1,
+            positionSeconds = 30,
+            durationSeconds = 600,
+            finished = false,
+        )
+        releases.saveTorrent(hash = hash, title = "Dune disk one")
+        releases.saveTorrent(hash = secondHash, title = "Dune disk two")
+
+        val items = runBlocking { feed.load() }
+
+        assertEquals(1, items.size)
+        // The copy watched last is the one the rail keeps.
+        assertEquals(secondHash, items.first().torrentHash)
+    }
+
+    @Test
+    fun `two copies of one TMDB title take one card even when the releases differ`() {
+        val secondHash = "1".repeat(40)
+        watch()
+        progress.savePosition(
+            torrentHash = secondHash,
+            filePath = "Dune.Part.Two.2024.2160p.mkv",
+            fileIndex = 1,
+            positionSeconds = 30,
+            durationSeconds = 600,
+            finished = false,
+        )
+        val firstTorrent = releases.saveTorrent(hash = hash, title = "Dune first")
+        val secondTorrent = releases.saveTorrent(hash = secondHash, title = "Dune second")
+        val first = saveRelease("magnet:first", title = "Дюна: Часть вторая / Dune 2024")
+        val second = saveRelease("magnet:second", title = "Dune.Part.Two.2024.2160p")
+        releases.link(first, firstTorrent)
+        releases.link(second, secondTorrent)
+        val title = tmdb.saveTitle(
+            mediaType = MediaType.MOVIE,
+            tmdbId = 693134,
+            translation = TitleTranslation(
+                language = Language.RU,
+                title = "Дюна: Часть вторая",
+                originalTitle = "Dune: Part Two",
+                overview = null,
+            ),
+            posterPath = "/dune.jpg",
+            backdropPath = null,
+            releaseYear = 2024,
+            voteAverage = 8.1,
+        )
+        tmdb.linkRelease(title, first)
+        tmdb.linkRelease(title, second)
+
+        assertEquals(1, runBlocking { feed.load() }.size)
+    }
+
+    @Test
+    fun `different films without metadata keep their own cards`() {
+        watch()
+        val otherHash = "2".repeat(40)
+        progress.savePosition(
+            torrentHash = otherHash,
+            filePath = "Alien.1979.mkv",
+            fileIndex = 1,
+            positionSeconds = 30,
+            durationSeconds = 600,
+            finished = false,
+        )
+        releases.saveTorrent(hash = hash, title = "Dune disk")
+        releases.saveTorrent(hash = otherHash, title = "Alien disk")
+
+        assertEquals(2, runBlocking { feed.load() }.size)
     }
 
     private fun saveRelease(key: String, title: String): JackettRelease =

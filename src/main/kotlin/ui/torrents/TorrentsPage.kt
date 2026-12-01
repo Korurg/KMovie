@@ -53,6 +53,7 @@ import com.github.korurg.torrserver.TorrentsController
 import com.github.korurg.torrserver.TorrServerService
 import com.github.korurg.torrserver.domain.AddTorrentResult
 import com.github.korurg.torrserver.api.response.TorrentStatus
+import com.github.korurg.feature.episodes.pickStart
 import com.github.korurg.torrserver.domain.TorrServerState
 import com.github.korurg.vlc.domain.PlaybackRequest
 import com.github.korurg.vlc.PlaybackService
@@ -271,7 +272,7 @@ fun TorrentsPage(
             onAdd = { link, title ->
                 magnetOpen = false
                 scope.launch {
-                    when (val result = addService.addManual(link, title)) {
+                    when (val result = addService.addManual(link, title, pick = { _, files -> files.pickStart() })) {
                         is AddTorrentResult.Ready -> {
                             notice = "torrentAdded"
                             playService.play(

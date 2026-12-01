@@ -1,0 +1,60 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-30-04-create-title-release
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: title_release
+      changes:
+        - createTable:
+            tableName: title_release
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_title_release_title
+                    references: title(id)
+                    deleteCascade: true
+              - column:
+                  name: jackett_release_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_title_release_jackett
+                    references: jackett_release(id)
+                    deleteCascade: true
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: title_release
+            indexName: ux_title_release_key
+            unique: true
+            columns:
+              - column:
+                  name: title_id
+              - column:
+                  name: jackett_release_id
+        - createIndex:
+            tableName: title_release
+            indexName: ix_title_release_jackett
+            columns:
+              - column:
+                  name: jackett_release_id
+        - sql:
+            sql: |
+              INSERT INTO title_release (id, title_id, jackett_release_id, created_at)
+              SELECT id, tmdb_title_id, jackett_release_id, created_at FROM tmdb_release

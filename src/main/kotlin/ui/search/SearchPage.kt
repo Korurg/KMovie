@@ -56,6 +56,7 @@ import com.github.korurg.tmdb.TmdbService
 import com.github.korurg.tmdb.domain.TmdbTitle
 import com.github.korurg.tmdb.domain.TmdbUnreachableException
 import com.github.korurg.torrserver.TorrentAddService
+import com.github.korurg.feature.episodes.pickStart
 import com.github.korurg.torrserver.domain.AddTorrentResult
 import com.github.korurg.ui.LanguageState
 import com.github.korurg.ui.localizedText
@@ -64,7 +65,11 @@ import com.github.korurg.ui.tmdb.TmdbState
 import com.github.korurg.ui.tmdb.TmdbSuggestionPreview
 import com.github.korurg.ui.tmdb.TmdbSuggestionPreviewHint
 import com.github.korurg.ui.tmdb.TmdbSuggestionRow
-import com.github.korurg.ui.tmdb.TmdbTitlePage
+import com.github.korurg.ui.tmdb.TitlePageHost
+import com.github.korurg.ui.tmdb.TitlePageState
+import com.github.korurg.feature.episodes.domain.TitleTarget
+import com.github.korurg.jackett.ReleaseTitleParser
+import com.github.korurg.shared.media.MediaType
 import com.github.korurg.vlc.PlaybackService
 import com.github.korurg.vlc.domain.PlaybackRequest
 import kotlinx.coroutines.CancellationException
@@ -90,6 +95,7 @@ fun SearchPage(
     playService: PlaybackService = koinInject(),
     tmdbService: TmdbService = koinInject(),
     tmdbState: TmdbState = koinInject(),
+    titlePage: TitlePageState = koinInject(),
     genreLoader: TmdbGenreLoader = koinInject(),
     language: LanguageState = koinInject(),
 ) {
@@ -208,7 +214,7 @@ fun SearchPage(
     fun watch(result: SearchResult) {
         if (result.torrentLink == null) return
         scope.launch {
-            when (val outcome = addService.addAndResolve(result)) {
+            when (val outcome = addService.addAndResolve(result, pick = { _, files -> files.pickStart() })) {
                 is AddTorrentResult.Ready -> {
                     state.notice = "watching"
                     playService.play(
@@ -226,26 +232,36 @@ fun SearchPage(
             }
         }
     }
-
-    /** Opens a TMDB title: stores nothing yet, only fetches the full details. */
+    /**
+     * Opens a TMDB title.
+     *
+     * The card itself is loaded by [TitlePageHost], which owns the "TMDB optional"
+     * logic; here only the entry point is chosen, so the same card opens from a
+     * suggestion and from a Jackett result.
+     */
     fun openTitle(title: TmdbTitle) {
-        tmdbState.openedTitle = title
-        tmdbState.openedDetails = null
-        tmdbState.detailsError = null
-        scope.launch {
-            tmdbState.detailsLoading = true
-            try {
-                tmdbState.openedDetails = tmdbService.details(title.type, title.id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: TmdbUnreachableException) {
-                tmdbState.detailsError = "tmdbUnreachable"
-            } catch (_: Exception) {
-                tmdbState.detailsError = "tmdbDetailsFailed"
-            } finally {
-                tmdbState.detailsLoading = false
-            }
-        }
+        titlePage.open(
+            TitleTarget.Tmdb(
+                id = title.id,
+                type = title.type,
+                title = title.title,
+                originalTitle = title.originalTitle,
+                releaseYear = title.releaseYear,
+            )
+        )
+    }
+
+    /** Opens a Jackett result as a title: its name and year are all the card needs. */
+    fun openRelease(result: SearchResult) {
+        val parsed = ReleaseTitleParser.parse(result.title)
+        titlePage.open(
+            TitleTarget.Release(
+                name = parsed.name ?: result.title.orEmpty(),
+                originalName = parsed.originalName,
+                year = parsed.year ?: result.releaseYear,
+                type = if (result.categoryKey() == "tv") MediaType.TV else MediaType.MOVIE,
+            )
+        )
     }
 
     // A failed playback (VLC missing, stream not ready) is reported through the same
@@ -258,30 +274,16 @@ fun SearchPage(
         }
     }
 
-    val openedTitle = tmdbState.openedTitle
-    if (tmdbAvailable && openedTitle != null) {
-        TmdbTitlePage(
-            title = openedTitle,
-            details = tmdbState.openedDetails,
-            detailsLoading = tmdbState.detailsLoading,
-            detailsError = tmdbState.detailsError,
-            genreNames = tmdbState.genreNames,
+    if (titlePage.target != null) {
+        TitlePageHost(
+            state = titlePage,
             onBack = {
-                tmdbState.openedTitle = null
-                tmdbState.resetDetails()
+                state.openedResult = null
+                // Back is one step: the card closes and the search screen itself
+                // appears with its query, filters and scroll intact. Which screen the
+                // card was opened from does not matter — it lives on search.
+                titlePage.reset()
             },
-            onRetryDetails = { openTitle(openedTitle) },
-        )
-        return
-    }
-
-    val openedResult = state.openedResult
-    if (openedResult != null) {
-        SearchResultDetails(
-            result = openedResult,
-            adding = openedResult.torrentLink?.let { adding.contains(it) } == true,
-            onWatch = { watch(openedResult) },
-            onBack = { state.openedResult = null }
         )
         return
     }
@@ -310,7 +312,7 @@ fun SearchPage(
             Spacer(Modifier.height(12.dp))
             SearchStatusRows(state)
             Spacer(Modifier.height(8.dp))
-            ResultsList(state, adding, onOpen = { result -> state.openedResult = result }, onWatch = ::watch)
+            ResultsList(state, adding, onOpen = ::openRelease, onWatch = ::watch)
         }
     }
 }

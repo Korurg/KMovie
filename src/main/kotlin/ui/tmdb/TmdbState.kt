@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.tmdb.domain.TmdbTitle
-import com.github.korurg.tmdb.domain.TmdbTitleDetails
 
 /**
  * TMDB half of the search screen, and the home screen's popular rail.
@@ -29,12 +28,6 @@ class TmdbState {
     var searching by mutableStateOf(false)
     var searchError by mutableStateOf<String?>(null)
 
-    /** Title opened in the item view; `null` shows the suggestion list. */
-    var openedTitle by mutableStateOf<TmdbTitle?>(null)
-    var openedDetails by mutableStateOf<TmdbTitleDetails?>(null)
-    var detailsLoading by mutableStateOf(false)
-    var detailsError by mutableStateOf<String?>(null)
-
     /** Suggestion under the cursor, shown by the preview panel; `null` before any. */
     var previewedTitle by mutableStateOf<TmdbTitle?>(null)
 
@@ -52,11 +45,6 @@ class TmdbState {
     val moviesListState = LazyListState()
     val seriesListState = LazyListState()
     val suggestionsListState = LazyListState()
-
-    fun resetDetails() {
-        openedDetails = null
-        detailsError = null
-    }
 }
 
 /** "Film" or "Series" label key for a media type. */

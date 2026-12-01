@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-30-10-add-media-type-to-external-id
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: title_external_id
+        - not:
+            - columnExists:
+                tableName: title_external_id
+                columnName: media_type
+      changes:
+        - addColumn:
+            tableName: title_external_id
+            columns:
+              - column:
+                  name: media_type
+                  type: TEXT
+                  constraints:
+                    nullable: false
+                    defaultValue: MOVIE
+        - dropIndex:
+            tableName: title_external_id
+            indexName: ux_title_external_id_key
+        - createIndex:
+            tableName: title_external_id
+            indexName: ux_title_external_id_key
+            unique: true
+            columns:
+              - column:
+                  name: source
+              - column:
+                  name: media_type
+              - column:
+                  name: external_id

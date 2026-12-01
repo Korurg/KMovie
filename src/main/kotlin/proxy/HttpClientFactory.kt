@@ -116,7 +116,14 @@ class HttpClientFactory(
     }
 
     companion object {
-        const val USER_AGENT = "KMovie/1.0"
+        /**
+         * A browser agent on purpose: the Jackett instances the app talks to sit behind
+         * nginx filters that answer 403 to anything that looks like a bot, and an agent
+         * with the app name in it (`KMovie/1.0`) is rejected by `jac.red` while the very
+         * same request with a browser agent succeeds.
+         */
+        const val USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
         /** A proxy that answers nothing must fail the settings check, not hang it. */
         const val CONNECT_TIMEOUT_MILLIS = 10_000L

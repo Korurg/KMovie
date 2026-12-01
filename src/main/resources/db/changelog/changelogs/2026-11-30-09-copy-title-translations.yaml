@@ -1,0 +1,17 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-30-09-copy-title-translations
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: tmdb_title_translation
+        - tableExists:
+            tableName: title_translation
+      changes:
+        - sql:
+            sql: |
+              INSERT INTO title_translation (id, title_id, language, name, original_title,
+                                             overview, updated_at)
+              SELECT id, tmdb_title_id, language, title, original_title, overview, updated_at
+              FROM tmdb_title_translation

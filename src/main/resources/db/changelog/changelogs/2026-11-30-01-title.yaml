@@ -1,0 +1,70 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-30-01-create-title
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: title
+      changes:
+        - createTable:
+            tableName: title
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: media_type
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: origin
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name_key
+                  type: TEXT
+              - column:
+                  name: release_year
+                  type: INTEGER
+              - column:
+                  name: poster_path
+                  type: TEXT
+              - column:
+                  name: backdrop_path
+                  type: TEXT
+              - column:
+                  name: vote_average
+                  type: DOUBLE
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: title
+            indexName: ix_title_name_key
+            columns:
+              - column:
+                  name: media_type
+              - column:
+                  name: name_key
+        - sql:
+            sql: |
+              INSERT INTO title (id, media_type, origin, name_key, release_year, poster_path,
+                                 backdrop_path, vote_average, created_at, updated_at)
+              SELECT id, media_type, 'TMDB', NULL, release_year, poster_path,
+                     backdrop_path, vote_average, created_at, updated_at
+              FROM tmdb_title

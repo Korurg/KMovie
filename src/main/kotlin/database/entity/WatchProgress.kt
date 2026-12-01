@@ -37,6 +37,16 @@ interface WatchProgress {
     @Column(name = "file_index")
     val fileIndex: Int
 
+    /**
+     * The episode this file turned out to play, once the name parser resolved one.
+     *
+     * Deliberately not a business key and not required: the row is about the file, and
+     * a parser that mapped the wrong episode must never cost the history. The series
+     * block joins through it, so a re-mapping shows the progress where it belongs.
+     */
+    @Column(name = "episode_id")
+    val episodeId: Long?
+
     @Column(name = "position_seconds")
     val positionSeconds: Int
 

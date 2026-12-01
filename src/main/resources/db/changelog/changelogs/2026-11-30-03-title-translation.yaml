@@ -1,0 +1,58 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-30-03-create-title-translation
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: title_translation
+      changes:
+        - createTable:
+            tableName: title_translation
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_title_translation_title
+                    references: title(id)
+                    deleteCascade: true
+              - column:
+                  name: language
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: original_title
+                  type: TEXT
+              - column:
+                  name: overview
+                  type: TEXT
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: title_translation
+            indexName: ux_title_translation_key
+            unique: true
+            columns:
+              - column:
+                  name: title_id
+              - column:
+                  name: language

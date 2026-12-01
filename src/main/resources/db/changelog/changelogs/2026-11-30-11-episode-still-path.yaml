@@ -1,0 +1,19 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-30-11-episode-still-path
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: episode_translation
+        - not:
+            - columnExists:
+                tableName: episode_translation
+                columnName: still_path
+      changes:
+        - addColumn:
+            tableName: episode_translation
+            columns:
+              - column:
+                  name: still_path
+                  type: TEXT

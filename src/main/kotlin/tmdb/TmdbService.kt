@@ -7,6 +7,7 @@ import com.github.korurg.shared.media.MediaType
 import com.github.korurg.tmdb.api.TmdbClient
 import com.github.korurg.tmdb.api.TmdbProbe
 import com.github.korurg.tmdb.domain.TmdbAuthException
+import com.github.korurg.tmdb.domain.TmdbEpisode
 import com.github.korurg.tmdb.domain.TmdbGenre
 import com.github.korurg.tmdb.domain.TmdbStatus
 import com.github.korurg.tmdb.domain.TmdbTitle
@@ -77,6 +78,32 @@ class TmdbService(
     suspend fun details(type: MediaType, id: TmdbId): TmdbTitleDetails {
         requireConfigured()
         return client.details(apiKey(), type.apiValue, id.value, language().localeTag).toDetails(type)
+    }
+
+    /**
+     * Episodes of one season, with their names.
+     *
+     * Only a series has them: asking a film for a season is a programming error, so
+     * [TmdbTitleDetails.type] is checked by the caller. A season TMDB does not know
+     * yet (unaired) answers an empty list rather than failing the whole card.
+     */
+    suspend fun episodes(type: MediaType, id: TmdbId, seasonNumber: Int): List<TmdbEpisode> {
+        if (type != MediaType.TV) return emptyList()
+        requireConfigured()
+        return client.season(apiKey(), id.value, seasonNumber, language().localeTag)
+            .episodes
+            .map { episode ->
+                TmdbEpisode(
+                    seasonNumber = episode.seasonNumber.takeIf { it > 0 } ?: seasonNumber,
+                    episodeNumber = episode.episodeNumber,
+                    name = episode.name?.takeIf { it.isNotBlank() },
+                    overview = episode.overview?.takeIf { it.isNotBlank() },
+                    airDate = episode.airDate?.takeIf { it.isNotBlank() },
+                    runtimeMinutes = episode.runtime?.takeIf { it > 0 },
+                    stillPath = episode.stillPath?.takeIf { it.isNotBlank() },
+                )
+            }
+            .filter { it.episodeNumber > 0 }
     }
 
     /** Genre names of one media type for [language], as TMDB returns them. */

@@ -4,8 +4,8 @@ import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.domain.GenreRow
 import com.github.korurg.database.TmdbRepository
 import com.github.korurg.database.entity.JackettRelease
+import com.github.korurg.database.entity.Title
 import com.github.korurg.database.entity.TitleTranslation
-import com.github.korurg.database.entity.TmdbTitle
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
@@ -90,8 +90,8 @@ class TmdbRepositoryTest {
         voteAverage = 8.1,
     )
 
-    private fun translatedTitle(title: TmdbTitle, language: Language = Language.RU): String? =
-        repository.translations(title.id)[language]?.title
+    private fun translatedTitle(title: Title, language: Language = Language.RU): String? =
+        repository.translations(title.id)[language]?.name
 
     @Test
     fun `saving the same title twice keeps one row`() {
@@ -110,8 +110,20 @@ class TmdbRepositoryTest {
         val series = saveTitle(mediaType = MediaType.TV, tmdbId = 1234, title = "Series 1234")
 
         assertTrue(movie.id != series.id)
-        assertEquals(MediaType.MOVIE, assertNotNull(repository.byTmdbId(MediaType.MOVIE, 1234)).mediaType)
-        assertEquals("Series 1234", translatedTitle(assertNotNull(repository.byTmdbId(MediaType.TV, 1234))))
+        assertEquals(
+            MediaType.MOVIE,
+            assertNotNull(
+                repository.byExternalId(TmdbRepository.EXTERNAL_SOURCE_TMDB, MediaType.MOVIE, "1234")
+            ).mediaType,
+        )
+        assertEquals(
+            "Series 1234",
+            translatedTitle(
+                assertNotNull(
+                    repository.byExternalId(TmdbRepository.EXTERNAL_SOURCE_TMDB, MediaType.TV, "1234")
+                )
+            ),
+        )
     }
 
     @Test
@@ -131,8 +143,8 @@ class TmdbRepositoryTest {
         val translations = repository.translations(title.id)
 
         assertEquals(setOf(Language.RU, Language.EN), translations.keys)
-        assertEquals("Дюна: Часть вторая", translations.getValue(Language.RU).title)
-        assertEquals("Dune: Part Two", translations.getValue(Language.EN).title)
+        assertEquals("Дюна: Часть вторая", translations.getValue(Language.RU).name)
+        assertEquals("Dune: Part Two", translations.getValue(Language.EN).name)
     }
 
     @Test
@@ -143,13 +155,13 @@ class TmdbRepositoryTest {
 
         val recent = repository.recentTitles()
 
-        assertEquals(listOf(2L, 1L), recent.map { it.tmdbId })
+        assertEquals(listOf(2L, 1L), recent.map { repository.tmdbId(it.id) })
         // Updating the first title moves it to the front without adding a row.
         Thread.sleep(2)
         saveTitle(mediaType = MediaType.MOVIE, tmdbId = 1, title = "First")
-        assertEquals(1L, repository.recentTitles().first().tmdbId)
+        assertEquals(1L, repository.tmdbId(repository.recentTitles().first().id))
         assertEquals(2, repository.recentTitles().size)
-        assertEquals(movie.id, repository.byTmdbId(MediaType.MOVIE, 1)?.id)
+        assertEquals(movie.id, repository.byExternalId(TmdbRepository.EXTERNAL_SOURCE_TMDB, MediaType.MOVIE, "1")?.id)
     }
 
     @Test
