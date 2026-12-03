@@ -22,6 +22,11 @@ fun playerModule() = module {
                 runCatching { get<EpisodeRepository>().fileMapping(request.torrentHash, request.filePath) }
                     .getOrNull()?.episode?.id
             },
+            audio = get(),
+            titleResolver = { request ->
+                runCatching { get<EpisodeRepository>().fileMapping(request.torrentHash, request.filePath) }
+                    .getOrNull()?.episode?.title?.id
+            },
         )
     }
 }

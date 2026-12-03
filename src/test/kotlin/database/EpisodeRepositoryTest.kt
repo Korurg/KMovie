@@ -415,4 +415,57 @@ class EpisodeRepositoryTest {
         assertNull(block.continueWatching, "nothing playable means nothing to continue")
         assertEquals(0, block.seasons.single().availableEpisodes)
     }
+
+    /**
+     * The reported pack: `Sherlock.s01ep01` with no `E` was read as a season pack, so
+     * each season became one row with no episode number and every file of the season
+     * pointed at it. Since the parser reads `ep`, the files must land on their own
+     * episodes and the leftover season row must not be listed.
+     */
+    @Test
+    fun `the ep spelling maps every file of a season and drops the old season row`() = runBlocking {
+        val titleId = series()
+        val files = torrent(
+            "Sherlock S1-3 BDRip 1080p [Lizard]/Sherlock.s01ep01.BDRip.1080p.lizard-SOFCJ.mkv",
+            "Sherlock S1-3 BDRip 1080p [Lizard]/Sherlock.s01ep02.BDRip.1080p.lizard-SOFCJ.mkv",
+            "Sherlock S1-3 BDRip 1080p [Lizard]/Sherlock.s02ep01.BDRip.1080p.lizard-SOFCJ.mkv",
+        )
+        // What the older parser stored: one season row per season, all files pointing
+        // at it, and a playhead recorded against the row of season 1.
+        val staleSeason = episodes.saveEpisodes(titleId, listOf(EpisodeRef(1, null), EpisodeRef(2, null)))
+        files.take(2).forEachIndexed { index, file ->
+            episodes.saveFileMapping(staleSeason.first().id, hash, file.path, file.id, 2)
+            progress.savePosition(hash, file.path, file.id, 120, 1000, finished = false, episodeId = staleSeason.first().id)
+        }
+        episodes.saveFileMapping(staleSeason.last().id, hash, files.last().path, files.last().id, 2)
+
+        val written = service.mapFiles(titleId, hash, files)
+
+        assertEquals(3, written, "every file of the pack is an episode")
+        assertEquals(
+            listOf(1 to 1, 1 to 2, 2 to 1),
+            episodes.episodesOf(titleId).map { it.seasonNumber to it.episodeNumber },
+            "the leftover season rows are gone and the files have their own episodes",
+        )
+        val playhead = assertNotNull(progress.find(hash, files.first().path))
+        assertEquals(
+            assertNotNull(episodes.fileMapping(hash, files.first().path)).episode.id,
+            playhead.episodeId,
+            "the playhead follows the file to the episode it now plays",
+        )
+        assertEquals(120, playhead.positionSeconds, "moving the episode keeps the position")
+
+        val block = service.seriesBlock(
+            titleId = titleId,
+            catalog = emptyList(),
+            filesByHash = mapOf(hash to files),
+            language = Language.RU,
+        )
+        assertEquals(listOf(1, 2), block.seasons.map { it.season })
+        assertEquals(
+            listOf(listOf(1, 2), listOf(1)),
+            block.seasons.map { season -> season.episodes.map { it.ref.episode } },
+        )
+        assertTrue(block.seasons.all { season -> season.episodes.all { it.available } })
+    }
 }

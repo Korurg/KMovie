@@ -12,13 +12,16 @@ import java.util.UUID
  *
  * [startSeconds] is applied with `--start-time`: VLC converts it into a HTTP Range
  * request itself (docs/torrserver.md, 5.2) — TorrServer has no `?t=` parameter.
+ *
+ * [audioTrackIndex] is passed as `--audio-track`: VLC counts audio streams
+ * only, 0-based, so the picker's probe order and the player's numbering agree.
  */
 class VlcCommandBuilder(
     private val portProvider: () -> Int = ::freePort,
     private val passwordProvider: () -> String = { UUID.randomUUID().toString() },
 ) {
 
-    fun build(executable: String, playUrl: String, startSeconds: Int = 0): VlcLaunch {
+    fun build(executable: String, playUrl: String, startSeconds: Int = 0, audioTrackIndex: Int? = null): VlcLaunch {
         val port = portProvider()
         val password = passwordProvider()
         val command = buildList {
@@ -35,6 +38,9 @@ class VlcCommandBuilder(
             // Keep the window in front: the app itself stays behind it.
             add("--no-video-title-show")
             if (startSeconds > 0) add("--start-time=$startSeconds")
+            // `--audio-track` counts audio streams only, 0-based: the same order
+            // the probe lists them in and the picker hands over.
+            if (audioTrackIndex != null && audioTrackIndex >= 0) add("--audio-track=$audioTrackIndex")
             add(playUrl)
         }
         return VlcLaunch(command, port, password)

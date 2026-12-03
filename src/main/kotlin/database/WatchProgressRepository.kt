@@ -8,6 +8,7 @@ import com.github.korurg.database.entity.torrentHash
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.desc
 import org.babyfish.jimmer.sql.kt.ast.expression.eq
+import org.babyfish.jimmer.sql.kt.ast.expression.ne
 import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
 
 /**
@@ -51,6 +52,8 @@ class WatchProgressRepository(private val sql: KSqlClient) {
         filePath: String,
         fileIndex: Int,
         episodeId: Long? = null,
+        audioStudioId: Long? = null,
+        audioTrackIndex: Int? = null,
     ): WatchProgress {
         val now = System.currentTimeMillis()
         val existing = find(torrentHash, filePath)
@@ -58,6 +61,8 @@ class WatchProgressRepository(private val sql: KSqlClient) {
             this.torrentHash = torrentHash.lowercase()
             this.filePath = filePath
             this.fileIndex = fileIndex
+            this.audioStudioId = audioStudioId ?: existing?.audioStudioId
+            this.audioTrackIndex = audioTrackIndex ?: existing?.audioTrackIndex
             positionSeconds = existing?.positionSeconds ?: 0
             durationSeconds = existing?.durationSeconds ?: 0
             finished = existing?.finished ?: false
@@ -67,6 +72,22 @@ class WatchProgressRepository(private val sql: KSqlClient) {
             lastWatchedAt = now
         }
         return sql.save(draft).modifiedEntity
+    }
+
+    /**
+     * Moves the playhead of one file to the episode a better parser mapped it to.
+     *
+     * The row is the file's own, so the position, the duration and the count are
+     * untouched: only the episode it is read back as changes. A re-parse that finds no
+     * file for the row leaves it alone, which is why this is called per file.
+     */
+    fun repointEpisode(torrentHash: String, filePath: String, episodeId: Long) {
+        sql.createUpdate(WatchProgress::class) {
+            where(table.torrentHash eq torrentHash.lowercase())
+            where(table.filePath eq filePath)
+            where(table.episodeId ne episodeId)
+            set(table.episodeId, episodeId)
+        }.execute()
     }
 
     /** Progress rows of one episode's files, across every torrent. */
@@ -102,6 +123,8 @@ class WatchProgressRepository(private val sql: KSqlClient) {
         durationSeconds: Int,
         finished: Boolean,
         episodeId: Long? = null,
+        audioStudioId: Long? = null,
+        audioTrackIndex: Int? = null,
     ): WatchProgress {
         val now = System.currentTimeMillis()
         val existing = find(torrentHash, filePath)
@@ -110,6 +133,8 @@ class WatchProgressRepository(private val sql: KSqlClient) {
             this.torrentHash = torrentHash.lowercase()
             this.filePath = filePath
             this.fileIndex = if (fileIndex > 0) fileIndex else existing?.fileIndex ?: 0
+            this.audioStudioId = audioStudioId ?: existing?.audioStudioId
+            this.audioTrackIndex = audioTrackIndex ?: existing?.audioTrackIndex
             this.positionSeconds = positionSeconds.coerceAtLeast(0)
             this.durationSeconds = if (durationSeconds > 0) durationSeconds else existing?.durationSeconds ?: 0
             this.finished = watchedToEnd
@@ -117,6 +142,38 @@ class WatchProgressRepository(private val sql: KSqlClient) {
             watchCount = existing?.watchCount ?: 0
             firstWatchedAt = existing?.firstWatchedAt ?: now
             lastWatchedAt = now
+        }
+        return sql.save(draft).modifiedEntity
+    }
+
+    /**
+     * Stores only the dubbing choice of a file.
+     *
+     * The choice changes while the resume point stays untouched: the playhead
+     * writers never know which stream the viewer settled on, and a studio guess
+     * must not cost a position.
+     */
+    fun saveAudioChoice(
+        torrentHash: String,
+        filePath: String,
+        fileIndex: Int,
+        studioId: Long,
+        trackIndex: Int?,
+    ): WatchProgress? {
+        val existing = find(torrentHash, filePath) ?: return null
+        val draft = WatchProgress {
+            this.torrentHash = existing.torrentHash
+            this.filePath = existing.filePath
+            this.fileIndex = if (fileIndex > 0) fileIndex else existing.fileIndex
+            this.audioStudioId = studioId
+            this.audioTrackIndex = trackIndex
+            this.positionSeconds = existing.positionSeconds
+            this.durationSeconds = existing.durationSeconds
+            this.finished = existing.finished
+            this.episodeId = existing.episodeId
+            watchCount = existing.watchCount
+            firstWatchedAt = existing.firstWatchedAt
+            lastWatchedAt = System.currentTimeMillis()
         }
         return sql.save(draft).modifiedEntity
     }

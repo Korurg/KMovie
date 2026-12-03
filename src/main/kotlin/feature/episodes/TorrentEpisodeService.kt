@@ -53,6 +53,7 @@ class TorrentEpisodeService(
             val known = episodes.episodesOf(titleId)
                 .associateBy { it.seasonNumber to it.episodeNumber }
             var written = 0
+            var moved = false
             files.filter { it.isVideo() }.forEach { file ->
                 val parsed = EpisodeNameParser.parse(file.path)
                 val season = parsed.season ?: return@forEach
@@ -61,14 +62,34 @@ class TorrentEpisodeService(
                 // progress already stored against it survives a re-parse.
                 val episode = known[ref.season to ref.episode]
                     ?: episodes.episodeFor(titleId, ref)
-                episodes.saveFileMapping(
-                    episodeId = episode.id,
-                    torrentHash = hash,
-                    filePath = file.path,
-                    fileIndex = file.id,
-                    resolverVersion = version,
-                )
+                val current = episodes.fileMapping(hash, file.path)
+                val repointed = current != null && current.episode.id != episode.id
+                if (repointed || current == null ||
+                    current.fileIndex != file.id || current.resolverVersion < version
+                ) {
+                    episodes.saveFileMapping(
+                        episodeId = episode.id,
+                        torrentHash = hash,
+                        filePath = file.path,
+                        fileIndex = file.id,
+                        resolverVersion = version,
+                    )
+                }
+                // A better parser moves the file to another episode, and the playhead
+                // belongs to the file: without this the position stays on the row the
+                // file no longer plays and the season shows it in the wrong place.
+                if (repointed) {
+                    progress.repointEpisode(hash, file.path, episode.id)
+                    moved = true
+                }
                 written++
+            }
+            // Every file that moved left the season row of the older parser behind.
+            // Nothing points at it any more, and it would otherwise be listed as an
+            // episode with no file and no name.
+            if (moved) {
+                val watched = progress.byEpisodes(episodes.episodesOf(titleId).map { it.id }).keys
+                episodes.pruneOrphanSeasonRows(titleId, watched)
             }
             written
         }.onFailure { logger.warn(it) { "database: cannot map torrent files to episodes" } }

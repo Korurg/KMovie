@@ -47,6 +47,24 @@ interface WatchProgress {
     @Column(name = "episode_id")
     val episodeId: Long?
 
+    /**
+     * The studio chosen for this file, once playback (or the picker) made one.
+     *
+     * Like the episode, it is not a business key: a wrong guess must never cost the
+     * resume point. A repeated start prefers it over the title-wide preference.
+     */
+    @Column(name = "audio_studio_id")
+    val audioStudioId: Long?
+
+    /**
+     * 0-based index of the chosen audio track among the file's audio streams.
+     *
+     * Passed verbatim as VLC's `--audio-track`, which counts audio streams only —
+     * the number the picker read from the probe and the player accepts are the same.
+     */
+    @Column(name = "audio_track_index")
+    val audioTrackIndex: Int?
+
     @Column(name = "position_seconds")
     val positionSeconds: Int
 

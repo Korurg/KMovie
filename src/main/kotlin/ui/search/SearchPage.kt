@@ -68,13 +68,19 @@ import com.github.korurg.ui.tmdb.TmdbSuggestionRow
 import com.github.korurg.ui.tmdb.TitlePageHost
 import com.github.korurg.ui.tmdb.TitlePageState
 import com.github.korurg.feature.episodes.domain.TitleTarget
+import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.database.WatchProgressRepository
+import com.github.korurg.ui.audio.AudioPickerDialogHost
+import com.github.korurg.ui.audio.rememberAudioPicker
 import com.github.korurg.jackett.ReleaseTitleParser
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.vlc.PlaybackService
 import com.github.korurg.vlc.domain.PlaybackRequest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -98,8 +104,12 @@ fun SearchPage(
     titlePage: TitlePageState = koinInject(),
     genreLoader: TmdbGenreLoader = koinInject(),
     language: LanguageState = koinInject(),
+    audioService: AudioService = koinInject(),
+    watchProgress: WatchProgressRepository = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
+    val audioPicker = rememberAudioPicker()
+    var currentAudioResult by remember { mutableStateOf<SearchResult?>(null) }
     val tmdbAvailable = tmdbService.available
     // Seeded from the applied query: after returning from Settings the local
     // remember is fresh, and an empty value would make filter changes no-ops.
@@ -213,18 +223,51 @@ fun SearchPage(
 
     fun watch(result: SearchResult) {
         if (result.torrentLink == null) return
+        currentAudioResult = result
         scope.launch {
             when (val outcome = addService.addAndResolve(result, pick = { _, files -> files.pickStart() })) {
                 is AddTorrentResult.Ready -> {
                     state.notice = "watching"
-                    playService.play(
-                        PlaybackRequest(
-                            torrentHash = outcome.status.hash,
-                            filePath = outcome.video.path,
-                            fileIndex = outcome.video.id,
-                            fallbackFile = outcome.video,
+                    // The remembered dubbing of this file wins over a fresh
+                    // choice; a single dubbed track needs none; only a real
+                    // set of options becomes a question, and only once.
+                    val remembered = withContext(Dispatchers.IO) {
+                        runCatching { watchProgress.find(outcome.status.hash, outcome.video.path) }.getOrNull()
+                    }
+                    fun play(studioId: Long?, trackIndex: Int?) {
+                        playService.play(
+                            PlaybackRequest(
+                                torrentHash = outcome.status.hash,
+                                filePath = outcome.video.path,
+                                fileIndex = outcome.video.id,
+                                fallbackFile = outcome.video,
+                                audioStudioId = studioId,
+                                audioTrackIndex = trackIndex,
+                            )
                         )
-                    )
+                    }
+                    suspend fun playPicked(option: com.github.korurg.feature.audio.domain.AudioOption?) {
+                        if (option == null) {
+                            play(null, null)
+                            return
+                        }
+                        val studio = withContext(Dispatchers.IO) {
+                            runCatching { audioService.ensureStudio(option.matchedName) }.getOrNull()
+                        }
+                        play(studio?.id ?: option.studioId, option.audioTrackIndex)
+                    }
+                    if (remembered?.audioStudioId != null) {
+                        play(remembered.audioStudioId, remembered.audioTrackIndex)
+                    } else {
+                        val options = withContext(Dispatchers.IO) {
+                            runCatching { audioService.optionsFor(result) }.getOrDefault(emptyList())
+                        }
+                        when {
+                            options.isEmpty() -> play(null, null)
+                            options.size == 1 -> playPicked(options.single())
+                            else -> playPicked(audioPicker.pick(options))
+                        }
+                    }
                 }
 
                 is AddTorrentResult.NoVideo -> state.notice = "torrentAddedNoVideo"
@@ -315,6 +358,21 @@ fun SearchPage(
             ResultsList(state, adding, onOpen = ::openRelease, onWatch = ::watch)
         }
     }
+
+    AudioPickerDialogHost(
+        picker = audioPicker,
+        onRatingChange = { option, rating ->
+            withContext(Dispatchers.IO) {
+                // An unseen studio exists only once it is chosen: rate it through
+                // the same ensure the pick uses, so the list shows its new rating.
+                option.studioId?.let { runCatching { audioService.setRating(it, rating) }.getOrNull() }
+                    ?: audioService.ensureStudio(option.matchedName)
+                        ?.let { runCatching { audioService.setRating(it.id, rating) }.getOrNull() }
+                val result = currentAudioResult ?: return@withContext emptyList()
+                runCatching { audioService.optionsFor(result) }.getOrDefault(emptyList())
+            }
+        },
+    )
 }
 
 /** TorrServer category from the first digit of the Torznab group. */

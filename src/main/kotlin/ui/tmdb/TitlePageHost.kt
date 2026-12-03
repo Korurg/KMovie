@@ -27,12 +27,19 @@ import com.github.korurg.torrserver.TorrentAddService
 import com.github.korurg.torrserver.api.response.TorrentFile
 import com.github.korurg.torrserver.api.response.isVideo
 import com.github.korurg.torrserver.api.response.pickVideo
+import com.github.korurg.database.WatchProgressRepository
+import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.feature.audio.domain.AudioOption
+import com.github.korurg.ui.audio.AudioPickerDialogHost
+import com.github.korurg.ui.audio.rememberAudioPicker
 import com.github.korurg.torrserver.client.TorrServerClient
 import com.github.korurg.ui.LanguageState
 import com.github.korurg.vlc.PlaybackService
 import com.github.korurg.vlc.domain.PlaybackRequest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
@@ -54,8 +61,12 @@ fun TitlePageHost(
     playService: PlaybackService = koinInject(),
     torrServer: TorrServerClient = koinInject(),
     languageState: LanguageState = koinInject(),
+    audioService: AudioService = koinInject(),
+    watchProgress: WatchProgressRepository = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
+    val audioPicker = rememberAudioPicker()
+    var currentAudioResult: com.github.korurg.jackett.domain.SearchResult? by remember { mutableStateOf(null) }
     val target = state.target ?: return
 
     // Details are a bonus: a failure leaves the card assembled from the target alone.
@@ -203,6 +214,7 @@ fun TitlePageHost(
                     filePath = path,
                     fileIndex = file.id,
                     fallbackFile = file,
+                    titleId = state.storedTitleId,
                 )
             )
         }
@@ -249,10 +261,12 @@ fun TitlePageHost(
                     filePath = resume.filePath,
                     fileIndex = state.resumeFileIndex,
                     fallbackFile = TorrentFile(state.resumeFileIndex, resume.filePath),
+                    titleId = state.storedTitleId,
                 )
             )
         },
         onWatch = { result ->
+            currentAudioResult = result
             scope.launch {
                 watchRelease(
                     result = result,
@@ -260,10 +274,13 @@ fun TitlePageHost(
                     titleService = titleService,
                     addService = addService,
                     playService = playService,
+                    audioService = audioService,
+                    watchProgress = watchProgress,
                     onNotice = { state.notice = it },
                     // A series continues at its next episode: the release may be a whole
                     // season pack, and its largest file is not where watching starts.
                     continued = state.episodes.continueWatching?.ref,
+                    pickAudio = { options -> audioPicker.pick(options) },
                 )
                 // The release just watched is now part of the title: reload so the
                 // list, the torrent block and the episode block include it without
@@ -280,6 +297,19 @@ fun TitlePageHost(
             onBack()
         },
         onRefresh = { state.refreshGeneration++ },
+    )
+
+    AudioPickerDialogHost(
+        picker = audioPicker,
+        onRatingChange = { option, rating ->
+            withContext(Dispatchers.IO) {
+                option.studioId?.let { runCatching { audioService.setRating(it, rating) }.getOrNull() }
+                    ?: audioService.ensureStudio(option.matchedName)
+                        ?.let { runCatching { audioService.setRating(it.id, rating) }.getOrNull() }
+                val result = currentAudioResult ?: return@withContext emptyList()
+                runCatching { audioService.optionsFor(result) }.getOrDefault(emptyList())
+            }
+        },
     )
 }
 
@@ -299,8 +329,11 @@ private suspend fun watchRelease(
     titleService: TitleService,
     addService: TorrentAddService,
     playService: PlaybackService,
+    audioService: AudioService,
+    watchProgress: WatchProgressRepository,
     onNotice: (String) -> Unit,
     continued: com.github.korurg.feature.episodes.domain.EpisodeRef? = null,
+    pickAudio: suspend (List<AudioOption>) -> AudioOption?,
 ) {
     val title = storedTitleId?.let { titleService.titleById(it) }
     when (
@@ -316,14 +349,55 @@ private suspend fun watchRelease(
             },
         )
     ) {
-        is com.github.korurg.torrserver.domain.AddTorrentResult.Ready -> playService.play(
-            PlaybackRequest(
-                torrentHash = outcome.status.hash,
-                filePath = outcome.video.path,
-                fileIndex = outcome.video.id,
-                fallbackFile = outcome.video,
-            )
-        )
+        is com.github.korurg.torrserver.domain.AddTorrentResult.Ready -> {
+            fun play(studioId: Long?, trackIndex: Int?) {
+                playService.play(
+                    PlaybackRequest(
+                        torrentHash = outcome.status.hash,
+                        filePath = outcome.video.path,
+                        fileIndex = outcome.video.id,
+                        fallbackFile = outcome.video,
+                        titleId = storedTitleId,
+                        audioStudioId = studioId,
+                        audioTrackIndex = trackIndex,
+                    )
+                )
+            }
+            suspend fun playPicked(option: AudioOption?) {
+                if (option == null) {
+                    play(null, null)
+                    return
+                }
+                val studio = withContext(Dispatchers.IO) {
+                    runCatching { audioService.ensureStudio(option.matchedName) }.getOrNull()
+                }
+                play(studio?.id ?: option.studioId, option.audioTrackIndex)
+            }
+            // Remembered for this file first, then for the title, then a fresh
+            // choice — and only a real set of options becomes a question.
+            val remembered = withContext(Dispatchers.IO) {
+                runCatching { watchProgress.find(outcome.status.hash, outcome.video.path) }.getOrNull()
+            }
+            val preferred = if (remembered?.audioStudioId == null && storedTitleId != null) {
+                withContext(Dispatchers.IO) {
+                    runCatching { audioService.preferredForTitle(storedTitleId) }.getOrNull()
+                }
+            } else null
+            when {
+                remembered?.audioStudioId != null -> play(remembered.audioStudioId, remembered.audioTrackIndex)
+                preferred != null -> play(preferred.id, null)
+                else -> {
+                    val options = withContext(Dispatchers.IO) {
+                        runCatching { audioService.optionsFor(result) }.getOrDefault(emptyList())
+                    }
+                    when {
+                        options.isEmpty() -> play(null, null)
+                        options.size == 1 -> playPicked(options.single())
+                        else -> playPicked(pickAudio(options))
+                    }
+                }
+            }
+        }
 
         is com.github.korurg.torrserver.domain.AddTorrentResult.NoVideo -> onNotice("torrentAddedNoVideo")
         is com.github.korurg.torrserver.domain.AddTorrentResult.Failed -> onNotice(outcome.messageKey)

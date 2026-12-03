@@ -1,6 +1,7 @@
 package di
 
 import com.github.korurg.di.configurationModule
+import com.github.korurg.di.audioModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
 import com.github.korurg.di.jackettModule
@@ -51,6 +52,7 @@ class DiGraphTest {
                 httpClientModule(),
                 jackettModule(),
                 torrServerModule(),
+                audioModule(),
                 playerModule(),
                 tmdbModule(),
             )
@@ -77,6 +79,7 @@ class DiGraphTest {
                 httpClientModule(),
                 jackettModule(),
                 torrServerModule(),
+                audioModule(),
                 playerModule(),
                 tmdbModule(),
             )

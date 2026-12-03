@@ -145,6 +145,47 @@ class EpisodeRepository(private val sql: KSqlClient) {
         }.execute().filter { it.resolverVersion < version }
     }
 
+    /**
+     * Deletes the whole-season rows of [titleId] that no file and no name use any more.
+     *
+     * A season row (no episode number) is what the parser used to create for a file
+     * whose name it could not read as an episode: `Sherlock.s01ep01` with no `E` gave
+     * season 1 and no number, and every file of that season pointed at it. Once the
+     * parser reads such a name, the files move to their own episodes and the row is
+     * left behind, listed as an episode that exists nowhere. Rows that a file still
+     * plays, that carry a stored name, or that [watched] says were played are kept: a
+     * real season pack and a remembered playhead both live in such a row.
+     *
+     * Numbered episodes are not touched: the parser only creates them from a file, so
+     * one without a mapping is a bug of a different kind and not this repair.
+     */
+    fun pruneOrphanSeasonRows(titleId: Long, watched: Set<Long> = emptySet()): Int {
+        val seasons = episodesOf(titleId).filter { it.episodeNumber == null }.map { it.id }
+        if (seasons.isEmpty()) return 0
+        val mapped = sql.createQuery(EpisodeFile::class) {
+            where(table.episode.id valueIn seasons)
+            select(table)
+        }.execute().map { it.episode.id }.toSet()
+        val described = sql.createQuery(EpisodeText::class) {
+            where(table.episode.id valueIn seasons)
+            select(table)
+        }.execute().map { it.episode.id }.toSet()
+        val dead = seasons.toSet() - mapped - described - watched
+        if (dead.isEmpty()) return 0
+        // Children go first: their rows cascade with the episode, but an explicit order
+        // does not depend on that and reads as what it is.
+        sql.createDelete(EpisodeFile::class) {
+            where(table.episode.id valueIn dead)
+        }.execute()
+        sql.createDelete(EpisodeText::class) {
+            where(table.episode.id valueIn dead)
+        }.execute()
+        sql.createDelete(Episode::class) {
+            where(table.id valueIn dead)
+        }.execute()
+        return dead.size
+    }
+
     /** Names and air dates of the given episodes, keyed by episode id. */
     fun texts(episodeIds: Collection<Long>, language: com.github.korurg.shared.language.Language): Map<Long, EpisodeText> {
         if (episodeIds.isEmpty()) return emptyMap()

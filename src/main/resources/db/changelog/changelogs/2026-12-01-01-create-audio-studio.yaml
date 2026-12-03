@@ -1,0 +1,54 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-12-01-01-create-audio-studio
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: audio_studio
+      changes:
+        - createTable:
+            tableName: audio_studio
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: canonical_name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rating
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 3
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: audio_studio
+            indexName: ux_audio_studio_name
+            unique: true
+            columns:
+              - column:
+                  name: canonical_name
+        - createIndex:
+            tableName: audio_studio
+            indexName: ix_audio_studio_rating
+            columns:
+              - column:
+                  name: rating

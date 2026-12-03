@@ -34,6 +34,30 @@ class EpisodeNameParserTest {
     }
 
     @Test
+    fun `the ep spelling is an episode, not a season pack`() {
+        // The `Sherlock` pack: reading only `E` left every file of a 3-episode season
+        // on one season row, so the card showed one episode per season.
+        assertParsed("Sherlock S1-3 BDRip 1080p [Lizard]/Sherlock.s01ep01.BDRip.1080p.lizard-SOFCJ.mkv", 1, 1)
+        assertParsed("Sherlock S1-3 BDRip 1080p [Lizard]/Sherlock.s01ep02.BDRip.1080p.lizard-SOFCJ.mkv", 1, 2)
+        assertParsed("Sherlock S1-3 BDRip 1080p [Lizard]/Sherlock.s03ep02.BDRip.1080p.lizard-SOFCJ.mkv", 3, 2)
+        assertParsed("Sherlock.S03.EP01.mkv", 3, 1)
+    }
+
+    @Test
+    fun `an ep range keeps the episodes it covers`() {
+        assertParsed("Sherlock.S01EP01-EP02.mkv", 1, 1, 2)
+        assertParsed("Sherlock.S01EP01EP02.mkv", 1, 1, 2)
+    }
+
+    @Test
+    fun `a word after the season is not an episode of the ep form`() {
+        // The `ep` branch must not read `S01.Expelled` or `S01.English` as episode
+        // numbers: those tokens have letters where the number has to be.
+        assertParsed("Show.S01.Expelled.1080p.mkv", 1, null)
+        assertParsed("Show.S01.English.1080p.mkv", 1, null)
+    }
+
+    @Test
     fun `the cross form is understood`() {
         assertParsed("show.2x03.mkv", 2, 3)
         assertParsed("Show 1x01 Pilot.mkv", 1, 1)

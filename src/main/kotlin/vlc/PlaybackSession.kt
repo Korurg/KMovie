@@ -1,6 +1,7 @@
 package com.github.korurg.vlc
 
 import com.github.korurg.vlc.domain.Playhead
+import com.github.korurg.vlc.domain.VlcAudioStream
 import com.github.korurg.vlc.domain.VlcLaunch
 import com.github.korurg.vlc.domain.VlcStatus
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -31,10 +32,34 @@ class PlaybackSession(
     private val pollIntervalMs: Long = PlaybackTiming.POLL_INTERVAL_MS,
     private val persistEveryMs: Long = PlaybackTiming.PERSIST_INTERVAL_MS,
     private val maxFailures: Int = PlaybackTiming.MAX_FAILURES,
+    /**
+     * The audio track passed at launch, 0-based among audio streams.
+     *
+     * The HTTP interface never names the playing stream, so the launch choice
+     * is the anchor the later decoded-mark guesses are read against.
+     */
+    private val initialAudioTrackIndex: Int? = null,
+    /**
+     * Handed the audio stream whenever the selection changes.
+     *
+     * The choice is recorded as it happens, not at the end ("adaptive choice
+     * changed mid-session"), so cancelling the session loses nothing.
+     */
+    private val audioStorage: suspend (VlcAudioStream?) -> Unit = { _ -> },
 ) {
     /** Latest known playhead; safe to read from another thread. */
     @Volatile
     var playhead: Playhead = initial
+        private set
+
+    /** Latest known audio streams; safe to read from another thread. */
+    @Volatile
+    var audioStreams: List<VlcAudioStream> = emptyList()
+        private set
+
+    /** The stream believed to be playing; safe to read from another thread. */
+    @Volatile
+    var selectedAudio: VlcAudioStream? = null
         private set
 
     val isRunning: Boolean get() = process.isAlive
@@ -47,6 +72,7 @@ class PlaybackSession(
     suspend fun track(scope: CoroutineScope) {
         var failures = 0
         var lastPersistedAt = 0L
+        var previousStreams: List<VlcAudioStream> = emptyList()
 
         while (process.isAlive && scope.isActive) {
             delay(pollIntervalMs)
@@ -62,6 +88,13 @@ class PlaybackSession(
             }
             failures = 0
             playhead = nextPlayhead(playhead, status)
+            audioStreams = status.audioStreams
+            val nextAudio = nextAudioSelection(previousStreams, selectedAudio, status, initialAudioTrackIndex)
+            previousStreams = status.audioStreams
+            if (nextAudio != selectedAudio) {
+                selectedAudio = nextAudio
+                if (nextAudio != null) recordAudio(nextAudio)
+            }
             if (System.currentTimeMillis() - lastPersistedAt >= persistEveryMs) {
                 store()
                 lastPersistedAt = System.currentTimeMillis()
@@ -79,6 +112,12 @@ class PlaybackSession(
     suspend fun store() {
         runCatching { storage(playhead) }
             .onFailure { logger.warn(it) { "database: cannot save watch position" } }
+    }
+
+    /** Hands one audio selection to [audioStorage]; failures never break playback. */
+    private suspend fun recordAudio(stream: VlcAudioStream) {
+        runCatching { audioStorage(stream) }
+            .onFailure { logger.warn(it) { "database: cannot save chosen dubbing" } }
     }
 
     /**

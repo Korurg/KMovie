@@ -23,6 +23,7 @@ object Main {
                 httpClientModule(),
                 jackettModule(),
                 torrServerModule(),
+                audioModule(),
                 playerModule(),
                 tmdbModule(),
             )

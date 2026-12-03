@@ -52,4 +52,20 @@ class VlcCommandBuilderTest {
         assertTrue(first.httpPassword.isNotBlank())
         assertTrue(first.httpPassword != second.httpPassword)
     }
+
+    @Test
+    fun `a remembered dubbing is passed as audio track`() {
+        val launch = builder.build("/usr/bin/vlc", playUrl, startSeconds = 754, audioTrackIndex = 1)
+
+        assertTrue("--audio-track=1" in launch.command)
+        assertTrue("--start-time=754" in launch.command)
+    }
+
+    @Test
+    fun `no dubbing passes no audio track`() {
+        val launch = builder.build("/usr/bin/vlc", playUrl)
+
+        assertTrue(launch.command.none { it.startsWith("--audio-track") })
+        assertTrue(builder.build("/usr/bin/vlc", playUrl, audioTrackIndex = -1).command.none { it.startsWith("--audio-track") })
+    }
 }
