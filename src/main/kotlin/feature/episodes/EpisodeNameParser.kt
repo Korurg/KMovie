@@ -12,7 +12,8 @@ import com.github.korurg.feature.episodes.domain.ParsedEpisode
  * better than attaching an episode to the wrong file.
  *
  * Supported shapes, in the order they are tried:
- * - `S02E03`, `s2e3`, `S02.E03`, `S02 E03` and a range `S02E01-E02`, `S02E01E02`;
+ * - `S02E03`, `s2e3`, `S02.E03`, `S02 E03`, `s01ep01` and a range `S02E01-E02`,
+ *   `S02E01E02`, `S02EP01-EP02`;
  * - `2x03`, the older `show.2x03.mkv` form;
  * - `1-01. Роза.mkv`, `[1-04].mkv`: the release index some Russian packs use;
  * - `Season 2`, `Сезон 2`, `S02` as season folders or tokens in the path, and the
@@ -28,8 +29,11 @@ object EpisodeNameParser {
     /**
      * Bumped when the parser learns a new shape, so stored mappings can be refreshed.
      * Version 2 added the number-first season folder and the `1-01` release index.
+     * Version 3 added the `ep` spelling (`Sherlock.s01ep01`) that VLC-era packs use;
+     * before it the file read as a season pack and every episode of a season pointed
+     * at one row.
      */
-    const val VERSION: Int = 2
+    const val VERSION: Int = 3
 
     private const val MAX_SEASON = 50
     private const val MAX_EPISODE = 2000
@@ -38,7 +42,7 @@ object EpisodeNameParser {
     private const val MAX_RANGE = 4
 
     private val seasonEpisode = Regex(
-        """(?iu)(?<![a-z0-9])s(\d{1,2})[\s._-]*e(\d{1,4})(?:[\s._-]*(?:-|e|ep|\+)[\s._-]*e?(\d{1,4}))?(?![0-9])"""
+        """(?iu)(?<![a-z0-9])s(\d{1,2})[\s._-]*(?:ep|e)(\d{1,4})(?:[\s._-]*(?:-|ep|e|\+)[\s._-]*(?:ep|e)?(\d{1,4}))?(?![0-9])""",
     )
     private val crossEpisode = Regex("""(?iu)(?<![a-z0-9])(\d{1,2})x(\d{1,3})(?![0-9])""")
 
@@ -129,8 +133,10 @@ object EpisodeNameParser {
         val folders = path.substringBeforeLast('/', "").split('/').filter { it.isNotBlank() }
         return folders.asReversed().firstNotNullOfOrNull { folder ->
             val trimmed = folder.trim()
-            (seasonFolder.find(trimmed)?.groupValues?.get(1)
-                ?: seasonFolderReverse.find(trimmed)?.groupValues?.get(1))
+            (
+                seasonFolder.find(trimmed)?.groupValues?.get(1)
+                    ?: seasonFolderReverse.find(trimmed)?.groupValues?.get(1)
+                )
                 ?.toIntOrNull()
                 .orNullIfValidSeason()
         }

@@ -1,13 +1,13 @@
-package feature.episodes
+package com.github.korurg.feature.episodes
 
 import com.github.korurg.feature.episodes.TitleCardBuilder
 import com.github.korurg.feature.episodes.domain.TitleTarget
+import com.github.korurg.feature.tmdb.domain.TmdbCastMember
+import com.github.korurg.feature.tmdb.domain.TmdbGenre
+import com.github.korurg.feature.tmdb.domain.TmdbSeason
+import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.media.MediaType
-import com.github.korurg.tmdb.domain.TmdbCastMember
-import com.github.korurg.tmdb.domain.TmdbGenre
-import com.github.korurg.tmdb.domain.TmdbSeason
-import com.github.korurg.tmdb.domain.TmdbTitleDetails
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

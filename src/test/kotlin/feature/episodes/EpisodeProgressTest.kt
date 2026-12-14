@@ -1,4 +1,4 @@
-package feature.episodes
+package com.github.korurg.feature.episodes
 
 import com.github.korurg.feature.episodes.domain.EpisodeProgress
 import kotlin.test.Test

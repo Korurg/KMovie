@@ -1,16 +1,17 @@
-package feature.home
+package com.github.korurg.feature.home
 
 import com.github.korurg.database.ReleaseTorrentRepository
-import com.github.korurg.database.entity.JackettRelease
-import com.github.korurg.database.TmdbRepository
-import com.github.korurg.database.entity.TitleTranslation
+import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
+import com.github.korurg.database.domain.ReleaseRecord
+import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.feature.home.ContinueWatchingFeed
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.video.VideoQuality
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import kotlinx.coroutines.runBlocking
 import liquibase.Contexts
 import liquibase.LabelExpression
 import liquibase.Liquibase
@@ -23,7 +24,6 @@ import org.babyfish.jimmer.sql.kt.newKSqlClient
 import org.babyfish.jimmer.sql.runtime.ConnectionManager
 import java.nio.file.Files
 import kotlin.io.path.absolutePathString
-import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,14 +50,14 @@ class ContinueWatchingFeedTest {
             maximumPoolSize = 1
             addDataSourceProperty("busy_timeout", "5000")
             connectionInitSql = "PRAGMA foreign_keys = ON"
-        }
+        },
     )
 
     private val sql: KSqlClient
     private val feed: ContinueWatchingFeed
     private val progress: WatchProgressRepository
     private val releases: ReleaseTorrentRepository
-    private val tmdb: TmdbRepository
+    private val tmdb: TitleRepository
 
     init {
         dataSource.connection.use { connection ->
@@ -72,7 +72,7 @@ class ContinueWatchingFeedTest {
         }
         progress = WatchProgressRepository(sql)
         releases = ReleaseTorrentRepository(sql)
-        tmdb = TmdbRepository(sql)
+        tmdb = TitleRepository(sql)
         feed = ContinueWatchingFeed(progress, releases, tmdb) { Language.RU }
     }
 
@@ -171,7 +171,7 @@ class ContinueWatchingFeedTest {
         )
         // The link is written for an equivalent-but-separately-loaded title draft:
         // only its id matters, so the stored row must come back with its columns.
-        tmdb.linkRelease(assertNotNull(tmdb.byExternalId(TmdbRepository.EXTERNAL_SOURCE_TMDB, MediaType.MOVIE, "693134")), second)
+        tmdb.linkRelease(assertNotNull(tmdb.byExternalId(TitleRepository.EXTERNAL_SOURCE_TMDB, MediaType.MOVIE, "693134")), second)
 
         val item = assertNotNull(runBlocking { feed.load() }.firstOrNull())
 
@@ -302,17 +302,16 @@ class ContinueWatchingFeedTest {
         assertEquals(2, runBlocking { feed.load() }.size)
     }
 
-    private fun saveRelease(key: String, title: String): JackettRelease =
-        releases.saveRelease(
-            releaseKey = key,
-            title = title,
-            tracker = "rutracker",
-            category = "movie",
-            sizeBytes = 1024,
-            quality = VideoQuality.P2160,
-            seeders = 10,
-            peers = 1,
-            publishedAt = null,
-            releaseLink = key,
-        )
+    private fun saveRelease(key: String, title: String): ReleaseRecord = releases.saveRelease(
+        releaseKey = key,
+        title = title,
+        tracker = "rutracker",
+        category = "movie",
+        sizeBytes = 1024,
+        quality = VideoQuality.P2160,
+        seeders = 10,
+        peers = 1,
+        publishedAt = null,
+        releaseLink = key,
+    )
 }

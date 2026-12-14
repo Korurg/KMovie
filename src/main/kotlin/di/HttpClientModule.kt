@@ -1,12 +1,11 @@
 package com.github.korurg.di
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.proxy.HostClassifier
-import com.github.korurg.proxy.HttpClientFactory
-import com.github.korurg.proxy.ProxyHealthService
-import com.github.korurg.proxy.ProxyRouter
-import com.github.korurg.proxy.RouteLearningStore
-import io.ktor.client.HttpClient
+import com.github.korurg.feature.proxy.HostClassifier
+import com.github.korurg.feature.proxy.HttpClientFactory
+import com.github.korurg.feature.proxy.ProxyHealthService
+import com.github.korurg.feature.proxy.ProxyRouter
+import com.github.korurg.feature.proxy.RouteLearningStore
 import kotlinx.serialization.json.Json
 import org.koin.dsl.module
 import org.koin.dsl.onClose
@@ -34,10 +33,16 @@ fun httpClientModule() = module {
     single { HttpClientFactory(get()) } onClose { it?.close() }
     single { ProxyHealthService(get(), get(), get()) }
 
-    /** The client every API client uses: route decided per request by the selector. */
+    /**
+     * The client every API client uses: route decided per request by the selector.
+     *
+     * The factory owns it and closes it in [HttpClientFactory.close], so this
+     * registration does not add a second `onClose`: closing the same engine twice is
+     * at best redundant and at worst a race with requests still finishing.
+     */
     single {
         // Every engine we create carries its own selector, so a JVM-wide -Dhttps.proxyHost
         // cannot route a request behind the app's back.
         get<HttpClientFactory>().routed()
-    } onClose { it?.close() }
+    }
 }

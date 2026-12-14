@@ -1,5 +1,6 @@
 package com.github.korurg.di
 
+import com.github.korurg.configuration.ConfigurationService
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import liquibase.Contexts
@@ -18,9 +19,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 fun databaseModule(
-    databasePath: (com.github.korurg.configuration.ConfigurationService) -> Path = { configuration ->
+    databasePath: (ConfigurationService) -> Path = { configuration ->
         configuration.paths.rootPath()
-            .resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME)
+            .resolve(ConfigurationService.DATABASE_FILE_NAME)
     },
     changelog: String = "db/changelog/db.changelog-master.yaml",
 ) = module {
@@ -28,12 +29,14 @@ fun databaseModule(
         // The database lives under the configured data root, next to the caches.
         val databasePath = databasePath(get())
         databasePath.toAbsolutePath().parent?.let(Files::createDirectories)
-        val dataSource = HikariDataSource(HikariConfig().apply {
-            jdbcUrl = "jdbc:sqlite:${databasePath.toAbsolutePath()}"
-            maximumPoolSize = 1
-            connectionInitSql = "PRAGMA foreign_keys = ON"
-            addDataSourceProperty("busy_timeout", "5000")
-        })
+        val dataSource = HikariDataSource(
+            HikariConfig().apply {
+                jdbcUrl = "jdbc:sqlite:${databasePath.toAbsolutePath()}"
+                maximumPoolSize = 1
+                connectionInitSql = "PRAGMA foreign_keys = ON"
+                addDataSourceProperty("busy_timeout", "5000")
+            },
+        )
         try {
             dataSource.connection.use { connection ->
                 val database = DatabaseFactory.getInstance()

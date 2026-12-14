@@ -1,0 +1,103 @@
+package com.github.korurg.database
+
+import com.github.korurg.database.domain.AudioStudioRecord
+import com.github.korurg.database.entity.AudioStudio
+import com.github.korurg.database.entity.StudioAlias
+import com.github.korurg.database.entity.canonicalName
+import com.github.korurg.database.entity.id
+import com.github.korurg.database.entity.normalizedKey
+import com.github.korurg.database.entity.rating
+import com.github.korurg.database.entity.studio
+import org.babyfish.jimmer.sql.kt.KSqlClient
+import org.babyfish.jimmer.sql.kt.ast.expression.asc
+import org.babyfish.jimmer.sql.kt.ast.expression.desc
+import org.babyfish.jimmer.sql.kt.ast.expression.eq
+
+/**
+ * Dubbing studios and their name variants.
+ *
+ * Lookup is by normalized alias: a spelling the user ever saw for a studio is
+ * remembered, so the next release, the probe title or the VLC stream description
+ * naming the same studio finds the same row.
+ */
+class AudioStudioRepository(private val sql: KSqlClient) {
+
+    /** The studio that owns [normalizedKey] as an alias, if any. */
+    fun findByNormalizedKey(normalizedKey: String): AudioStudioRecord? {
+        val alias = sql.createQuery(StudioAlias::class) {
+            where(table.normalizedKey eq normalizedKey)
+            select(table)
+        }.fetchOneOrNull() ?: return null
+        return findById(alias.studio.id)
+    }
+
+    /** Every alias row, for fuzzy matching; the studio count stays small. */
+    fun findById(id: Long): AudioStudioRecord? = sql.createQuery(AudioStudio::class) {
+        where(table.id eq id)
+        select(table)
+    }.fetchOneOrNull()?.toRecord()
+
+    /** Every alias row, for fuzzy matching; the studio count stays small. */
+    fun allAliases(): List<StudioAlias> = sql.createQuery(StudioAlias::class) {
+        select(table)
+    }.execute()
+
+    /** Every studio, most wanted first, then by name. */
+    fun all(): List<AudioStudioRecord> = sql.createQuery(AudioStudio::class) {
+        orderBy(table.rating.desc(), table.canonicalName.asc())
+        select(table)
+    }.execute().map { it.toRecord() }
+
+    /** Creates a studio together with its first alias; the caller reuses [findByNormalizedKey] first. */
+    fun createStudio(canonicalName: String, normalizedKey: String, rating: Int = DEFAULT_RATING): AudioStudioRecord {
+        val now = System.currentTimeMillis()
+        val studio = sql.save(
+            AudioStudio {
+                this.canonicalName = canonicalName
+                this.rating = rating.coerceIn(MIN_RATING, MAX_RATING)
+                createdAt = now
+                updatedAt = now
+            },
+        ).modifiedEntity
+        addAlias(studio.id, canonicalName, normalizedKey)
+        return checkNotNull(findById(studio.id))
+    }
+
+    /** Adds [alias] to a studio unless that studio already owns its normalized key. */
+    fun addAlias(studioId: Long, alias: String, normalizedKey: String) {
+        val existing = sql.createQuery(StudioAlias::class) {
+            where(table.studio.id eq studioId)
+            where(table.normalizedKey eq normalizedKey)
+            select(table)
+        }.fetchOneOrNull()
+        if (existing != null) return
+        sql.save(
+            StudioAlias {
+                studio { id = studioId }
+                this.alias = alias
+                this.normalizedKey = normalizedKey
+            },
+        )
+    }
+
+    /** Stores the user's priority for a studio; values outside 1..5 are clamped. */
+    fun setRating(studioId: Long, rating: Int): AudioStudioRecord? {
+        val existing = findById(studioId) ?: return null
+        sql.save(
+            AudioStudio {
+                id = studioId
+                this.canonicalName = existing.canonicalName
+                this.rating = rating.coerceIn(MIN_RATING, MAX_RATING)
+                createdAt = existing.createdAt
+                updatedAt = System.currentTimeMillis()
+            },
+        )
+        return findById(studioId)
+    }
+
+    companion object {
+        const val MIN_RATING = 1
+        const val MAX_RATING = 5
+        const val DEFAULT_RATING = 3
+    }
+}

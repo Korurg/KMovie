@@ -1,9 +1,10 @@
 package torrserver
 
-import com.github.korurg.torrserver.api.response.TorrentFile
-import com.github.korurg.torrserver.api.response.TorrentStatus
+import com.github.korurg.feature.torrserver.api.response.TorrentStatus
+import com.github.korurg.shared.torrent.TorrentFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -35,6 +36,13 @@ class TorrentCachedFilesTest {
         val torrent = TorrentStatus(stat = 3, data = payload, files = live)
 
         assertEquals(live, torrent.allFiles)
+    }
+
+    @Test
+    fun `the decoded list is reused, not rebuilt on every read`() {
+        val torrent = TorrentStatus(stat = 5, data = payload)
+
+        assertSame(torrent.cachedFiles, torrent.cachedFiles)
     }
 
     @Test

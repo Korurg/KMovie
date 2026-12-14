@@ -1,13 +1,14 @@
-package vlc
+package com.github.korurg.feature.playback
 
-import com.github.korurg.torrserver.api.response.TorrentFile
-import com.github.korurg.vlc.isWatchedToEnd
-import com.github.korurg.vlc.nextPlayhead
-import com.github.korurg.vlc.pickFile
-import com.github.korurg.vlc.resumePosition
-import com.github.korurg.vlc.domain.PlaybackRequest
-import com.github.korurg.vlc.domain.Playhead
-import com.github.korurg.vlc.domain.VlcStatus
+import com.github.korurg.database.domain.WatchProgressRecord
+import com.github.korurg.feature.playback.domain.PlaybackRequest
+import com.github.korurg.feature.playback.domain.Playhead
+import com.github.korurg.feature.playback.domain.VlcStatus
+import com.github.korurg.feature.playback.isWatchedToEnd
+import com.github.korurg.feature.playback.nextPlayhead
+import com.github.korurg.feature.playback.pickFile
+import com.github.korurg.feature.playback.resumePosition
+import com.github.korurg.shared.torrent.TorrentFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,25 +22,24 @@ import kotlin.test.assertTrue
  */
 class PlaybackRulesTest {
 
-    private fun progress(position: Int, duration: Int = 0, finished: Boolean = false) =
-        com.github.korurg.database.entity.WatchProgress {
-            id = 1
-            torrentHash = "abc"
-            filePath = "Sintel.mkv"
-            fileIndex = 6
-            positionSeconds = position
-            durationSeconds = duration
-            this.finished = finished
-            watchCount = 1
-            firstWatchedAt = 0
-            lastWatchedAt = 0
-        }
+    private fun progressRecord(position: Int, duration: Int = 0, finished: Boolean = false) = WatchProgressRecord(
+        torrentHash = "abc",
+        filePath = "Sintel.mkv",
+        fileIndex = 6,
+        positionSeconds = position,
+        durationSeconds = duration,
+        finished = finished,
+        watchCount = 1,
+        firstWatchedAt = 0,
+        lastWatchedAt = 0,
+        episodeId = null,
+        audioStudioId = null,
+        audioTrackIndex = null,
+    )
 
-    private fun status(state: String = "playing", time: Int = 0, length: Int = 0, position: Float = 0f) =
-        VlcStatus(state = state, time = time, length = length, position = position)
+    private fun status(state: String = "playing", time: Int = 0, length: Int = 0, position: Float = 0f) = VlcStatus(state = state, time = time, length = length, position = position)
 
-    private fun playhead(position: Int = 0, duration: Int = 0, finished: Boolean = false) =
-        Playhead(position, duration, finished)
+    private fun playhead(position: Int = 0, duration: Int = 0, finished: Boolean = false) = Playhead(position, duration, finished)
 
     @Test
     fun `no history starts from the beginning`() {
@@ -48,7 +48,7 @@ class PlaybackRulesTest {
 
     @Test
     fun `a stored position is resumed`() {
-        assertEquals(754, resumePosition(progress(754, duration = 888)))
+        assertEquals(754, resumePosition(progressRecord(754, duration = 888)))
     }
 
     @Test
@@ -56,18 +56,18 @@ class PlaybackRulesTest {
         // "Finished" is a share of the length, so the verdict is a guess: the last
         // minutes may be unwatched, and refusing to resume them would hide the very
         // thing the user is looking for.
-        assertEquals(880, resumePosition(progress(880, duration = 888, finished = true)))
+        assertEquals(880, resumePosition(progressRecord(880, duration = 888, finished = true)))
     }
 
     @Test
     fun `a position at the very end is still resumed`() {
-        assertEquals(884, resumePosition(progress(884, duration = 888)))
-        assertEquals(870, resumePosition(progress(870, duration = 888)))
+        assertEquals(884, resumePosition(progressRecord(884, duration = 888)))
+        assertEquals(870, resumePosition(progressRecord(870, duration = 888)))
     }
 
     @Test
     fun `a negative stored position is clamped`() {
-        assertEquals(0, resumePosition(progress(-5, duration = 888)))
+        assertEquals(0, resumePosition(progressRecord(-5, duration = 888)))
     }
 
     @Test

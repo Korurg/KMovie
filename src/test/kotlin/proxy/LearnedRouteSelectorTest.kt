@@ -1,10 +1,10 @@
-package com.github.korurg.proxy
+package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.data.AppConfig
-import com.github.korurg.configuration.data.ProxyConfig
-import com.github.korurg.configuration.data.ProxyMode
-import com.github.korurg.configuration.data.ProxyServer
+import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.configuration.model.ProxyConfig
+import com.github.korurg.configuration.model.ProxyMode
+import com.github.korurg.configuration.model.ProxyServer
 import kotlinx.serialization.json.Json
 import java.net.Proxy
 import java.net.URI
@@ -87,7 +87,7 @@ class LearnedRouteSelectorTest {
             ProxyConfig(
                 mode = ProxyMode.PROXY_PREFERRED,
                 servers = listOf(proxy.copy(type = ProxyServer.TYPE_SOCKS5)),
-            )
+            ),
         )
 
         assertEquals(Proxy.Type.SOCKS, selector.select(URI("https://api.themoviedb.org/3")).first().type())

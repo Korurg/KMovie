@@ -1,11 +1,12 @@
 package com.github.korurg.feature.home
 
 import com.github.korurg.database.ReleaseTorrentRepository
-import com.github.korurg.database.TmdbRepository
+import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
+import com.github.korurg.database.domain.TitleRecord
 import com.github.korurg.feature.home.ContinueWatchingMapper.toItem
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
-import com.github.korurg.jackett.ReleaseTitleParser
+import com.github.korurg.feature.jackett.ReleaseTitleParser
 import com.github.korurg.shared.language.Language
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,7 @@ private val logger = KotlinLogging.logger {}
 class ContinueWatchingFeed(
     private val progress: WatchProgressRepository,
     private val releases: ReleaseTorrentRepository,
-    private val tmdb: TmdbRepository,
+    private val tmdb: TitleRepository,
     private val language: () -> Language,
 ) {
     suspend fun load(limit: Int = 8): List<ContinueWatchingItem> = withContext(Dispatchers.IO) {
@@ -52,7 +53,9 @@ class ContinueWatchingFeed(
         // One query for every language of every poster title, then one lookup per
         // card: the current language, with the fallback language standing in when the
         // current one was never fetched.
-        val translations = if (titles.isEmpty()) emptyMap() else {
+        val translations = if (titles.isEmpty()) {
+            emptyMap()
+        } else {
             runCatching { tmdb.translations(titles.values.map { it.id }) }.getOrDefault(emptyMap())
         }
 
@@ -86,7 +89,7 @@ class ContinueWatchingFeed(
  * do not split the very same film.
  */
 private fun ContinueWatchingItem.cardIdentity(
-    titlesByReleaseId: Map<Long, com.github.korurg.database.entity.Title>,
+    titlesByReleaseId: Map<Long, TitleRecord>,
     releaseIdsByHash: Map<String, List<Long>>,
 ): String {
     val titleId = releaseIdsByHash[torrentHash.lowercase()].orEmpty()

@@ -1,7 +1,8 @@
-package vlc
+package com.github.korurg.feature.playback
 
-import com.github.korurg.vlc.VlcLocator
-import com.github.korurg.vlc.defaultLocations
+import com.github.korurg.feature.playback.VlcLocator
+import com.github.korurg.feature.playback.defaultLocations
+import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
@@ -11,7 +12,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 
 /**
  * Detection is probed against a temporary directory only: the machine running the
@@ -36,7 +36,7 @@ class VlcLocatorTest {
                     PosixFilePermission.OWNER_READ,
                     PosixFilePermission.OWNER_WRITE,
                     PosixFilePermission.OWNER_EXECUTE,
-                )
+                ),
             )
         }
         return file

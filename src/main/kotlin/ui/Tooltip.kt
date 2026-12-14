@@ -15,7 +15,7 @@ fun Tooltip(text: String, content: @Composable () -> Unit) {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(text) } },
-        state = rememberTooltipState()
+        state = rememberTooltipState(),
     ) {
         content()
     }

@@ -1,9 +1,10 @@
-package com.github.korurg.proxy
+package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.data.AppConfig
+import com.github.korurg.configuration.model.AppConfig
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Tag
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -12,10 +13,12 @@ import kotlin.test.assertTrue
 /**
  * A live smoke test of the availability check.
  *
- * It is skipped when the machine has no network, because a CI box without egress would
- * otherwise fail for the wrong reason. When it does run, it proves the panel shows real
- * answers rather than a list of errors.
+ * It is tagged `live` so the default `test` task does not run it: the checks leave the
+ * machine and answer nothing meaningful without a network. Run it explicitly with
+ * `./gradlew liveTest`. When it does run, it proves the panel shows real answers rather
+ * than a list of errors.
  */
+@Tag("live")
 class ProxyHealthLiveTest {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -26,7 +29,7 @@ class ProxyHealthLiveTest {
         directory.toFile().deleteRecursively()
     }
 
-    private fun health(): ProxyHealthService {
+    private fun createHealth(): ProxyHealthService {
         val path = directory.resolve("config.json")
         Files.writeString(path, json.encodeToString(AppConfig.serializer(), AppConfig()))
         val configuration = ConfigurationService(json, path)
@@ -42,7 +45,7 @@ class ProxyHealthLiveTest {
 
     @Test
     fun `the tmdb api answers through the direct route`() {
-        val reachable = runBlocking { health().probe(target = apiTarget(), route = null) }
+        val reachable = runBlocking { createHealth().probe(target = apiTarget(), route = null) }
 
         if (!hasNetwork()) return
         assertTrue(
@@ -53,11 +56,12 @@ class ProxyHealthLiveTest {
 
     @Test
     fun `the speed target answers with a real body`() {
-        val result = runBlocking { health().speed(route = null) }
+        val result = runBlocking { createHealth().speed(route = null) }
 
         if (!hasNetwork()) return
-        assertTrue(result is SpeedResult.Measured, "the poster must download, got: $result")
-        assertTrue((result as SpeedResult.Measured).bytes > 100_000, "a real image, not an error page")
+        val measured = result as? SpeedResult.Measured
+        assertTrue(measured != null, "the poster must download, got: $result")
+        assertTrue(measured.bytes > 100_000, "a real image, not an error page")
     }
 
     private fun apiTarget() = ProbeTarget(

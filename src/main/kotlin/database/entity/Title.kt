@@ -9,19 +9,6 @@ import org.babyfish.jimmer.sql.Id
 import org.babyfish.jimmer.sql.Table
 
 /**
- * How a title came into the library.
- *
- * It is not a checkbox on the title but its honest history: [TMDB] means the user
- * picked it from a TMDB suggestion, [RELEASE] means it was built from a Jackett
- * release before any metadata existed. Both are first-class: a title from a release
- * is shown without posters and overview until, and if, TMDB answers for it.
- */
-enum class TitleOrigin {
-    TMDB,
-    RELEASE,
-}
-
-/**
  * An abstract title: a film or a series, not bound to TMDB and not bound to a torrent.
  *
  * Everything that identifies a film lives here or in [TitleTranslation] and

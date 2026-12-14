@@ -1,0 +1,14 @@
+databaseChangeLog:
+  # Finally the parent. Nothing has read or written it since the copy migration.
+  # The precondition keeps the change idempotent on a database where the table is
+  # already gone.
+  - changeSet:
+      id: 2026-12-11-drop-legacy-tmdb-title
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: tmdb_title
+      changes:
+        - dropTable:
+            tableName: tmdb_title

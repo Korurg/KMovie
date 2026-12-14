@@ -1,6 +1,7 @@
-package vlc
+package com.github.korurg.feature.playback
 
-import com.github.korurg.vlc.domain.parseVlcStatus
+import com.github.korurg.feature.playback.domain.parseVlcStatus
+import com.github.korurg.feature.playback.isWatchedToEnd
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -8,8 +9,7 @@ import kotlin.test.assertTrue
 
 class VlcStatusTest {
 
-    private fun status(state: String, time: Int, length: Int, position: Float) =
-        """<?xml version="1.0" encoding="utf-8"?>
+    private fun status(state: String, time: Int, length: Int, position: Float) = """<?xml version="1.0" encoding="utf-8"?>
            <root>
              <state>$state</state>
              <time>$time</time>
@@ -24,7 +24,7 @@ class VlcStatusTest {
         assertEquals("playing", parsed.state)
         assertEquals(754, parsed.resumeSeconds)
         assertTrue(parsed.isPlaying)
-        assertFalse(parsed.isFinished)
+        assertFalse(isWatchedToEnd(parsed.resumeSeconds, parsed.length))
     }
 
     @Test
@@ -54,12 +54,12 @@ class VlcStatusTest {
 
     @Test
     fun `the last share of the file counts as finished`() {
-        assertTrue(parseVlcStatus(status("playing", time = 887, length = 888, position = 0.999f)).isFinished)
-        assertFalse(parseVlcStatus(status("playing", time = 800, length = 888, position = 0.9f)).isFinished)
+        assertTrue(isWatchedToEnd(887, 888))
+        assertFalse(isWatchedToEnd(800, 888))
         // The same share whatever the length: an episode is not judged by a film's
         // margin of a few seconds.
-        assertTrue(parseVlcStatus(status("playing", time = 1_140, length = 1_200, position = 0.95f)).isFinished)
-        assertFalse(parseVlcStatus(status("playing", time = 1_080, length = 1_200, position = 0.9f)).isFinished)
+        assertTrue(isWatchedToEnd(1_140, 1_200))
+        assertFalse(isWatchedToEnd(1_080, 1_200))
     }
 
     @Test
@@ -69,6 +69,6 @@ class VlcStatusTest {
         assertEquals("stopped", parsed.state)
         assertEquals(0, parsed.time)
         assertEquals(0, parsed.length)
-        assertFalse(parsed.isFinished)
+        assertFalse(isWatchedToEnd(parsed.resumeSeconds, parsed.length))
     }
 }

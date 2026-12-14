@@ -1,20 +1,20 @@
-package vlc
+package com.github.korurg.feature.playback
 
-import com.github.korurg.vlc.PlaybackSession
-import com.github.korurg.vlc.VlcCommandBuilder
-import com.github.korurg.vlc.domain.Playhead
-import com.github.korurg.vlc.domain.VlcStatus
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import com.github.korurg.feature.playback.PlaybackSession
+import com.github.korurg.feature.playback.VlcCommandBuilder
+import com.github.korurg.feature.playback.domain.Playhead
+import com.github.korurg.feature.playback.domain.VlcStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * The lifecycle of one player: it is a child process, it is stopped on demand, and
@@ -29,11 +29,9 @@ class PlaybackSessionTest {
     private val launch = VlcCommandBuilder(portProvider = { 1 }, passwordProvider = { "pw" })
         .build("sh", "http://example/stream")
 
-    private fun sleeper(): Process =
-        ProcessBuilder("sleep", "30").start()
+    private fun sleeper(): Process = ProcessBuilder("sleep", "30").start()
 
-    private fun status(time: Int, length: Int = 100) =
-        VlcStatus(state = "playing", time = time, length = length, position = 0f)
+    private fun status(time: Int, length: Int = 100) = VlcStatus(state = "playing", time = time, length = length, position = 0f)
 
     @Test
     fun `the player is a child process and stops on demand`() = runBlocking {
@@ -135,33 +133,32 @@ class PlaybackSessionTest {
     }
 
     @Test
-    fun `the end of a film is stored as finished even though the status resets`() =
-        runBlocking {
-            val process = sleeper()
-            val stored = CopyOnWriteArrayList<Playhead>()
-            var reads = 0
-            val session = PlaybackSession(
-                launch = launch,
-                process = process,
-                initial = Playhead(0, 100, false),
-                storage = { stored += it },
-                statusOf = {
-                    // Nearly the end, then the reset VLC does when a file ends.
-                    if (++reads < 3) status(time = 95) else VlcStatus("stopped", 0, 0, 0f)
-                },
-                pollIntervalMs = 10,
-                persistEveryMs = 10,
-            )
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            try {
-                delay(200)
-                scope.cancel()
-                session.track(scope)
-            } finally {
-                session.stop()
-                scope.cancel()
-            }
-
-            assertTrue(stored.any { it.finished }, "stored: $stored")
+    fun `the end of a film is stored as finished even though the status resets`() = runBlocking {
+        val process = sleeper()
+        val stored = CopyOnWriteArrayList<Playhead>()
+        var reads = 0
+        val session = PlaybackSession(
+            launch = launch,
+            process = process,
+            initial = Playhead(0, 100, false),
+            storage = { stored += it },
+            statusOf = {
+                // Nearly the end, then the reset VLC does when a file ends.
+                if (++reads < 3) status(time = 95) else VlcStatus("stopped", 0, 0, 0f)
+            },
+            pollIntervalMs = 10,
+            persistEveryMs = 10,
+        )
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            delay(200)
+            scope.cancel()
+            session.track(scope)
+        } finally {
+            session.stop()
+            scope.cancel()
         }
+
+        assertTrue(stored.any { it.finished }, "stored: $stored")
+    }
 }

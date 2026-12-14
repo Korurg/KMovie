@@ -11,10 +11,5 @@ enum class VideoQuality(val label: String) {
     P720("720p"),
     P1080("1080p"),
     P2160("2160p"),
-    UNKNOWN("unknown");
-
-    companion object {
-        fun ofLabel(value: String?): VideoQuality =
-            entries.firstOrNull { it.label.equals(value?.trim(), true) } ?: UNKNOWN
-    }
+    UNKNOWN("unknown"),
 }

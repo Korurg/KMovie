@@ -1,21 +1,26 @@
-package di
+package com.github.korurg.di
 
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
-import com.github.korurg.di.jackettModule
-import com.github.korurg.di.playerModule
 import com.github.korurg.di.serializationModule
-import com.github.korurg.di.tmdbModule
-import com.github.korurg.di.torrServerModule
+import com.github.korurg.feature.audio.di.audioModule
 import com.github.korurg.feature.home.ContinueWatchingFeed
-import com.github.korurg.tmdb.popular.PopularTmdbService
-import com.github.korurg.tmdb.TmdbService
-import com.github.korurg.torrserver.TorrentAddService
-import com.github.korurg.ui.home.HomePage
-import com.github.korurg.ui.search.SearchState
-import com.github.korurg.ui.settings.TmdbSettingsMenu
-import com.github.korurg.ui.tmdb.TmdbState
+import com.github.korurg.feature.home.di.homeModule
+import com.github.korurg.feature.jackett.di.jackettModule
+import com.github.korurg.feature.library.LibraryAddService
+import com.github.korurg.feature.library.LibraryService
+import com.github.korurg.feature.library.WatchRelease
+import com.github.korurg.feature.library.di.libraryModule
+import com.github.korurg.feature.playback.di.playerModule
+import com.github.korurg.feature.search.di.searchModule
+import com.github.korurg.feature.search.ui.SearchState
+import com.github.korurg.feature.title.di.titleModule
+import com.github.korurg.feature.title.ui.TmdbState
+import com.github.korurg.feature.tmdb.TmdbService
+import com.github.korurg.feature.tmdb.di.tmdbModule
+import com.github.korurg.feature.tmdb.popular.PopularTmdbService
+import com.github.korurg.feature.torrserver.di.torrServerModule
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import java.nio.file.Files
@@ -51,8 +56,13 @@ class DiGraphTest {
                 httpClientModule(),
                 jackettModule(),
                 torrServerModule(),
+                audioModule(),
                 playerModule(),
                 tmdbModule(),
+                titleModule(),
+                searchModule(),
+                homeModule(),
+                libraryModule(),
             )
         }
         val koin = org.koin.mp.KoinPlatform.getKoin()
@@ -62,9 +72,11 @@ class DiGraphTest {
         assertNotNull(koin.get<PopularTmdbService>())
         assertNotNull(koin.get<TmdbState>())
         assertNotNull(koin.get<SearchState>())
-        // The add service gained a TMDB dependency: its constructor must still be
-        // satisfiable from the graph, or Watch fails at the first click.
-        assertNotNull(koin.get<TorrentAddService>())
+        // Watch is now one pipeline in the library feature: both services must be
+        // resolvable, or the search screen and the card fail at the first click.
+        assertNotNull(koin.get<LibraryAddService>())
+        assertNotNull(koin.get<LibraryService>())
+        assertNotNull(koin.get<WatchRelease>())
     }
 
     @Test
@@ -77,17 +89,22 @@ class DiGraphTest {
                 httpClientModule(),
                 jackettModule(),
                 torrServerModule(),
+                audioModule(),
                 playerModule(),
                 tmdbModule(),
+                titleModule(),
+                searchModule(),
+                homeModule(),
+                libraryModule(),
             )
         }
         val koin = org.koin.mp.KoinPlatform.getKoin()
 
         // A missing single here is not a compile error; it fails when the proxy page or the
         // router first asks for it, which no test would reach otherwise.
-        assertNotNull(koin.get<com.github.korurg.proxy.ProxyRouter>())
-        assertNotNull(koin.get<com.github.korurg.proxy.HttpClientFactory>())
-        assertNotNull(koin.get<com.github.korurg.proxy.ProxyHealthService>())
+        assertNotNull(koin.get<com.github.korurg.feature.proxy.ProxyRouter>())
+        assertNotNull(koin.get<com.github.korurg.feature.proxy.HttpClientFactory>())
+        assertNotNull(koin.get<com.github.korurg.feature.proxy.ProxyHealthService>())
         assertNotNull(koin.get<io.ktor.client.HttpClient>())
     }
 }

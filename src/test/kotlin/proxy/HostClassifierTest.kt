@@ -1,6 +1,6 @@
-package com.github.korurg.proxy
+package com.github.korurg.feature.proxy
 
-import com.github.korurg.proxy.domain.DirectRule
+import com.github.korurg.feature.proxy.domain.DirectRule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

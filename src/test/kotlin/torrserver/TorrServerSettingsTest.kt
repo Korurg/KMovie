@@ -1,9 +1,9 @@
-package torrserver
+package com.github.korurg.feature.torrserver
 
-import com.github.korurg.configuration.data.TorrServerConfig
-import com.github.korurg.torrserver.desiredServerSettings
-import com.github.korurg.torrserver.api.response.TorrServerSettings
-import com.github.korurg.torrserver.torrServerRequiresContainerRecreate
+import com.github.korurg.configuration.model.TorrServerConfig
+import com.github.korurg.feature.torrserver.api.response.TorrServerSettings
+import com.github.korurg.feature.torrserver.domain.desiredServerSettings
+import com.github.korurg.feature.torrserver.domain.torrServerRequiresContainerRecreate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,7 +1,7 @@
-package feature.episodes
+package com.github.korurg.feature.episodes
 
 import com.github.korurg.feature.episodes.pickStart
-import com.github.korurg.torrserver.api.response.TorrentFile
+import com.github.korurg.shared.torrent.TorrentFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -13,8 +13,7 @@ import kotlin.test.assertEquals
  */
 class StartFilePickerTest {
 
-    private fun torrent(vararg files: Pair<String, Long>) =
-        files.mapIndexed { index, (path, length) -> TorrentFile(index + 1, path, length) }
+    private fun torrent(vararg files: Pair<String, Long>) = files.mapIndexed { index, (path, length) -> TorrentFile(index + 1, path, length) }
 
     @Test
     fun `a film starts at its largest video`() {

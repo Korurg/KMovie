@@ -1,0 +1,14 @@
+databaseChangeLog:
+  # Next the release links, which also reference `tmdb_title`.
+  # The precondition keeps the change idempotent on a database where the table is
+  # already gone.
+  - changeSet:
+      id: 2026-12-11-drop-legacy-tmdb-release
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: tmdb_release
+      changes:
+        - dropTable:
+            tableName: tmdb_release

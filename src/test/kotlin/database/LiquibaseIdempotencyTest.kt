@@ -1,4 +1,4 @@
-package database
+package com.github.korurg.database
 
 import liquibase.Contexts
 import liquibase.LabelExpression
@@ -38,14 +38,13 @@ class LiquibaseIdempotencyTest {
         }
     }
 
-    private fun appliedIds(): List<String> =
-        DriverManager.getConnection("jdbc:sqlite:${databasePath.absolutePathString()}").use { connection ->
-            connection.createStatement().use { statement ->
-                statement.executeQuery("SELECT id FROM DATABASECHANGELOG ORDER BY orderexecuted").use { rows ->
-                    buildList { while (rows.next()) add(rows.getString(1)) }
-                }
+    private fun appliedIds(): List<String> = DriverManager.getConnection("jdbc:sqlite:${databasePath.absolutePathString()}").use { connection ->
+        connection.createStatement().use { statement ->
+            statement.executeQuery("SELECT id FROM DATABASECHANGELOG ORDER BY orderexecuted").use { rows ->
+                buildList { while (rows.next()) add(rows.getString(1)) }
             }
         }
+    }
 
     @Test
     fun `every changeset is named yyyy-mm-dd-description`() {
@@ -54,7 +53,7 @@ class LiquibaseIdempotencyTest {
         val ids = appliedIds()
         val pattern = Regex("""\d{4}-\d{2}-\d{2}-[a-z0-9-]+""")
 
-        assertEquals(20, ids.size, "expected twenty changesets, got $ids")
+        assertEquals(27, ids.size, "expected twenty-seven changesets, got $ids")
         ids.forEach { id ->
             assertTrue(pattern.matches(id), "changeset id does not follow yyyy-mm-dd-description: $id")
         }
@@ -73,7 +72,7 @@ class LiquibaseIdempotencyTest {
     @Test
     fun `one changeset per file`() {
         val changelogDir = java.io.File(
-            requireNotNull(javaClass.classLoader.getResource("db/changelog/changelogs")) { "changelogs dir" }.toURI()
+            requireNotNull(javaClass.classLoader.getResource("db/changelog/changelogs")) { "changelogs dir" }.toURI(),
         )
         val files = changelogDir.listFiles { file -> file.extension == "yaml" }.orEmpty()
 

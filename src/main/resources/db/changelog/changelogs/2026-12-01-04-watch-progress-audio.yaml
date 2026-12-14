@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-12-01-04-watch-progress-audio
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - columnExists:
+                tableName: watch_progress
+                columnName: audio_studio_id
+      changes:
+        - addColumn:
+            tableName: watch_progress
+            columns:
+              - column:
+                  name: audio_studio_id
+                  type: INTEGER
+              - column:
+                  name: audio_track_index
+                  type: INTEGER
+        - createIndex:
+            tableName: watch_progress
+            indexName: ix_watch_progress_audio_studio
+            columns:
+              - column:
+                  name: audio_studio_id

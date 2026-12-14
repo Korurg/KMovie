@@ -1,0 +1,16 @@
+databaseChangeLog:
+  # The legacy TMDB tables were replaced by title / title_release / title_text and their
+  # data copied by 2026-11-30-09-copy-title-translations. Children go first:
+  # `tmdb_title_translation` references `tmdb_title`.
+  # The precondition keeps the change idempotent on a database where the table is
+  # already gone.
+  - changeSet:
+      id: 2026-12-11-drop-legacy-tmdb-translation
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: tmdb_title_translation
+      changes:
+        - dropTable:
+            tableName: tmdb_title_translation

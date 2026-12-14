@@ -1,11 +1,14 @@
 package com.github.korurg.feature.home.domain
+import com.github.korurg.shared.media.MediaType
 
 /**
  * One card of the "continue watching" rail.
  *
  * [tmdbPosterPath] is filled when the torrent behind the resume point is linked to a
- * TMDB title; without a TMDB integration, or for a torrent that was never picked
- * through one, the card falls back to the Jackett release title and its quality badge.
+ * TMDB title. The poster is served from the on-disk cache, so it shows even when the
+ * TMDB API is off or unreachable; a torrent that was never linked to a title has no
+ * path to try, and the card falls back to the Jackett release title and its quality
+ * badge.
  */
 data class ContinueWatchingItem(
     val torrentHash: String,
@@ -27,7 +30,7 @@ data class ContinueWatchingItem(
      * A resume note carries it so the card it opens knows where to look for episodes
      * before any metadata arrives; a film simply has none.
      */
-    val mediaType: com.github.korurg.shared.media.MediaType = com.github.korurg.shared.media.MediaType.MOVIE,
+    val mediaType: MediaType = MediaType.MOVIE,
     /** Season and episode the user stopped at, parsed from the file name; null for a film. */
     val season: Int? = null,
     val episode: Int? = null,

@@ -1,10 +1,10 @@
 package com.github.korurg.feature.home
 
-import com.github.korurg.database.entity.JackettRelease
-import com.github.korurg.database.entity.Title
-import com.github.korurg.database.entity.WatchProgress
-import com.github.korurg.feature.home.domain.ContinueWatchingItem
+import com.github.korurg.database.domain.ReleaseRecord
+import com.github.korurg.database.domain.TitleRecord
+import com.github.korurg.database.domain.WatchProgressRecord
 import com.github.korurg.feature.episodes.EpisodeNameParser
+import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 
@@ -18,13 +18,11 @@ import com.github.korurg.shared.media.MediaType
 internal object ContinueWatchingMapper {
 
     /** A file name with a season and episode belongs to a series, not a film. */
-    private fun String.looksLikeEpisode(): Boolean =
-        EpisodeNameParser.parse(this).episode != null
+    private fun String.looksLikeEpisode(): Boolean = EpisodeNameParser.parse(this).episode != null
 
-
-    fun WatchProgress.toItem(
-        release: JackettRelease?,
-        title: Title?,
+    fun WatchProgressRecord.toItem(
+        release: ReleaseRecord?,
+        title: TitleRecord?,
         titleText: String?,
         language: Language,
     ): ContinueWatchingItem {

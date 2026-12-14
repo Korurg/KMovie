@@ -1,11 +1,23 @@
 package com.github.korurg
 
 import androidx.compose.ui.window.application
-import com.github.korurg.di.*
-import com.github.korurg.tmdb.TmdbGenreLoader
-import com.github.korurg.torrserver.TorrentCleanupService
-import com.github.korurg.torrserver.TorrServerService
-import com.github.korurg.vlc.PlaybackService
+import com.github.korurg.di.configurationModule
+import com.github.korurg.di.databaseModule
+import com.github.korurg.di.httpClientModule
+import com.github.korurg.di.serializationModule
+import com.github.korurg.feature.audio.di.audioModule
+import com.github.korurg.feature.home.di.homeModule
+import com.github.korurg.feature.jackett.di.jackettModule
+import com.github.korurg.feature.library.di.libraryModule
+import com.github.korurg.feature.playback.PlaybackService
+import com.github.korurg.feature.playback.di.playerModule
+import com.github.korurg.feature.search.di.searchModule
+import com.github.korurg.feature.title.di.titleModule
+import com.github.korurg.feature.tmdb.TmdbGenreLoader
+import com.github.korurg.feature.tmdb.di.tmdbModule
+import com.github.korurg.feature.torrserver.TorrServerService
+import com.github.korurg.feature.torrserver.TorrentCleanupService
+import com.github.korurg.feature.torrserver.di.torrServerModule
 import com.github.korurg.ui.MainWindow
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -23,8 +35,13 @@ object Main {
                 httpClientModule(),
                 jackettModule(),
                 torrServerModule(),
+                audioModule(),
                 playerModule(),
                 tmdbModule(),
+                titleModule(),
+                searchModule(),
+                homeModule(),
+                libraryModule(),
             )
         }
         val torrServer = getKoin().get<TorrServerService>()
@@ -38,7 +55,7 @@ object Main {
         // VLC is a child process: a SIGTERM from outside the window (IDE stop, kill)
         // must take it down too, and the `finally` below is skipped on that path.
         Runtime.getRuntime().addShutdownHook(
-            Thread({ playback.terminate() }, "kmovie-vlc-shutdown")
+            Thread({ playback.terminate() }, "kmovie-vlc-shutdown"),
         )
         try {
             application {

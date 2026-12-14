@@ -9,28 +9,40 @@ import java.util.ResourceBundle
 
 val LocalLanguage = compositionLocalOf { Language.EN }
 
-/**
- * The current UI language as a plain value.
- *
- * Non-composable code (TMDB requests, genre loading) needs the same language for the
- * API's `language` parameter, and a composition local is not readable from there.
- * The holder is kept in sync by `MainWindow` whenever the language changes.
- */
-class LanguageState(initial: Language = Language.EN) {
-    @Volatile
-    var language: Language = initial
-}
-
 private val logger = KotlinLogging.logger {}
 
 @Composable
-fun localizedText(key: String): String {
-    val language = LocalLanguage.current
+fun localizedText(key: String): String = rawText(key, LocalLanguage.current)
+
+/** A typed message key: the same lookup, but the key cannot be a typo. */
+@Composable
+fun localizedText(key: MessageKey): String = rawText(key.key, LocalLanguage.current)
+
+/**
+ * A message with its `{placeholder}`s filled in.
+ *
+ * The templates carry their own placeholders (`{n}`, `{season}`, `{name}`), and a
+ * forgotten `.replace` shows the literal braces on screen. Substitution happens here,
+ * in one place, and a placeholder that is still present after substitution is logged:
+ * it means the call and the template disagree, which no compiler catches.
+ *
+ * [args] are name/value pairs without braces: `localizedText("seasonNumber", "number" to 3)`.
+ */
+@Composable
+fun localizedText(key: String, vararg args: Pair<String, Any?>): String = fill(rawText(key, LocalLanguage.current), args)
+
+/** A typed message key with its placeholders. */
+@Composable
+fun localizedText(key: MessageKey, vararg args: Pair<String, Any?>): String = fill(rawText(key.key, LocalLanguage.current), args)
+
+/** The bundle lookup without a composition, shared by both overloads. */
+@Composable
+private fun rawText(key: String, language: Language): String {
     val bundle = remember(language) {
         ResourceBundle.getBundle(
             "i18n.messages",
             java.util.Locale.forLanguageTag(language.localeTag),
-            ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT)
+            ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT),
         )
     }
     return if (bundle.containsKey(key)) {
@@ -40,3 +52,16 @@ fun localizedText(key: String): String {
         "{$key}"
     }
 }
+
+/** Substitutes `{name}` for every pair; a leftover placeholder is a code bug. */
+internal fun fill(template: String, args: Array<out Pair<String, Any?>>): String {
+    var result = template
+    args.forEach { (name, value) -> result = result.replace("{$name}", value?.toString().orEmpty()) }
+    val leftover = PLACEHOLDER.find(result)?.value
+    if (leftover != null) {
+        logger.warn { "Localized text still holds $leftover after substitution: $template" }
+    }
+    return result
+}
+
+private val PLACEHOLDER = Regex("""\{[A-Za-z0-9_]+}""")

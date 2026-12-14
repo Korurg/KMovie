@@ -1,9 +1,10 @@
-package configuration
+package com.github.korurg.configuration
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.data.AppConfig
-import com.github.korurg.configuration.data.GeneralConfig
-import com.github.korurg.configuration.data.TorrServerConfig
+import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.configuration.model.AppPaths
+import com.github.korurg.configuration.model.GeneralConfig
+import com.github.korurg.configuration.model.TorrServerConfig
 import com.github.korurg.shared.language.Language
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -12,6 +13,7 @@ import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -20,7 +22,11 @@ import kotlin.test.assertTrue
  */
 class ConfigurationServiceTest {
 
-    private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
+    private val json = Json {
+        prettyPrint = true
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    }
     private val directory = Files.createTempDirectory("kmovie-config")
     private val path = directory.resolve("config.json")
 
@@ -35,7 +41,7 @@ class ConfigurationServiceTest {
 
         assertTrue(Files.exists(path))
         val written = json.parseToJsonElement(path.readText()).jsonObject
-        assertTrue(written.containsKey("jacketConfig"))
+        assertTrue(written.containsKey("jackettConfig"))
         assertTrue(written.containsKey("torrServerConfig"))
         val torr = written.getValue("torrServerConfig").jsonObject
         assertTrue(torr.containsKey("image"))
@@ -49,7 +55,7 @@ class ConfigurationServiceTest {
     @Test
     fun `a section missing from an older file is added on load`() {
         // Simulates a config written before TorrServer support existed.
-        Files.writeString(path, """{"jacketConfig":{"remoteJackettInstances":[]}}""")
+        Files.writeString(path, """{"jackettConfig":{"remoteJackettInstances":[]}}""")
 
         val service = ConfigurationService(json, path)
 
@@ -57,7 +63,7 @@ class ConfigurationServiceTest {
         assertTrue(written.containsKey("torrServerConfig"), "torrServerConfig must be written back")
         assertEquals(TorrServerConfig.DEFAULT_PORT, service.appConfig.torrServerConfig.port)
         // The old data survives the rewrite.
-        assertTrue(written.containsKey("jacketConfig"))
+        assertTrue(written.containsKey("jackettConfig"))
     }
 
     @Test
@@ -98,13 +104,83 @@ class ConfigurationServiceTest {
     }
 
     @Test
-    fun `a corrupt file falls back to defaults instead of crashing`() {
+    fun `a corrupt file falls back to defaults and is kept next to the original`() {
         Files.writeString(path, "{ not json")
 
         val service = ConfigurationService(json, path)
 
         assertEquals(TorrServerConfig.DEFAULT_PORT, service.appConfig.torrServerConfig.port)
-        // And the file is repaired, so the next start is clean.
+        // The original bytes are not lost: a copy stays next to the repaired file.
+        val backups = Files.list(directory).use { stream ->
+            stream.filter { it.fileName.toString().startsWith("config.json.broken-") }.toList()
+        }
+        assertEquals(1, backups.size, "the corrupt file must be backed up")
+        assertEquals("{ not json", Files.readString(backups.single()))
+        // And the file itself is repaired, so the next start is clean.
         assertTrue(runCatching { json.parseToJsonElement(path.readText()) }.isSuccess)
+    }
+
+    @Test
+    fun `unknown fields of a newer config survive the rewrite`() {
+        Files.writeString(
+            path,
+            """{"jackettConfig":{"remoteJackettInstances":[]},"futureFeature":{"enabled":true}}""",
+        )
+
+        ConfigurationService(json, path)
+
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertTrue(written.containsKey("torrServerConfig"), "known sections are written back")
+        assertTrue(written.containsKey("futureFeature"), "an unknown section is not erased")
+    }
+
+    @Test
+    fun `the old jacketConfig key is read and rewritten under the new name`() {
+        Files.writeString(
+            path,
+            """{"jacketConfig":{"remoteJackettInstance":{"url":"https://jac.red","apiKey":"k"}}}""",
+        )
+
+        val service = ConfigurationService(json, path)
+
+        assertEquals("https://jac.red", service.appConfig.jackettConfig.remoteJackettInstance?.url)
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertTrue(written.containsKey("jackettConfig"), "the section is written under the new name")
+        assertFalse(written.containsKey("jacketConfig"), "the old spelling is not carried over")
+    }
+
+    @Test
+    fun `a write failure keeps the previous config in memory`() {
+        val service = ConfigurationService(json, path)
+        val before = service.appConfig
+        // A directory where the target file should be makes the final move fail.
+        Files.delete(path)
+        Files.createDirectory(path)
+
+        service.save(appConfig = before.copy())
+
+        assertEquals(before, service.appConfig)
+    }
+
+    @Test
+    fun `concurrent saves do not corrupt the file`() {
+        val service = ConfigurationService(json, path)
+        val appConfig = service.appConfig
+        val threads = (1..8).map { index ->
+            Thread {
+                repeat(20) {
+                    service.save(
+                        appConfig = appConfig.copy(
+                            paths = AppPaths(root = "/data/$index"),
+                        ),
+                    )
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertTrue(written.containsKey("paths"), "the file stays valid JSON")
     }
 }

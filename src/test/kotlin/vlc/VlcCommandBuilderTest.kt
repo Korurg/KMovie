@@ -1,6 +1,6 @@
-package vlc
+package com.github.korurg.feature.playback
 
-import com.github.korurg.vlc.VlcCommandBuilder
+import com.github.korurg.feature.playback.VlcCommandBuilder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -51,5 +51,34 @@ class VlcCommandBuilderTest {
 
         assertTrue(first.httpPassword.isNotBlank())
         assertTrue(first.httpPassword != second.httpPassword)
+    }
+
+    @Test
+    fun `a remembered dubbing is passed as audio track`() {
+        val launch = builder.build("/usr/bin/vlc", playUrl, startSeconds = 754, audioTrackIndex = 1)
+
+        assertTrue("--audio-track=1" in launch.command)
+        assertTrue("--start-time=754" in launch.command)
+    }
+
+    @Test
+    fun `no dubbing passes no audio track`() {
+        val launch = builder.build("/usr/bin/vlc", playUrl)
+
+        assertTrue(launch.command.none { it.startsWith("--audio-track") })
+        assertTrue(builder.build("/usr/bin/vlc", playUrl, audioTrackIndex = -1).command.none { it.startsWith("--audio-track") })
+    }
+
+    @Test
+    fun `the safe command line hides the http password`() {
+        val launch = builder.build("vlc", playUrl, startSeconds = 754)
+
+        val safe = launch.safeCommand()
+        assertTrue(safe.none { it.contains("secret") }, "the password must not stay in a log line")
+        assertTrue("--http-password=***" in safe)
+        assertTrue("--start-time=754" in safe)
+        // Everything else stays diagnosable.
+        assertEquals(launch.command.size, safe.size)
+        assertEquals(playUrl, safe.last())
     }
 }

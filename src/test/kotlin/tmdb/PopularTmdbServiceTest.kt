@@ -1,12 +1,12 @@
-package tmdb
+package com.github.korurg.feature.tmdb
 
 import com.github.korurg.database.TmdbPopularCacheRepository
-import com.github.korurg.database.entity.TmdbPopularCache
-import com.github.korurg.shared.language.Language
+import com.github.korurg.database.domain.POPULAR_TTL_MILLIS
+import com.github.korurg.feature.tmdb.domain.TmdbTitle
+import com.github.korurg.feature.tmdb.popular.PopularTmdbService
 import com.github.korurg.shared.id.TmdbId
+import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
-import com.github.korurg.tmdb.domain.TmdbTitle
-import com.github.korurg.tmdb.popular.PopularTmdbService
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.runBlocking
@@ -45,7 +45,7 @@ class PopularTmdbServiceTest {
             maximumPoolSize = 1
             addDataSourceProperty("busy_timeout", "5000")
             connectionInitSql = "PRAGMA foreign_keys = ON"
-        }
+        },
     )
 
     private val sql: KSqlClient
@@ -76,7 +76,7 @@ class PopularTmdbServiceTest {
     }
 
     /** A service whose "network" answers from a counter, so calls are countable. */
-    private fun service(): PopularTmdbService = PopularTmdbService(
+    private fun createService(): PopularTmdbService = PopularTmdbService(
         fetchPopular = { media ->
             fetches++
             failure?.let { throw it }
@@ -102,7 +102,7 @@ class PopularTmdbServiceTest {
 
     @Test
     fun `the first call fetches and the second reads the cache`() {
-        val service = service()
+        val service = createService()
 
         assertEquals(listOf("movie 1"), runBlocking { service.popular(MediaType.MOVIE, Language.EN) }.map { it.title })
         assertEquals(listOf("movie 1"), runBlocking { service.popular(MediaType.MOVIE, Language.EN) }.map { it.title })
@@ -112,7 +112,7 @@ class PopularTmdbServiceTest {
 
     @Test
     fun `each media type has its own entry`() {
-        val service = service()
+        val service = createService()
 
         runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
         runBlocking { service.popular(MediaType.TV, Language.EN) }
@@ -124,14 +124,14 @@ class PopularTmdbServiceTest {
 
     @Test
     fun `an expired cache is refreshed`() {
-        val service = service()
+        val service = createService()
         runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
         // Age the row past the TTL instead of waiting three days.
         repository.save(
             MediaType.MOVIE,
             Language.EN,
             repository.find(MediaType.MOVIE, Language.EN)!!.payload,
-            System.currentTimeMillis() - TmdbPopularCache.MEDIA_TTL_MILLIS - 1,
+            System.currentTimeMillis() - POPULAR_TTL_MILLIS - 1,
         )
 
         runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
@@ -141,7 +141,7 @@ class PopularTmdbServiceTest {
 
     @Test
     fun `each language has its own list`() {
-        val service = service()
+        val service = createService()
         runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
 
         // A language switch must not reuse the English payload.
@@ -154,13 +154,13 @@ class PopularTmdbServiceTest {
 
     @Test
     fun `a failed refresh keeps the stale list`() {
-        val service = service()
+        val service = createService()
         runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
         repository.save(
             MediaType.MOVIE,
             Language.EN,
             repository.find(MediaType.MOVIE, Language.EN)!!.payload,
-            System.currentTimeMillis() - TmdbPopularCache.MEDIA_TTL_MILLIS - 1,
+            System.currentTimeMillis() - POPULAR_TTL_MILLIS - 1,
         )
         failure = java.io.IOException("offline")
 

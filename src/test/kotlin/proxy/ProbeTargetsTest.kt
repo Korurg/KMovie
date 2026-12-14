@@ -1,14 +1,10 @@
-package com.github.korurg.proxy
+package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.data.AppConfig
-import com.github.korurg.configuration.data.JackettConfig
-import com.github.korurg.configuration.data.ProxyConfig
-import com.github.korurg.configuration.data.ProxyMode
-import com.github.korurg.configuration.data.ProxyServer
-import com.github.korurg.configuration.data.RemoteJackettInstance
-import com.github.korurg.configuration.data.TmdbConfig
-import com.github.korurg.proxy.domain.Route
+import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.configuration.model.JackettConfig
+import com.github.korurg.configuration.model.RemoteJackettInstance
+import com.github.korurg.configuration.model.TmdbConfig
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -66,21 +62,24 @@ class ProbeTargetsTest {
     fun `every configured jackett instance is listed once`() {
         val service = configuration(
             AppConfig(
-                jacketConfig = JackettConfig(
-                    remoteJackettInstance = RemoteJackettInstance("http://localhost:9117", "key"),
+                jackettConfig = JackettConfig(
                     remoteJackettInstances = listOf(
                         RemoteJackettInstance("http://localhost:9117", "key"),
                         RemoteJackettInstance("https://jackett.example.com/", "key"),
                     ),
-                )
-            )
+                ),
+            ),
         )
 
-        val targets = ProbeTargets.from(service.appConfig.tmdbConfig, listOf(
-            "http://localhost:9117",
-            "http://localhost:9117/",
-            "https://jackett.example.com/",
-        ), 8090)
+        val targets = ProbeTargets.from(
+            service.appConfig.tmdbConfig,
+            listOf(
+                "http://localhost:9117",
+                "http://localhost:9117/",
+                "https://jackett.example.com/",
+            ),
+            8090,
+        )
 
         assertEquals(2, targets.count { it.label.startsWith("Jackett") })
     }

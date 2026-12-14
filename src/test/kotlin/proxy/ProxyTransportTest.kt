@@ -1,10 +1,10 @@
-package com.github.korurg.proxy
+package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.data.AppConfig
-import com.github.korurg.configuration.data.ProxyConfig
-import com.github.korurg.configuration.data.ProxyMode
-import com.github.korurg.configuration.data.ProxyServer
+import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.configuration.model.ProxyConfig
+import com.github.korurg.configuration.model.ProxyMode
+import com.github.korurg.configuration.model.ProxyServer
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.runBlocking
@@ -33,8 +33,8 @@ class ProxyTransportTest {
 
     private val directory = Files.createTempDirectory("kmovie-transport")
     private val json = Json { ignoreUnknownKeys = true }
-    private val origin = TinyOrigin("hello")
-    private val proxy = TinyHttpProxy()
+    private val origin = FakeOrigin("hello")
+    private val proxy = FakeHttpProxy()
 
     private val proxiedHost = "kmovie-proxy-test.invalid"
 
@@ -111,7 +111,7 @@ class ProxyTransportTest {
     @Test
     fun `proxy credentials satisfy a 407 challenge`() {
         proxy.close()
-        val authenticated = TinyHttpProxy(credentials = "Basic dXNlcjpwYXNz").also { authProxy ->
+        val authenticated = FakeHttpProxy(credentials = "Basic dXNlcjpwYXNz").also { authProxy ->
             val server = ProxyServer(
                 id = "auth",
                 host = "127.0.0.1",
@@ -132,7 +132,7 @@ class ProxyTransportTest {
     @Test
     fun `a proxy without a login is not retried forever`() {
         proxy.close()
-        val challenging = TinyHttpProxy(credentials = "Basic dXNlcjpwYXNz")
+        val challenging = FakeHttpProxy(credentials = "Basic dXNlcjpwYXNz")
         val server = ProxyServer(id = "no-login", host = "127.0.0.1", port = challenging.port)
 
         // Direct is the fallback, so the call succeeds, but the proxy was challenged exactly

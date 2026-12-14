@@ -1,0 +1,126 @@
+package com.github.korurg.feature.episodes
+
+import com.github.korurg.database.EpisodeRepository
+import com.github.korurg.database.domain.EpisodeKey
+import com.github.korurg.feature.episodes.domain.EpisodeRef
+import com.github.korurg.feature.episodes.domain.TitleCard
+import com.github.korurg.feature.episodes.domain.TitleEpisodes
+import com.github.korurg.feature.tmdb.TmdbService
+import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
+import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.media.MediaType
+import com.github.korurg.shared.torrent.TorrentFile
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private val logger = KotlinLogging.logger {}
+
+/**
+ * The episode side of a title: its series block, the file Watch starts at, and the
+ * catalog names fetched from TMDB.
+ *
+ * This used to live in `TitleService`, which made the title feature the owner of an
+ * episode concern and the file the biggest in the app. The mapping and block building
+ * stay here with it.
+ */
+class EpisodeCatalog(
+    private val episodes: EpisodeRepository,
+    private val torrentEpisodes: TorrentEpisodeService,
+    private val tmdb: TmdbService,
+    private val language: () -> Language,
+) {
+    /** The file the Watch button of a series starts, or `null` when the parser cannot tell. */
+    suspend fun startFile(
+        titleId: Long,
+        torrentHash: String,
+        files: List<TorrentFile>,
+        continued: EpisodeRef?,
+    ): TorrentFile? = withContext(Dispatchers.IO) {
+        runCatchingCancellable { torrentEpisodes.startFile(titleId, torrentHash, files, continued) }.getOrNull()
+    }
+
+    /**
+     * The compiled series block of a title; empty for a film.
+     *
+     * [filesByHash] is the whole file list of every torrent of the title, not only the
+     * chosen video: the parser finds the episodes in the pack, and the mapping is
+     * written here so the list is usable on the first open, before any playback.
+     */
+    suspend fun block(
+        titleId: Long,
+        details: TmdbTitleDetails?,
+        filesByHash: Map<String, List<TorrentFile>>,
+        resumeFile: TitleCard.ResumeFile? = null,
+    ): TitleEpisodes = withContext(Dispatchers.IO) {
+        filesByHash.forEach { (hash, files) ->
+            runCatchingCancellable { torrentEpisodes.mapFiles(titleId, hash, files) }
+        }
+        torrentEpisodes.seriesBlock(
+            titleId = titleId,
+            catalog = details?.seasons.orEmpty(),
+            filesByHash = filesByHash,
+            language = language(),
+            resumeFile = resumeFile,
+        )
+    }
+
+    /**
+     * Fills the episode translation table with the catalog's names.
+     *
+     * Names are fetched once per season and stored, so the card shows them offline and
+     * a language switch re-reads only what it does not have. Both the episode list and
+     * the translations are read once for the whole title: reading them per season and
+     * per episode id was a query per episode.
+     */
+    suspend fun fillNames(
+        titleId: Long,
+        details: TmdbTitleDetails?,
+    ): Unit = withContext(Dispatchers.IO) {
+        val type = details?.type ?: return@withContext
+        if (type != MediaType.TV) return@withContext
+        val tmdbId = details.id
+        val seasons = details.seasons.filter { it.episodeCount > 0 }
+        if (seasons.isEmpty()) return@withContext
+        val language = language()
+
+        val stored = runCatchingCancellable { episodes.episodesOf(titleId) }.getOrDefault(emptyList())
+        val described = runCatchingCancellable { episodes.texts(stored.map { it.id }, language) }
+            .getOrDefault(emptyMap())
+        val bySeason = stored.groupBy { it.seasonNumber }
+
+        seasons.forEach { season ->
+            val rows = bySeason[season.seasonNumber].orEmpty()
+            // A season already described in this language is not fetched again. The
+            // check is the whole season: the database may hold only the episodes a
+            // torrent contained, and a partial list must not look complete.
+            val describedCount = rows.count { described[it.id]?.name != null }
+            if (rows.isNotEmpty() && describedCount >= season.episodeCount) return@forEach
+
+            val fetched = runCatchingCancellable { tmdb.episodes(type, tmdbId, season.seasonNumber) }
+                .onFailure { logger.warn(it) { "tmdb: cannot load season ${season.seasonNumber}" } }
+                .getOrDefault(emptyList())
+            if (fetched.isEmpty()) return@forEach
+
+            val saved = episodes.saveEpisodes(
+                titleId = titleId,
+                refs = fetched.map {
+                    EpisodeKey(season = it.seasonNumber, episode = it.episodeNumber)
+                },
+            ).associateBy { it.episodeNumber }
+            fetched.forEach { episode ->
+                val row = saved[episode.episodeNumber] ?: return@forEach
+                episodes.saveText(
+                    episodeId = row.id,
+                    language = language,
+                    name = episode.name,
+                    overview = episode.overview,
+                    airDate = episode.airDate,
+                    runtimeMinutes = episode.runtimeMinutes,
+                    stillPath = episode.stillPath,
+                )
+            }
+        }
+    }
+}
