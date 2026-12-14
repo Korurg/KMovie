@@ -1,9 +1,11 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.ReleaseRecord
+import com.github.korurg.database.domain.TorrentRecord
+import com.github.korurg.database.domain.TorrentWithRelease
 import com.github.korurg.database.entity.JackettRelease
 import com.github.korurg.database.entity.ReleaseTorrentLink
 import com.github.korurg.database.entity.TorrServerTorrent
-import com.github.korurg.database.domain.TorrentWithRelease
 import com.github.korurg.database.entity.hash
 import com.github.korurg.database.entity.id
 import com.github.korurg.database.entity.jackettRelease
@@ -37,8 +39,8 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
         peers: Int?,
         publishedAt: String?,
         releaseLink: String?,
-    ): JackettRelease {
-        val existing = byReleaseKey(releaseKey)
+    ): ReleaseRecord {
+        val existing = releaseEntityByKey(releaseKey)
         val draft = JackettRelease {
             this.releaseKey = releaseKey
             this.title = title
@@ -52,7 +54,7 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
             this.releaseLink = releaseLink
             createdAt = existing?.createdAt ?: System.currentTimeMillis()
         }
-        return sql.save(draft).modifiedEntity
+        return checkNotNull(releaseEntity(sql.save(draft).modifiedEntity.id)).toRecord()
     }
 
     /** Returns the stored torrent, creating or updating it by [hash]. */
@@ -63,8 +65,8 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
         sizeBytes: Long? = null,
         poster: String? = null,
         addedAt: Long? = null,
-    ): TorrServerTorrent {
-        val existing = byHash(hash)
+    ): TorrentRecord {
+        val existing = torrentEntityByHash(hash)
         val draft = TorrServerTorrent {
             this.hash = hash.lowercase()
             this.title = title
@@ -74,11 +76,11 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
             this.addedAt = addedAt ?: existing?.addedAt
             createdAt = existing?.createdAt ?: System.currentTimeMillis()
         }
-        return sql.save(draft).modifiedEntity
+        return checkNotNull(torrentEntity(sql.save(draft).modifiedEntity.id)).toRecord()
     }
 
     /** Links a release to a torrent; calling it twice keeps a single link. */
-    fun link(release: JackettRelease, torrent: TorrServerTorrent) {
+    fun link(release: ReleaseRecord, torrent: TorrentRecord) {
         val exists = sql.createQuery(ReleaseTorrentLink::class) {
             where(table.jackettRelease.id eq release.id)
             where(table.torrServerTorrent.id eq torrent.id)
@@ -89,19 +91,19 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
             ReleaseTorrentLink {
                 jackettRelease { id = release.id }
                 torrServerTorrent { id = torrent.id }
-            }
+            },
         )
     }
 
-    fun byHash(hash: String): TorrServerTorrent? = sql.createQuery(TorrServerTorrent::class) {
+    fun byHash(hash: String): TorrentRecord? = sql.createQuery(TorrServerTorrent::class) {
         where(table.hash eq hash.lowercase())
         select(table)
-    }.fetchOneOrNull()
+    }.fetchOneOrNull()?.toRecord()
 
-    fun byReleaseKey(releaseKey: String): JackettRelease? = sql.createQuery(JackettRelease::class) {
+    fun byReleaseKey(releaseKey: String): ReleaseRecord? = sql.createQuery(JackettRelease::class) {
         where(table.releaseKey eq releaseKey)
         select(table)
-    }.fetchOneOrNull()
+    }.fetchOneOrNull()?.toRecord()
 
     /** Every torrent hash behind the given releases. */
     fun hashesForReleases(releaseIds: Collection<Long>): List<String> {
@@ -132,7 +134,7 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
         }.execute().associateBy { it.hash }
         return released.mapNotNull { (hash, list) ->
             val torrent = torrents[hash] ?: return@mapNotNull null
-            hash to TorrentWithRelease(torrent, list.first())
+            hash to TorrentWithRelease(torrent.toRecord(), list.first())
         }.toMap()
     }
 
@@ -144,7 +146,7 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
      * screen needs all of them to find a poster, while [linkedByHashes] deliberately
      * picks a single release to show in the torrent list.
      */
-    fun releasesByHashes(hashes: Collection<String>): Map<String, List<JackettRelease>> {
+    fun releasesByHashes(hashes: Collection<String>): Map<String, List<ReleaseRecord>> {
         if (hashes.isEmpty()) return emptyMap()
         val normalized = hashes.map { it.lowercase() }.toSet()
         val torrents = sql.createQuery(TorrServerTorrent::class) {
@@ -165,7 +167,29 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
         return links.mapNotNull { link ->
             val hash = hashById[link.torrServerTorrent.id] ?: return@mapNotNull null
             val release = releases[link.jackettRelease.id] ?: return@mapNotNull null
-            hash to release
+            hash to release.toRecord()
         }.groupBy({ it.first }, { it.second })
     }
+
+    /** Release entity by id, used by the writers. */
+    private fun releaseEntity(id: Long): JackettRelease? = sql.createQuery(JackettRelease::class) {
+        where(table.id eq id)
+        select(table)
+    }.fetchOneOrNull()
+
+    /** Torrent entity by id, used by the writers. */
+    private fun torrentEntity(id: Long): TorrServerTorrent? = sql.createQuery(TorrServerTorrent::class) {
+        where(table.id eq id)
+        select(table)
+    }.fetchOneOrNull()
+
+    private fun releaseEntityByKey(releaseKey: String): JackettRelease? = sql.createQuery(JackettRelease::class) {
+        where(table.releaseKey eq releaseKey)
+        select(table)
+    }.fetchOneOrNull()
+
+    private fun torrentEntityByHash(hash: String): TorrServerTorrent? = sql.createQuery(TorrServerTorrent::class) {
+        where(table.hash eq hash.lowercase())
+        select(table)
+    }.fetchOneOrNull()
 }

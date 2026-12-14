@@ -1,4 +1,4 @@
-package feature.audio
+package com.github.korurg.feature.audio
 
 import com.github.korurg.feature.audio.isGenericAudioName
 import com.github.korurg.feature.audio.namesMatch

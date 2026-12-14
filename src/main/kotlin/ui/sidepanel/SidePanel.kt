@@ -2,7 +2,11 @@ package com.github.korurg.ui.sidepanel
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -19,9 +23,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.github.korurg.ui.common.SidePanelItem
 import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.theme.SuccessColor
 
 /** Keys of the navigation items; [selected] is one of them. */
 const val HOME_KEY = "home"
@@ -42,7 +47,7 @@ fun SidePanel(
     var expanded by remember { mutableStateOf(false) }
     val panelWidth by animateDpAsState(
         targetValue = if (expanded) 200.dp else 52.dp,
-        label = "sidePanelWidth"
+        label = "sidePanelWidth",
     )
 
     Column(
@@ -50,7 +55,7 @@ fun SidePanel(
             .fillMaxHeight()
             .width(panelWidth)
             .background(MaterialTheme.colorScheme.background),
-        verticalArrangement = Arrangement.Bottom
+        verticalArrangement = Arrangement.Bottom,
     ) {
         IconButton(onClick = { expanded = !expanded }) {
             Icon(
@@ -59,47 +64,45 @@ fun SidePanel(
                 } else {
                     Icons.AutoMirrored.Filled.KeyboardArrowRight
                 },
-                contentDescription = localizedText("expandSidePanel")
+                contentDescription = localizedText("expandSidePanel"),
             )
         }
 
-
-        SidePanelButton(
+        SidePanelItem(
             Icons.Default.Home,
             localizedText("home"),
-            expanded,
             selected = selected == HOME_KEY,
-            onClick = onHomeClick
+            onClick = onHomeClick,
+            expanded = expanded,
         )
 
-        SidePanelButton(
+        SidePanelItem(
             Icons.Default.Search,
             localizedText("search"),
-            expanded,
             selected = selected == SEARCH_KEY,
-            onClick = onSearchClick
+            onClick = onSearchClick,
+            expanded = expanded,
         )
 
         // Torrents sits right above Settings: the two "services" of the app stay
         // together at the bottom, apart from navigation.
         Spacer(modifier = Modifier.weight(1f))
 
-        SidePanelButton(
+        SidePanelItem(
             Icons.Default.CloudDownload,
             localizedText("torrents"),
-            expanded,
             selected = selected == TORRENTS_KEY,
             onClick = onTorrentsClick,
-            indicator = if (torrServerRunning) Color(0xFF81C784) else null,
+            expanded = expanded,
+            indicator = if (torrServerRunning) SuccessColor else null,
         )
 
-        SidePanelButton(
+        SidePanelItem(
             Icons.Default.Settings,
             localizedText("settings"),
-            expanded,
             selected = selected == SETTINGS_KEY,
-            onClick = onSettingsClick
+            onClick = onSettingsClick,
+            expanded = expanded,
         )
-
     }
 }

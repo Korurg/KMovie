@@ -12,9 +12,11 @@ import org.babyfish.jimmer.sql.kt.KSqlClient
  * title's identity is its external id in another table, not a column of its own. The
  * insert-only mode states the same intent explicitly and returns the stored row.
  */
-internal fun <E : Any> KSqlClient.saveOrInsert(existing: E?, draft: E): E =
-    if (existing == null) save(draft, SaveMode.INSERT_ONLY).modifiedEntity
-    else save(draft).modifiedEntity
+internal fun <E : Any> KSqlClient.saveOrInsert(existing: E?, draft: E): E = if (existing == null) {
+    save(draft, SaveMode.INSERT_ONLY).modifiedEntity
+} else {
+    save(draft).modifiedEntity
+}
 
 /**
  * Saves a batch in which [isExisting] decides per row whether it is an update or an

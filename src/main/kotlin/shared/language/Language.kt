@@ -14,7 +14,8 @@ enum class Language(val storageCode: String, private val tmdbCode: String, val l
     EN("en", "en-US", "en"),
 
     @kotlinx.serialization.SerialName("ru")
-    RU("ru", "ru-RU", "ru");
+    RU("ru", "ru-RU", "ru"),
+    ;
 
     companion object {
         /** Primary language of the app; everything missing a translation falls back to it. */
@@ -27,7 +28,5 @@ enum class Language(val storageCode: String, private val tmdbCode: String, val l
             val code = value?.trim()?.lowercase()?.take(2) ?: return null
             return entries.firstOrNull { it.storageCode == code }
         }
-
-        fun ofOrFallback(value: String?): Language = of(value) ?: FALLBACK
     }
 }

@@ -1,0 +1,121 @@
+package com.github.korurg.feature.search.ui
+
+import com.github.korurg.feature.jackett.SearchService
+import com.github.korurg.feature.jackett.domain.SearchFilters
+import com.github.korurg.feature.jackett.domain.SearchResponse
+import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
+import com.github.korurg.feature.title.ui.SearchSource
+import com.github.korurg.feature.title.ui.TmdbState
+import com.github.korurg.feature.tmdb.TmdbService
+import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
+import com.github.korurg.ui.MessageKey
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
+
+/**
+ * The search screen's three pipelines, apart from its layout.
+ *
+ * Each one only sets state; the page owns the effects that call them. Keeping the
+ * pipeline here is what lets the screen be a layout and the behaviour be testable
+ * without composition, which is how the sticky-refresh bug went unnoticed in a page.
+ */
+class SearchController(
+    private val state: SearchState,
+    private val tmdbState: TmdbState,
+    private val service: SearchService,
+    private val tmdbService: TmdbService?,
+    /** Whether the TMDB half is usable; a parameter so the pipeline is testable. */
+    val tmdbAvailable: Boolean = tmdbService?.available == true,
+) {
+
+    /**
+     * Clears stale results for a changed query and waits for typing to settle.
+     *
+     * Runs only when the text really changed, not when the screen comes back from
+     * Settings: `appliedQuery` keeps the results on a plain re-entry.
+     */
+    suspend fun debounceQuery(onReady: (String) -> Unit) {
+        if (state.query.trim() == state.appliedQuery && state.searched) return
+        state.response = SearchResponse()
+        state.searched = false
+        state.error = null
+        state.resetFilters()
+        state.loading = false
+        val searchQuery = state.query.trim()
+        if (searchQuery.length < 3) {
+            onReady("")
+            return
+        }
+        delay(600.milliseconds)
+        onReady(searchQuery)
+    }
+
+    /** Runs one Jackett search for [debouncedQuery] unless it already ran. */
+    suspend fun runSearch(debouncedQuery: String) {
+        if (debouncedQuery.isEmpty()) return
+        // TMDB mode does not query Jackett behind the user's back: the title's own
+        // release search is started by its detail view.
+        if (tmdbAvailable && tmdbState.source == SearchSource.TMDB) return
+        val runKey = state.runKey(debouncedQuery)
+        // Coming back to the screen restarts every effect; re-running the same
+        // search would reset the scroll and lose the detail view.
+        if (runKey == state.lastRunKey && state.searched) return
+        state.lastRunKey = runKey
+        state.appliedQuery = debouncedQuery
+        state.loading = true
+        state.error = null
+        try {
+            state.response = service.search(
+                query = debouncedQuery,
+                filters = SearchFilters(state.category, state.voice, state.quality, state.season),
+                sort = state.sort,
+                descending = state.descending,
+                generation = state.refreshGeneration,
+            )
+            state.searched = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: JackettNotConfiguredException) {
+            state.error = MessageKey.SEARCH_CONFIGURE_JACKETT
+        } catch (_: Exception) {
+            state.error = MessageKey.SEARCH_FAILED
+        } finally {
+            state.loading = false
+        }
+    }
+
+    /**
+     * Loads TMDB suggestions for the query, debounced, only while TMDB is the source.
+     *
+     * The debounce is separate from the Jackett one, so toggling the source does not
+     * make the two fight over one coroutine.
+     */
+    suspend fun loadSuggestions() {
+        if (!tmdbAvailable || tmdbState.source != SearchSource.TMDB) return
+        val query = state.query.trim()
+        if (query.length < 3) {
+            tmdbState.suggestions = emptyList()
+            tmdbState.searching = false
+            tmdbState.searchError = null
+            tmdbState.appliedQuery = ""
+            return
+        }
+        if (query == tmdbState.appliedQuery && tmdbState.suggestions.isNotEmpty()) return
+        delay(500.milliseconds)
+        tmdbState.searching = true
+        tmdbState.searchError = null
+        try {
+            tmdbState.suggestions = tmdbService?.search(query).orEmpty()
+            tmdbState.appliedQuery = query
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: TmdbUnreachableException) {
+            tmdbState.searchError = MessageKey.TMDB_UNREACHABLE
+        } catch (_: Exception) {
+            tmdbState.searchError = MessageKey.TMDB_SEARCH_FAILED
+        } finally {
+            tmdbState.searching = false
+        }
+    }
+}

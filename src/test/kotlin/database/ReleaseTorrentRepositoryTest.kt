@@ -1,7 +1,7 @@
-package database
+package com.github.korurg.database
 
 import com.github.korurg.database.ReleaseTorrentRepository
-import com.github.korurg.jackett.domain.SearchResult
+import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -19,6 +19,7 @@ import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -39,7 +40,7 @@ class ReleaseTorrentRepositoryTest {
             maximumPoolSize = 1
             addDataSourceProperty("busy_timeout", "5000")
             connectionInitSql = "PRAGMA foreign_keys = ON"
-        }
+        },
     )
 
     private val repository: ReleaseTorrentRepository
@@ -94,9 +95,12 @@ class ReleaseTorrentRepositoryTest {
         assertTrue("torrserver_torrent" in tables, "tables: $tables")
         assertTrue("release_torrent" in tables, "tables: $tables")
         assertTrue("watch_progress" in tables, "tables: $tables")
-        assertTrue("tmdb_title" in tables, "tables: $tables")
         assertTrue("tmdb_genre" in tables, "tables: $tables")
-        assertTrue("tmdb_release" in tables, "tables: $tables")
+        // The legacy TMDB tables were replaced by title/title_release/title_text and
+        // are dropped; their absence is part of the schema contract now.
+        assertFalse("tmdb_title" in tables, "legacy tables must be gone: $tables")
+        assertFalse("tmdb_release" in tables, "legacy tables must be gone: $tables")
+        assertFalse("tmdb_title_translation" in tables, "legacy tables must be gone: $tables")
     }
 
     @Test

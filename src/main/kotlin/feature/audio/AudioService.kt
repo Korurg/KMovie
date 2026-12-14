@@ -2,9 +2,9 @@ package com.github.korurg.feature.audio
 
 import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
-import com.github.korurg.database.entity.AudioStudio
+import com.github.korurg.database.domain.AudioStudioRecord
 import com.github.korurg.feature.audio.domain.AudioOption
-import com.github.korurg.jackett.domain.SearchResult
+import com.github.korurg.feature.jackett.domain.SearchResult
 
 /**
  * Dubbing studios, their aliases and what to prefer.
@@ -27,7 +27,7 @@ class AudioService(
      *
      * Returns null for a blank or generic name, which carries no studio.
      */
-    fun ensureStudio(name: String): AudioStudio? {
+    fun ensureStudio(name: String): AudioStudioRecord? {
         if (isGenericAudioName(name)) return null
         return resolve(name) ?: studios.createStudio(
             canonicalName = name.trim(),
@@ -36,7 +36,7 @@ class AudioService(
     }
 
     /** The studio a name resolves to, without creating anything. */
-    fun resolve(name: String): AudioStudio? {
+    fun resolve(name: String): AudioStudioRecord? {
         val key = normalizeAudioName(name)
         if (key.isEmpty()) return null
         studios.findByNormalizedKey(key)?.let { return it }
@@ -67,15 +67,13 @@ class AudioService(
     }
 
     /** Remembers a bare stream name the player reported (VLC, probe). */
-    fun rememberStreamTitle(title: String?): AudioStudio? =
-        title?.let(::ensureStudio)
+    fun rememberStreamTitle(title: String?): AudioStudioRecord? = title?.let(::ensureStudio)
 
     /** The studio a bare stream name resolves to, without creating anything. */
-    fun findStudioForTitle(title: String?): AudioStudio? =
-        title?.let { resolve(it) }
+    fun findStudioForTitle(title: String?): AudioStudioRecord? = title?.let { resolve(it) }
 
     /** The studio preferred for a title, if any choice was ever remembered. */
-    fun preferredForTitle(titleId: Long): AudioStudio? {
+    fun preferredForTitle(titleId: Long): AudioStudioRecord? {
         val preference = preferences.find(titleId) ?: return null
         return studios.findById(preference.studio.id)
     }
@@ -86,10 +84,23 @@ class AudioService(
     }
 
     /** Every known studio, most wanted first, for the settings list. */
-    fun studios(): List<AudioStudio> = studios.all()
+    fun studios(): List<AudioStudioRecord> = studios.all()
 
     /** Stores the global priority of a studio, 1 (last resort) to 5 (most wanted). */
-    fun setRating(studioId: Long, rating: Int): AudioStudio? = studios.setRating(studioId, rating)
+    fun setRating(studioId: Long, rating: Int): AudioStudioRecord? = studios.setRating(studioId, rating)
+
+    /**
+     * Rates the studio behind a picker option, learning the studio when it is new.
+     *
+     * An option can come from a name no studio row owns yet (`studioId == null`); rating
+     * it is the first commit to that studio, so it is created through the same [ensureStudio]
+     * the picker uses. Both screens called this sequence by hand and could drift.
+     */
+    fun rate(option: AudioOption, rating: Int): AudioStudioRecord? {
+        val studio = option.studioId?.let { studios.findById(it) } ?: ensureStudio(option.matchedName)
+            ?: return null
+        return studios.setRating(studio.id, rating)
+    }
 
     private fun addCandidate(byKey: MutableMap<String, AudioOption>, raw: String, audioTrackIndex: Int?) {
         val studio = resolve(raw)

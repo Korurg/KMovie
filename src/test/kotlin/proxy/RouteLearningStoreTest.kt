@@ -1,20 +1,16 @@
-package com.github.korurg.proxy
+package com.github.korurg.feature.proxy
 
-import com.github.korurg.configuration.data.ProxyConfig
-import com.github.korurg.configuration.data.ProxyMode
-import com.github.korurg.configuration.data.ProxyServer
-import com.github.korurg.proxy.domain.Route
-import com.github.korurg.proxy.domain.RouteOutcome
-import com.github.korurg.proxy.domain.RouteSuccess
+import com.github.korurg.configuration.model.ProxyConfig
+import com.github.korurg.configuration.model.ProxyMode
+import com.github.korurg.configuration.model.ProxyServer
+import com.github.korurg.feature.proxy.domain.Route
+import com.github.korurg.feature.proxy.domain.RouteOutcome
+import com.github.korurg.feature.proxy.domain.RouteSuccess
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
-import kotlin.io.path.readText
-import kotlin.io.path.writer
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -40,15 +36,14 @@ class RouteLearningStoreTest {
         directory.toFile().deleteRecursively()
     }
 
-    private fun store(clock: () -> Long = { 1_000L }, ttl: Long = RouteLearningStore.TTL_MILLIS) =
-        RouteLearningStore(
-            config = { config },
-            classifier = { HostClassifier(config.excludePatterns) },
-            statePath = statePath,
-            json = json,
-            clock = clock,
-            ttlMillis = ttl,
-        )
+    private fun store(clock: () -> Long = { 1_000L }, ttl: Long = RouteLearningStore.TTL_MILLIS) = RouteLearningStore(
+        config = { config },
+        classifier = { HostClassifier(config.excludePatterns) },
+        statePath = statePath,
+        json = json,
+        clock = clock,
+        ttlMillis = ttl,
+    )
 
     @Test
     fun `direct only mode never offers a proxy`() {
@@ -191,6 +186,5 @@ class RouteLearningStoreTest {
         assertEquals(listOf(Route(null)), store().routeOrder("api.themoviedb.org"))
     }
 
-    private fun outcome(host: String, success: RouteSuccess) =
-        RouteOutcome(host, success.let { listOf(it.route) }, success)
+    private fun outcome(host: String, success: RouteSuccess) = RouteOutcome(host, success.let { listOf(it.route) }, success)
 }

@@ -1,11 +1,11 @@
-package feature.audio
+package com.github.korurg.feature.audio
 
 import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
-import com.github.korurg.database.TmdbRepository
+import com.github.korurg.database.TitleRepository
 import com.github.korurg.feature.audio.AudioService
-import com.github.korurg.jackett.domain.MediaTrack
-import com.github.korurg.jackett.domain.SearchResult
+import com.github.korurg.feature.jackett.domain.MediaTrack
+import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.video.VideoQuality
@@ -42,11 +42,11 @@ class AudioServiceTest {
             jdbcUrl = "jdbc:sqlite:${databasePath.absolutePathString()}"
             maximumPoolSize = 1
             addDataSourceProperty("busy_timeout", "5000")
-        }
+        },
     )
 
     private val studios: AudioStudioRepository
-    private val titles: TmdbRepository
+    private val titles: TitleRepository
     private val service: AudioService
 
     init {
@@ -61,7 +61,7 @@ class AudioServiceTest {
             setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
         }
         studios = AudioStudioRepository(client)
-        titles = TmdbRepository(client)
+        titles = TitleRepository(client)
         service = AudioService(studios, TitleAudioPreferenceRepository(client))
     }
 

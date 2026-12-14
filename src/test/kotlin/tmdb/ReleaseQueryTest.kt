@@ -1,9 +1,9 @@
-package tmdb
+package com.github.korurg.feature.tmdb
 
-import com.github.korurg.tmdb.ReleaseQuery
-import com.github.korurg.tmdb.releaseQueryFor
+import com.github.korurg.feature.tmdb.ReleaseQuery
+import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
+import com.github.korurg.feature.tmdb.releaseQueryFor
 import com.github.korurg.shared.media.MediaType
-import com.github.korurg.tmdb.domain.TmdbTitleDetails
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

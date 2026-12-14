@@ -17,14 +17,16 @@ fun formatSize(bytes: Long): String {
 }
 
 /** Speed in bytes per second; zero renders as `0`. */
-fun formatSpeed(bytesPerSecond: Double): String =
-    if (bytesPerSecond < 1) "0" else formatSize(bytesPerSecond.toLong()) + "/s"
+fun formatSpeed(bytesPerSecond: Double): String = if (bytesPerSecond < 1) "0" else formatSize(bytesPerSecond.toLong()) + "/s"
 
 /** `1:42:19` or `42:19`. */
 fun formatDuration(seconds: Long): String {
     val h = seconds / 3600
     val m = (seconds % 3600) / 60
     val s = seconds % 60
-    return if (h > 0) "$h:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}"
-    else "$m:${s.toString().padStart(2, '0')}"
+    return if (h > 0) {
+        "$h:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}"
+    } else {
+        "$m:${s.toString().padStart(2, '0')}"
+    }
 }

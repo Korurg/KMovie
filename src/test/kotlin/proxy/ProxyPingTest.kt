@@ -1,7 +1,7 @@
-package com.github.korurg.proxy
+package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.data.ProxyServer
+import com.github.korurg.configuration.model.ProxyServer
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import java.net.ServerSocket
@@ -31,7 +31,7 @@ class ProxyPingTest {
         directory.toFile().deleteRecursively()
     }
 
-    private fun health(): ProxyHealthService {
+    private fun createHealth(): ProxyHealthService {
         val configuration = ConfigurationService(json, directory.resolve("config.json"))
         val learning = RouteLearningStore(
             config = { configuration.appConfig.proxyConfig },
@@ -48,7 +48,7 @@ class ProxyPingTest {
         val closedPort = ServerSocket(0).use { it.localPort }
 
         val result = runBlocking {
-            health().ping(ProxyServer(id = "p", host = "127.0.0.1", port = closedPort))
+            createHealth().ping(ProxyServer(id = "p", host = "127.0.0.1", port = closedPort))
         }
 
         assertTrue(result is Reachability.Unreachable, "a refused connect must not become a latency")
@@ -57,18 +57,18 @@ class ProxyPingTest {
     @Test
     fun `an open port is measured`() {
         val result = runBlocking {
-            health().ping(ProxyServer(id = "p", host = "127.0.0.1", port = open.localPort))
+            createHealth().ping(ProxyServer(id = "p", host = "127.0.0.1", port = open.localPort))
         }
 
         val reachable = result as? Reachability.Reachable
         assertTrue(reachable != null, "an open port is reachable")
-        assertTrue(reachable!!.millis in 0..5_000, "a loopback connect is fast")
+        assertTrue(reachable.millis in 0..5_000, "a loopback connect is fast")
     }
 
     @Test
     fun `a host name is resolved before it is measured`() {
         val result = runBlocking {
-            health().ping(ProxyServer(id = "p", host = "localhost", port = open.localPort))
+            createHealth().ping(ProxyServer(id = "p", host = "localhost", port = open.localPort))
         }
 
         assertTrue(result is Reachability.Reachable, "localhost must resolve")

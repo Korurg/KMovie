@@ -1,6 +1,6 @@
-package torrserver
+package com.github.korurg.feature.torrserver
 
-import com.github.korurg.torrserver.extractInfohash
+import com.github.korurg.feature.torrserver.extractInfohash
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

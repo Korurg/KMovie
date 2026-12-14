@@ -1,8 +1,9 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.WatchProgressRecord
 import com.github.korurg.database.entity.WatchProgress
-import com.github.korurg.database.entity.filePath
 import com.github.korurg.database.entity.episodeId
+import com.github.korurg.database.entity.filePath
 import com.github.korurg.database.entity.lastWatchedAt
 import com.github.korurg.database.entity.torrentHash
 import org.babyfish.jimmer.sql.kt.KSqlClient
@@ -20,28 +21,27 @@ import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
  */
 class WatchProgressRepository(private val sql: KSqlClient) {
 
-    fun find(torrentHash: String, filePath: String): WatchProgress? =
-        sql.createQuery(WatchProgress::class) {
-            where(table.torrentHash eq torrentHash.lowercase())
-            where(table.filePath eq filePath)
-            select(table)
-        }.fetchOneOrNull()
+    fun find(torrentHash: String, filePath: String): WatchProgressRecord? = sql.createQuery(WatchProgress::class) {
+        where(table.torrentHash eq torrentHash.lowercase())
+        where(table.filePath eq filePath)
+        select(table)
+    }.fetchOneOrNull()?.toRecord()
 
     /** Progress rows for the listed torrents, keyed by infohash. */
-    fun byHashes(hashes: Collection<String>): Map<String, List<WatchProgress>> {
+    fun byHashes(hashes: Collection<String>): Map<String, List<WatchProgressRecord>> {
         if (hashes.isEmpty()) return emptyMap()
         val normalized = hashes.map { it.lowercase() }.toSet()
         return sql.createQuery(WatchProgress::class) {
             where(table.torrentHash valueIn normalized)
             select(table)
-        }.execute().groupBy { it.torrentHash }
+        }.execute().map { it.toRecord() }.groupBy { it.torrentHash }
     }
 
     /** The whole history, most recent first. */
-    fun history(limit: Int = 200): List<WatchProgress> = sql.createQuery(WatchProgress::class) {
+    fun history(limit: Int = 200): List<WatchProgressRecord> = sql.createQuery(WatchProgress::class) {
         orderBy(table.lastWatchedAt.desc())
         select(table)
-    }.limit(limit).execute()
+    }.limit(limit).execute().map { it.toRecord() }
 
     /**
      * Records the start of a session: bumps the counter and the timestamps without
@@ -54,24 +54,28 @@ class WatchProgressRepository(private val sql: KSqlClient) {
         episodeId: Long? = null,
         audioStudioId: Long? = null,
         audioTrackIndex: Int? = null,
-    ): WatchProgress {
-        val now = System.currentTimeMillis()
-        val existing = find(torrentHash, filePath)
-        val draft = WatchProgress {
-            this.torrentHash = torrentHash.lowercase()
-            this.filePath = filePath
-            this.fileIndex = fileIndex
-            this.audioStudioId = audioStudioId ?: existing?.audioStudioId
-            this.audioTrackIndex = audioTrackIndex ?: existing?.audioTrackIndex
-            positionSeconds = existing?.positionSeconds ?: 0
-            durationSeconds = existing?.durationSeconds ?: 0
-            finished = existing?.finished ?: false
-            this.episodeId = episodeId ?: existing?.episodeId
-            watchCount = (existing?.watchCount ?: 0) + 1
-            firstWatchedAt = existing?.firstWatchedAt ?: now
-            lastWatchedAt = now
+    ): WatchProgressRecord {
+        // Read-modify-write in one transaction: a parallel "playhead" write that reads
+        // the same row would otherwise be overwritten by this copy.
+        return sql.transaction {
+            val now = System.currentTimeMillis()
+            val existing = find(torrentHash, filePath)
+            val draft = WatchProgress {
+                this.torrentHash = torrentHash.lowercase()
+                this.filePath = filePath
+                this.fileIndex = fileIndex
+                this.audioStudioId = audioStudioId ?: existing?.audioStudioId
+                this.audioTrackIndex = audioTrackIndex ?: existing?.audioTrackIndex
+                positionSeconds = existing?.positionSeconds ?: 0
+                durationSeconds = existing?.durationSeconds ?: 0
+                finished = existing?.finished ?: false
+                this.episodeId = episodeId ?: existing?.episodeId
+                watchCount = (existing?.watchCount ?: 0) + 1
+                firstWatchedAt = existing?.firstWatchedAt ?: now
+                lastWatchedAt = now
+            }
+            checkNotNull(sql.save(draft).modifiedEntity.let { saved -> findByHashAndPath(saved.torrentHash, saved.filePath) })
         }
-        return sql.save(draft).modifiedEntity
     }
 
     /**
@@ -90,21 +94,14 @@ class WatchProgressRepository(private val sql: KSqlClient) {
         }.execute()
     }
 
-    /** Progress rows of one episode's files, across every torrent. */
-    fun byEpisode(episodeId: Long): List<WatchProgress> = sql.createQuery(WatchProgress::class) {
-        where(table.episodeId eq episodeId)
-        orderBy(table.lastWatchedAt.desc())
-        select(table)
-    }.execute()
-
     /** Progress rows of the given episodes, keyed by episode id, most recent first. */
-    fun byEpisodes(episodeIds: Collection<Long>): Map<Long, List<WatchProgress>> {
+    fun byEpisodes(episodeIds: Collection<Long>): Map<Long, List<WatchProgressRecord>> {
         if (episodeIds.isEmpty()) return emptyMap()
         return sql.createQuery(WatchProgress::class) {
             where(table.episodeId valueIn episodeIds)
             orderBy(table.lastWatchedAt.desc())
             select(table)
-        }.execute().groupBy { it.episodeId!! }
+        }.execute().map { it.toRecord() }.groupBy { checkNotNull(it.episodeId) { "episodeId must not be null for a row selected by episode" } }
     }
 
     /**
@@ -125,7 +122,7 @@ class WatchProgressRepository(private val sql: KSqlClient) {
         episodeId: Long? = null,
         audioStudioId: Long? = null,
         audioTrackIndex: Int? = null,
-    ): WatchProgress {
+    ): WatchProgressRecord = sql.transaction {
         val now = System.currentTimeMillis()
         val existing = find(torrentHash, filePath)
         val watchedToEnd = finished || existing?.finished == true
@@ -143,7 +140,7 @@ class WatchProgressRepository(private val sql: KSqlClient) {
             firstWatchedAt = existing?.firstWatchedAt ?: now
             lastWatchedAt = now
         }
-        return sql.save(draft).modifiedEntity
+        checkNotNull(sql.save(draft).modifiedEntity.let { saved -> findByHashAndPath(saved.torrentHash, saved.filePath) })
     }
 
     /**
@@ -159,22 +156,31 @@ class WatchProgressRepository(private val sql: KSqlClient) {
         fileIndex: Int,
         studioId: Long,
         trackIndex: Int?,
-    ): WatchProgress? {
-        val existing = find(torrentHash, filePath) ?: return null
-        val draft = WatchProgress {
-            this.torrentHash = existing.torrentHash
-            this.filePath = existing.filePath
-            this.fileIndex = if (fileIndex > 0) fileIndex else existing.fileIndex
-            this.audioStudioId = studioId
-            this.audioTrackIndex = trackIndex
-            this.positionSeconds = existing.positionSeconds
-            this.durationSeconds = existing.durationSeconds
-            this.finished = existing.finished
-            this.episodeId = existing.episodeId
-            watchCount = existing.watchCount
-            firstWatchedAt = existing.firstWatchedAt
-            lastWatchedAt = System.currentTimeMillis()
+    ): WatchProgressRecord? {
+        return sql.transaction {
+            val existing = find(torrentHash, filePath) ?: return@transaction null
+            val draft = WatchProgress {
+                this.torrentHash = existing.torrentHash
+                this.filePath = existing.filePath
+                this.fileIndex = if (fileIndex > 0) fileIndex else existing.fileIndex
+                this.audioStudioId = studioId
+                this.audioTrackIndex = trackIndex
+                this.positionSeconds = existing.positionSeconds
+                this.durationSeconds = existing.durationSeconds
+                this.finished = existing.finished
+                this.episodeId = existing.episodeId
+                watchCount = existing.watchCount
+                firstWatchedAt = existing.firstWatchedAt
+                lastWatchedAt = System.currentTimeMillis()
+            }
+            checkNotNull(sql.save(draft).modifiedEntity.let { saved -> findByHashAndPath(saved.torrentHash, saved.filePath) })
         }
-        return sql.save(draft).modifiedEntity
     }
+
+    /** Whole row after a write: `save` answers an id-only draft. */
+    private fun findByHashAndPath(hash: String, filePath: String): WatchProgressRecord? = sql.createQuery(WatchProgress::class) {
+        where(table.torrentHash eq hash.lowercase())
+        where(table.filePath eq filePath)
+        select(table)
+    }.fetchOneOrNull()?.toRecord()
 }

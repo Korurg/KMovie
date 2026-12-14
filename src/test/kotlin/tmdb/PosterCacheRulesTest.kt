@@ -1,7 +1,7 @@
-package tmdb
+package com.github.korurg.feature.tmdb
 
-import com.github.korurg.tmdb.posters.PosterCacheEntry
-import com.github.korurg.tmdb.posters.PosterCacheRules
+import com.github.korurg.feature.tmdb.posters.PosterCacheEntry
+import com.github.korurg.feature.tmdb.posters.PosterCacheRules
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,7 +34,7 @@ class PosterCacheRulesTest {
         // The same image at two widths must not collide.
         assertTrue(
             PosterCacheRules.fileName("/same.jpg", "w92") !=
-                PosterCacheRules.fileName("/same.jpg", "w342")
+                PosterCacheRules.fileName("/same.jpg", "w342"),
         )
     }
 

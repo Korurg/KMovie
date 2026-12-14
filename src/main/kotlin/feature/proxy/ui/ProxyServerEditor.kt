@@ -1,0 +1,217 @@
+package com.github.korurg.feature.proxy.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.configuration.model.ProxyMode
+import com.github.korurg.configuration.model.ProxyServer
+import com.github.korurg.feature.proxy.ProxyHealthService
+import com.github.korurg.feature.proxy.Reachability
+import com.github.korurg.feature.proxy.SpeedResult
+import com.github.korurg.feature.proxy.domain.Route
+import com.github.korurg.feature.settings.ui.Choice
+import com.github.korurg.feature.settings.ui.SettingPicker
+import com.github.korurg.ui.localizedText
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun ProxyServerEditor(
+    server: ProxyServer,
+    onChange: (ProxyServer) -> Unit,
+    onRemove: () -> Unit,
+    health: ProxyHealthService,
+    configurationService: ConfigurationService,
+) {
+    val scope = rememberCoroutineScope()
+    var ping by remember(server.id) { mutableStateOf<Reachability?>(null) }
+    var speed by remember(server.id) { mutableStateOf<SpeedResult?>(null) }
+    var busy by remember(server.id) { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Switch(
+                checked = server.enabled,
+                onCheckedChange = { onChange(server.copy(enabled = it)) },
+            )
+            Text(
+                text = if (server.enabled) localizedText("proxyEnabled") else localizedText("proxyDisabled"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onRemove) { Text(localizedText("proxyRemove")) }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                value = server.label,
+                onValueChange = { onChange(server.copy(label = it)) },
+                label = { Text(localizedText("proxyLabel")) },
+                placeholder = { Text(localizedText("proxyLabelPlaceholder")) },
+                singleLine = true,
+                modifier = Modifier.weight(2f),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = localizedText("proxyType"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SettingPicker(
+                    options = ProxyServer.TYPES.map { Choice(it, it) },
+                    selected = server.type,
+                    onSelect = { onChange(server.copy(type = it)) },
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                value = server.host,
+                onValueChange = { onChange(server.copy(host = it.trim())) },
+                label = { Text(localizedText("proxyHost")) },
+                singleLine = true,
+                modifier = Modifier.weight(2f),
+            )
+            OutlinedTextField(
+                value = server.port.takeIf { it > 0 }?.toString().orEmpty(),
+                onValueChange = { text -> onChange(server.copy(port = text.filter(Char::isDigit).toIntOrNull() ?: 0)) },
+                label = { Text(localizedText("proxyPort")) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                value = server.username,
+                onValueChange = { onChange(server.copy(username = it)) },
+                label = { Text(localizedText("proxyUsername")) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = server.password,
+                onValueChange = { onChange(server.copy(password = it)) },
+                label = { Text(localizedText("proxyPassword")) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Text(
+            text = localizedText("proxyPasswordHint"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                enabled = !busy && server.host.isNotBlank() && server.port in 1..65535,
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        ping = health.ping(server)
+                        busy = false
+                    }
+                },
+            ) { Text(localizedText("proxyPing")) }
+            OutlinedButton(
+                enabled = !busy && server.host.isNotBlank() && server.port in 1..65535,
+                onClick = {
+                    scope.launch {
+                        busy = true
+                        speed = health.speed(Route(server))
+                        busy = false
+                    }
+                },
+            ) { Text(localizedText("proxySpeed")) }
+        }
+
+        ping?.let { result ->
+            Text(
+                text = when (result) {
+                    is Reachability.Reachable -> localizedText("proxyPingResult", "n" to formatLatency(result.millis))
+                    is Reachability.Unreachable -> localizedText("proxyReachableUnreachable")
+                    Reachability.NotConfigured -> localizedText("proxyReachableNotConfigured")
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (result.isReachable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+        }
+        speed?.let { result ->
+            Text(
+                text = when (result) {
+                    is SpeedResult.Measured -> localizedText(
+                        "proxySpeedResult",
+                        "speed" to formatMegabytesPerSecond(result.bytesPerSecond),
+                        "bytes" to formatMegabytes(result.bytes),
+                        "n" to result.millis,
+                    )
+
+                    is SpeedResult.Failed -> localizedText("proxySpeedFailed", "detail" to result.detail.orEmpty())
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (result is SpeedResult.Measured) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
+            )
+        }
+    }
+}
+
+internal fun modeTitleKey(mode: ProxyMode): String = when (mode) {
+    ProxyMode.DIRECT_ONLY -> "proxyModeDirectOnly"
+    ProxyMode.AUTO -> "proxyModeAuto"
+    ProxyMode.PROXY_PREFERRED -> "proxyModeProxyPreferred"
+}
+
+internal fun modeDescriptionKey(mode: ProxyMode): String = when (mode) {
+    ProxyMode.DIRECT_ONLY -> "proxyModeDirectOnlyDescription"
+    ProxyMode.AUTO -> "proxyModeAutoDescription"
+    ProxyMode.PROXY_PREFERRED -> "proxyModeProxyPreferredDescription"
+}
+
+/**
+ * A loopback proxy connects in well under a millisecond. Reporting that as "0 ms" reads
+ * like a broken measurement, so it is spelled out.
+ */

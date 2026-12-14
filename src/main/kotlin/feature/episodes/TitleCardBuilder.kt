@@ -3,8 +3,7 @@ package com.github.korurg.feature.episodes
 import com.github.korurg.feature.episodes.domain.CardPerson
 import com.github.korurg.feature.episodes.domain.TitleCard
 import com.github.korurg.feature.episodes.domain.TitleTarget
-import com.github.korurg.shared.media.MediaType
-import com.github.korurg.tmdb.domain.TmdbTitleDetails
+import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 
 /**
  * Assembles the title card from whatever metadata answered.
@@ -63,21 +62,6 @@ object TitleCardBuilder {
             title = target.title,
             originalTitle = target.originalTitle,
             releaseYear = target.releaseYear,
-            posterPath = null,
-            backdropPath = null,
-            voteAverage = null,
-            tagline = null,
-            overview = null,
-            genres = emptyList(),
-            countries = emptyList(),
-            runtimeMinutes = null,
-            numberOfSeasons = null,
-            numberOfEpisodes = null,
-            cast = emptyList(),
-            directors = emptyList(),
-            imdbId = null,
-            homepage = null,
-            hasMetadata = false,
         )
 
         is TitleTarget.Resume -> TitleCard(
@@ -85,21 +69,6 @@ object TitleCardBuilder {
             title = target.name,
             originalTitle = null,
             releaseYear = target.year,
-            posterPath = null,
-            backdropPath = null,
-            voteAverage = null,
-            tagline = null,
-            overview = null,
-            genres = emptyList(),
-            countries = emptyList(),
-            runtimeMinutes = null,
-            numberOfSeasons = null,
-            numberOfEpisodes = null,
-            cast = emptyList(),
-            directors = emptyList(),
-            imdbId = null,
-            homepage = null,
-            hasMetadata = false,
         )
 
         is TitleTarget.Release -> TitleCard(
@@ -107,29 +76,6 @@ object TitleCardBuilder {
             title = target.name,
             originalTitle = target.originalName,
             releaseYear = target.year,
-            posterPath = null,
-            backdropPath = null,
-            voteAverage = null,
-            tagline = null,
-            overview = null,
-            genres = emptyList(),
-            countries = emptyList(),
-            runtimeMinutes = null,
-            numberOfSeasons = null,
-            numberOfEpisodes = null,
-            cast = emptyList(),
-            directors = emptyList(),
-            imdbId = null,
-            homepage = null,
-            hasMetadata = false,
         )
     }
 }
-
-/** A media type for a release the entry point could not classify. */
-val TitleTarget.mediaType: MediaType
-    get() = when (this) {
-        is TitleTarget.Tmdb -> type
-        is TitleTarget.Release -> type
-        is TitleTarget.Resume -> type
-    }

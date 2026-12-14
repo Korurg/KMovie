@@ -42,7 +42,7 @@ object EpisodeNameParser {
     private const val MAX_RANGE = 4
 
     private val seasonEpisode = Regex(
-        """(?iu)(?<![a-z0-9])s(\d{1,2})[\s._-]*(?:ep|e)(\d{1,4})(?:[\s._-]*(?:-|ep|e|\+)[\s._-]*(?:ep|e)?(\d{1,4}))?(?![0-9])"""
+        """(?iu)(?<![a-z0-9])s(\d{1,2})[\s._-]*(?:ep|e)(\d{1,4})(?:[\s._-]*(?:-|ep|e|\+)[\s._-]*(?:ep|e)?(\d{1,4}))?(?![0-9])""",
     )
     private val crossEpisode = Regex("""(?iu)(?<![a-z0-9])(\d{1,2})x(\d{1,3})(?![0-9])""")
 
@@ -133,8 +133,10 @@ object EpisodeNameParser {
         val folders = path.substringBeforeLast('/', "").split('/').filter { it.isNotBlank() }
         return folders.asReversed().firstNotNullOfOrNull { folder ->
             val trimmed = folder.trim()
-            (seasonFolder.find(trimmed)?.groupValues?.get(1)
-                ?: seasonFolderReverse.find(trimmed)?.groupValues?.get(1))
+            (
+                seasonFolder.find(trimmed)?.groupValues?.get(1)
+                    ?: seasonFolderReverse.find(trimmed)?.groupValues?.get(1)
+                )
                 ?.toIntOrNull()
                 .orNullIfValidSeason()
         }

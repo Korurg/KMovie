@@ -1,4 +1,4 @@
-package database
+package com.github.korurg.database
 
 import com.github.korurg.database.WatchProgressRepository
 import com.zaxxer.hikari.HikariConfig
@@ -37,7 +37,10 @@ class WatchProgressRepositoryTest {
             jdbcUrl = "jdbc:sqlite:${databasePath.absolutePathString()}"
             maximumPoolSize = 1
             addDataSourceProperty("busy_timeout", "5000")
-        }
+            // The same settings the app's pool uses: a test database without foreign
+            // keys hides a cascade bug the app would hit.
+            connectionInitSql = "PRAGMA foreign_keys = ON"
+        },
     )
 
     private val repository: WatchProgressRepository
@@ -71,7 +74,7 @@ class WatchProgressRepositoryTest {
     fun `marking watched creates the row but keeps the playhead`() {
         val created = repository.markWatched(hash, "Sintel.mkv", fileIndex = 6)
 
-        assertEquals(true, created.id > 0, "a new row must get a generated id, got ${created.id}")
+        assertEquals("Sintel.mkv", created.filePath, "the saved row is read back whole, got $created")
         val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
         assertEquals(1, stored.watchCount)
         assertEquals(6, stored.fileIndex)

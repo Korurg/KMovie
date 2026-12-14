@@ -1,14 +1,16 @@
-package database
+package com.github.korurg.database
 
 import com.github.korurg.database.EpisodeRepository
-import com.github.korurg.database.TmdbRepository
+import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.entity.TitleTranslation
+import com.github.korurg.database.domain.EpisodeKey
+import com.github.korurg.database.domain.TitleTranslation
+import com.github.korurg.feature.episodes.EpisodeFileMapper
+import com.github.korurg.feature.episodes.SeriesBlockBuilder
 import com.github.korurg.feature.episodes.TorrentEpisodeService
-import com.github.korurg.feature.episodes.domain.EpisodeRef
+import com.github.korurg.feature.tmdb.domain.TmdbSeason
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
-import com.github.korurg.tmdb.domain.TmdbSeason
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.runBlocking
@@ -27,7 +29,6 @@ import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 
 /**
  * Episode names: stored per language next to the episode, and shown by the series
@@ -44,11 +45,11 @@ class EpisodeNamesTest {
             maximumPoolSize = 1
             addDataSourceProperty("busy_timeout", "5000")
             connectionInitSql = "PRAGMA foreign_keys = ON"
-        }
+        },
     )
 
     private val sql: KSqlClient
-    private val titles: TmdbRepository
+    private val titles: TitleRepository
     private val episodes: EpisodeRepository
     private val service: TorrentEpisodeService
 
@@ -63,9 +64,10 @@ class EpisodeNamesTest {
             setDialect(SQLiteDialect())
             setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
         }
-        titles = TmdbRepository(sql)
+        titles = TitleRepository(sql)
         episodes = EpisodeRepository(sql)
-        service = TorrentEpisodeService(episodes, WatchProgressRepository(sql))
+        val progress = WatchProgressRepository(sql)
+        service = TorrentEpisodeService(EpisodeFileMapper(episodes, progress), SeriesBlockBuilder(episodes, progress))
     }
 
     @AfterTest
@@ -74,7 +76,7 @@ class EpisodeNamesTest {
         directory.toFile().deleteRecursively()
     }
 
-    private fun series(): Long = titles.saveTitle(
+    private fun createSeries(): Long = titles.saveTitle(
         mediaType = MediaType.TV,
         tmdbId = 95396,
         translation = TitleTranslation(Language.RU, "Разделение", "Severance", null),
@@ -86,8 +88,8 @@ class EpisodeNamesTest {
 
     @Test
     fun `a stored name is shown for an episode no file holds`() = runBlocking {
-        val titleId = series()
-        val rows = episodes.saveEpisodes(titleId, listOf(EpisodeRef(1, 1), EpisodeRef(1, 2)))
+        val titleId = createSeries()
+        val rows = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1), EpisodeKey(1, 2)))
         episodes.saveText(rows[0].id, Language.RU, "Доброе утро, мисс Кобел", null, "2022-02-18", 57)
         episodes.saveText(rows[1].id, Language.RU, "Половина времени", null, "2022-02-25", 53)
 
@@ -109,8 +111,8 @@ class EpisodeNamesTest {
 
     @Test
     fun `a name is stored per language and does not overwrite another language`() {
-        val titleId = series()
-        val row = episodes.saveEpisodes(titleId, listOf(EpisodeRef(1, 1))).single()
+        val titleId = createSeries()
+        val row = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1))).single()
 
         episodes.saveText(row.id, Language.RU, "Доброе утро, мисс Кобел", null, null, 57)
         episodes.saveText(row.id, Language.EN, "Good News About Hell", null, null, 57)

@@ -1,8 +1,8 @@
-package tmdb
+package com.github.korurg.feature.tmdb
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.data.AppConfig
-import com.github.korurg.configuration.data.TmdbConfig
+import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.configuration.model.TmdbConfig
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import kotlin.io.path.readText
@@ -19,7 +19,11 @@ import kotlin.test.assertTrue
  */
 class TmdbConfigTest {
 
-    private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
+    private val json = Json {
+        prettyPrint = true
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    }
     private val directory = Files.createTempDirectory("kmovie-tmdb-config")
     private val path = directory.resolve("config.json")
 
@@ -37,12 +41,11 @@ class TmdbConfigTest {
             TmdbConfig.DEFAULT_POSTER_CACHE_LIMIT_BYTES,
             service.appConfig.tmdbConfig.posterCacheLimitBytes,
         )
-        assertEquals(60L, TmdbConfig.POSTER_MAX_AGE_DAYS)
     }
 
     @Test
     fun `an older config gains the tmdb section`() {
-        Files.writeString(path, """{"jacketConfig":{"remoteJackettInstances":[]}}""")
+        Files.writeString(path, """{"jackettConfig":{"remoteJackettInstances":[]}}""")
 
         val service = ConfigurationService(json, path)
 
@@ -66,8 +69,8 @@ class TmdbConfigTest {
                     apiKey = "secret-key",
                     posterCacheLimitBytes = 128L * 1024 * 1024,
                     posterCachePath = "~/posters",
-                )
-            )
+                ),
+            ),
         )
 
         val reloaded = ConfigurationService(json, path).appConfig.tmdbConfig

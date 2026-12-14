@@ -5,13 +5,12 @@ package com.github.korurg.feature.audio
  * collapsed. `LostFilm HD!` and `LostFilmHD` do not collapse to the same key —
  * the containment match in [namesMatch] is what joins them.
  */
-fun normalizeAudioName(name: String): String =
-    name.lowercase()
-        .map { if (it.isLetterOrDigit() || it.isWhitespace()) it else ' ' }
-        .joinToString("")
-        .split(Regex("\\s+"))
-        .filter { it.isNotEmpty() }
-        .joinToString(" ")
+fun normalizeAudioName(name: String): String = name.lowercase()
+    .map { if (it.isLetterOrDigit() || it.isWhitespace()) it else ' ' }
+    .joinToString("")
+    .split(Regex("\\s+"))
+    .filter { it.isNotEmpty() }
+    .joinToString(" ")
 
 /** Names a stream description or a probe title uses when it carries no studio at all. */
 private val GENERIC_NAMES = setOf(

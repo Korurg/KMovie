@@ -1,7 +1,7 @@
-package vlc
+package com.github.korurg.feature.playback
 
-import com.github.korurg.vlc.domain.parseAudioStreams
-import com.github.korurg.vlc.domain.parseVlcStatus
+import com.github.korurg.feature.playback.domain.parseAudioStreams
+import com.github.korurg.feature.playback.domain.parseVlcStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

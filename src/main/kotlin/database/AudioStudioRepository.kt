@@ -1,5 +1,6 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.AudioStudioRecord
 import com.github.korurg.database.entity.AudioStudio
 import com.github.korurg.database.entity.StudioAlias
 import com.github.korurg.database.entity.canonicalName
@@ -11,7 +12,6 @@ import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.asc
 import org.babyfish.jimmer.sql.kt.ast.expression.desc
 import org.babyfish.jimmer.sql.kt.ast.expression.eq
-import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
 
 /**
  * Dubbing studios and their name variants.
@@ -23,7 +23,7 @@ import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
 class AudioStudioRepository(private val sql: KSqlClient) {
 
     /** The studio that owns [normalizedKey] as an alias, if any. */
-    fun findByNormalizedKey(normalizedKey: String): AudioStudio? {
+    fun findByNormalizedKey(normalizedKey: String): AudioStudioRecord? {
         val alias = sql.createQuery(StudioAlias::class) {
             where(table.normalizedKey eq normalizedKey)
             select(table)
@@ -31,20 +31,11 @@ class AudioStudioRepository(private val sql: KSqlClient) {
         return findById(alias.studio.id)
     }
 
-    /** Every alias row whose normalized key equals one of [keys]. */
-    fun aliasesByNormalizedKeys(keys: Collection<String>): List<StudioAlias> {
-        if (keys.isEmpty()) return emptyList()
-        val wanted = keys.toSet()
-        return sql.createQuery(StudioAlias::class) {
-            where(table.normalizedKey.valueIn(wanted))
-            select(table)
-        }.execute()
-    }
-
-    fun findById(id: Long): AudioStudio? = sql.createQuery(AudioStudio::class) {
+    /** Every alias row, for fuzzy matching; the studio count stays small. */
+    fun findById(id: Long): AudioStudioRecord? = sql.createQuery(AudioStudio::class) {
         where(table.id eq id)
         select(table)
-    }.fetchOneOrNull()
+    }.fetchOneOrNull()?.toRecord()
 
     /** Every alias row, for fuzzy matching; the studio count stays small. */
     fun allAliases(): List<StudioAlias> = sql.createQuery(StudioAlias::class) {
@@ -52,13 +43,13 @@ class AudioStudioRepository(private val sql: KSqlClient) {
     }.execute()
 
     /** Every studio, most wanted first, then by name. */
-    fun all(): List<AudioStudio> = sql.createQuery(AudioStudio::class) {
+    fun all(): List<AudioStudioRecord> = sql.createQuery(AudioStudio::class) {
         orderBy(table.rating.desc(), table.canonicalName.asc())
         select(table)
-    }.execute()
+    }.execute().map { it.toRecord() }
 
     /** Creates a studio together with its first alias; the caller reuses [findByNormalizedKey] first. */
-    fun createStudio(canonicalName: String, normalizedKey: String, rating: Int = DEFAULT_RATING): AudioStudio {
+    fun createStudio(canonicalName: String, normalizedKey: String, rating: Int = DEFAULT_RATING): AudioStudioRecord {
         val now = System.currentTimeMillis()
         val studio = sql.save(
             AudioStudio {
@@ -66,10 +57,10 @@ class AudioStudioRepository(private val sql: KSqlClient) {
                 this.rating = rating.coerceIn(MIN_RATING, MAX_RATING)
                 createdAt = now
                 updatedAt = now
-            }
+            },
         ).modifiedEntity
         addAlias(studio.id, canonicalName, normalizedKey)
-        return findById(studio.id) ?: studio
+        return checkNotNull(findById(studio.id))
     }
 
     /** Adds [alias] to a studio unless that studio already owns its normalized key. */
@@ -85,22 +76,23 @@ class AudioStudioRepository(private val sql: KSqlClient) {
                 studio { id = studioId }
                 this.alias = alias
                 this.normalizedKey = normalizedKey
-            }
+            },
         )
     }
 
     /** Stores the user's priority for a studio; values outside 1..5 are clamped. */
-    fun setRating(studioId: Long, rating: Int): AudioStudio? {
+    fun setRating(studioId: Long, rating: Int): AudioStudioRecord? {
         val existing = findById(studioId) ?: return null
-        return sql.save(
+        sql.save(
             AudioStudio {
                 id = studioId
                 this.canonicalName = existing.canonicalName
                 this.rating = rating.coerceIn(MIN_RATING, MAX_RATING)
                 createdAt = existing.createdAt
                 updatedAt = System.currentTimeMillis()
-            }
-        ).modifiedEntity
+            },
+        )
+        return findById(studioId)
     }
 
     companion object {

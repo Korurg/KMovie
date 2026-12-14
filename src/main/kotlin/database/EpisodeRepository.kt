@@ -1,17 +1,21 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.EpisodeFileRecord
+import com.github.korurg.database.domain.EpisodeKey
+import com.github.korurg.database.domain.EpisodeRecord
+import com.github.korurg.database.domain.EpisodeTextRecord
 import com.github.korurg.database.entity.Episode
 import com.github.korurg.database.entity.EpisodeFile
 import com.github.korurg.database.entity.EpisodeText
-import com.github.korurg.feature.episodes.domain.EpisodeRef
 import com.github.korurg.database.entity.episode
-import com.github.korurg.database.entity.id
 import com.github.korurg.database.entity.episodeNumber
 import com.github.korurg.database.entity.filePath
+import com.github.korurg.database.entity.id
 import com.github.korurg.database.entity.language
 import com.github.korurg.database.entity.seasonNumber
 import com.github.korurg.database.entity.title
 import com.github.korurg.database.entity.torrentHash
+import com.github.korurg.shared.language.Language
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.eq
 import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
@@ -35,9 +39,9 @@ class EpisodeRepository(private val sql: KSqlClient) {
      * calling it twice updates the rows in place, so an episode keeps its id and
      * therefore its watch history and its file mapping.
      */
-    fun saveEpisodes(titleId: Long, refs: Collection<EpisodeRef>, now: Long = System.currentTimeMillis()): List<Episode> {
+    fun saveEpisodes(titleId: Long, refs: Collection<EpisodeKey>, now: Long = System.currentTimeMillis()): List<EpisodeRecord> {
         if (refs.isEmpty()) return emptyList()
-        val existing = episodesOf(titleId)
+        val existing = episodesEntity(titleId)
             .associateBy { it.seasonNumber to it.episodeNumber }
         val drafts = refs.map { ref ->
             val current = existing[ref.season to ref.episode]
@@ -56,35 +60,44 @@ class EpisodeRepository(private val sql: KSqlClient) {
             isExisting = { draft -> drafts.any { it.first != null && it.second === draft } },
         )
         // `save` of an existing episode returns an id-only draft, and a freshly
-        // inserted one is read back for the same reason: callers use whole rows.
-        return saved.mapNotNull { row ->
-            val episodeId = row.id
-            sql.createQuery(Episode::class) {
-                where(table.id eq episodeId)
-                select(table)
-            }.fetchOneOrNull()
-        }.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber ?: Int.MAX_VALUE }))
+        // inserted one is the same: callers use whole rows. Read them back in one
+        // query instead of one query per episode (a 24-episode season was 24 round
+        // trips).
+        val ids = saved.map { it.id }
+        return sql.createQuery(Episode::class) {
+            where(table.id valueIn ids)
+            select(table)
+        }.execute()
+            .map { it.toRecord() }
+            .sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber ?: Int.MAX_VALUE }))
     }
 
-    /** Every episode row of a title, ordered as a viewer expects them. */
-    fun episodesOf(titleId: Long): List<Episode> = sql.createQuery(Episode::class) {
+    /** Episode entities of a title; used by the writers, not exposed. */
+    private fun episodesEntity(titleId: Long): List<Episode> = sql.createQuery(Episode::class) {
         where(table.title.id eq titleId)
         select(table)
     }.execute()
+
+    /** Every episode row of a title, ordered as a viewer expects them. */
+    fun episodesOf(titleId: Long): List<EpisodeRecord> = sql.createQuery(Episode::class) {
+        where(table.title.id eq titleId)
+        select(table)
+    }.execute()
+        .map { it.toRecord() }
         .sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber ?: Int.MAX_VALUE }))
 
     /**
      * The episode row matching [ref], creating it when the parser found an episode
      * TMDB did not list (an extra, a split file).
      */
-    fun episodeFor(titleId: Long, ref: EpisodeRef): Episode {
+    fun episodeFor(titleId: Long, ref: EpisodeKey): EpisodeRecord {
         val existing = sql.createQuery(Episode::class) {
             where(table.title.id eq titleId)
             where(table.seasonNumber eq ref.season)
             ref.episode?.let { where(table.episodeNumber eq it) }
             select(table)
         }.fetchOneOrNull()
-        if (existing != null) return existing
+        if (existing != null) return existing.toRecord()
         return saveEpisodes(titleId, listOf(ref)).first()
     }
 
@@ -102,8 +115,8 @@ class EpisodeRepository(private val sql: KSqlClient) {
         fileIndex: Int,
         resolverVersion: Int,
         now: Long = System.currentTimeMillis(),
-    ): EpisodeFile {
-        val existing = fileMapping(torrentHash, filePath)
+    ): EpisodeFileRecord {
+        val existing = fileMappingEntity(torrentHash, filePath)
         val draft = EpisodeFile {
             existing?.let { id = it.id }
             episode { id = episodeId }
@@ -114,35 +127,35 @@ class EpisodeRepository(private val sql: KSqlClient) {
             createdAt = existing?.createdAt ?: now
             updatedAt = now
         }
-        return sql.saveOrInsert(existing, draft)
+        val saved = sql.saveOrInsert(existing, draft)
+        return checkNotNull(fileMappingEntity(saved.torrentHash, saved.filePath)).toRecord()
     }
 
     /** The mapping of one torrent file, if the parser produced one. */
-    fun fileMapping(torrentHash: String, filePath: String): EpisodeFile? =
-        sql.createQuery(EpisodeFile::class) {
-            where(table.torrentHash eq torrentHash.lowercase())
-            where(table.filePath eq filePath)
-            select(table)
-        }.fetchOneOrNull()
+    fun fileMapping(torrentHash: String, filePath: String): EpisodeFileRecord? = sql.createQuery(EpisodeFile::class) {
+        where(table.torrentHash eq torrentHash.lowercase())
+        where(table.filePath eq filePath)
+        select(table)
+    }.fetchOneOrNull()?.toRecord()
 
     /** Mappings of the listed torrents, keyed by infohash. */
-    fun fileMappings(hashes: Collection<String>): Map<String, List<EpisodeFile>> {
+    fun fileMappings(hashes: Collection<String>): Map<String, List<EpisodeFileRecord>> {
         if (hashes.isEmpty()) return emptyMap()
         val normalized = hashes.map { it.lowercase() }.toSet()
         return sql.createQuery(EpisodeFile::class) {
             where(table.torrentHash valueIn normalized)
             select(table)
-        }.execute().groupBy { it.torrentHash }
+        }.execute().map { it.toRecord() }.groupBy { it.torrentHash }
     }
 
     /** Mappings whose parser version is older than [version]; they are re-read. */
-    fun staleMappings(hashes: Collection<String>, version: Int): List<EpisodeFile> {
+    fun staleMappings(hashes: Collection<String>, version: Int): List<EpisodeFileRecord> {
         if (hashes.isEmpty()) return emptyList()
         val normalized = hashes.map { it.lowercase() }.toSet()
         return sql.createQuery(EpisodeFile::class) {
             where(table.torrentHash valueIn normalized)
             select(table)
-        }.execute().filter { it.resolverVersion < version }
+        }.execute().map { it.toRecord() }.filter { it.resolverVersion < version }
     }
 
     /**
@@ -187,26 +200,26 @@ class EpisodeRepository(private val sql: KSqlClient) {
     }
 
     /** Names and air dates of the given episodes, keyed by episode id. */
-    fun texts(episodeIds: Collection<Long>, language: com.github.korurg.shared.language.Language): Map<Long, EpisodeText> {
+    fun texts(episodeIds: Collection<Long>, language: Language): Map<Long, EpisodeTextRecord> {
         if (episodeIds.isEmpty()) return emptyMap()
         return sql.createQuery(EpisodeText::class) {
             where(table.episode.id valueIn episodeIds)
             where(table.language eq language)
             select(table)
-        }.execute().associateBy { it.episode.id }
+        }.execute().associateBy({ it.episode.id }, { it.toEpisodeTextRecord() })
     }
 
     /** Stores one language's name and air date for an episode; TMDB is the only writer. */
     fun saveText(
         episodeId: Long,
-        language: com.github.korurg.shared.language.Language,
+        language: Language,
         name: String?,
         overview: String?,
         airDate: String?,
         runtimeMinutes: Int?,
         stillPath: String? = null,
         now: Long = System.currentTimeMillis(),
-    ): EpisodeText {
+    ): EpisodeTextRecord {
         val existing = sql.createQuery(EpisodeText::class) {
             where(table.episode.id eq episodeId)
             where(table.language eq language)
@@ -223,6 +236,14 @@ class EpisodeRepository(private val sql: KSqlClient) {
             this.stillPath = stillPath
             updatedAt = now
         }
-        return sql.saveOrInsert(existing, draft)
+        val saved = sql.saveOrInsert(existing, draft)
+        return saved.toEpisodeTextRecord()
     }
+
+    /** The mapping entity, used by the writer. */
+    private fun fileMappingEntity(torrentHash: String, filePath: String): EpisodeFile? = sql.createQuery(EpisodeFile::class) {
+        where(table.torrentHash eq torrentHash.lowercase())
+        where(table.filePath eq filePath)
+        select(table)
+    }.fetchOneOrNull()
 }

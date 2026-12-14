@@ -1,10 +1,9 @@
-package database
+package com.github.korurg.database
 
 import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
+import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.entity.AudioStudio
-import com.github.korurg.database.TmdbRepository
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.zaxxer.hikari.HikariConfig
@@ -40,13 +39,13 @@ class AudioStudioTest {
             jdbcUrl = "jdbc:sqlite:${databasePath.absolutePathString()}"
             maximumPoolSize = 1
             addDataSourceProperty("busy_timeout", "5000")
-        }
+        },
     )
 
     private val studios: AudioStudioRepository
     private val preferences: TitleAudioPreferenceRepository
     private val progress: WatchProgressRepository
-    private val titles: TmdbRepository
+    private val titles: TitleRepository
 
     init {
         dataSource.connection.use { connection ->
@@ -62,7 +61,7 @@ class AudioStudioTest {
         studios = AudioStudioRepository(client)
         preferences = TitleAudioPreferenceRepository(client)
         progress = WatchProgressRepository(client)
-        titles = TmdbRepository(client)
+        titles = TitleRepository(client)
     }
 
     @AfterTest

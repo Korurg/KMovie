@@ -1,17 +1,21 @@
-package feature.title
+package com.github.korurg.feature.title
 
 import com.github.korurg.database.ReleaseTorrentRepository
-import com.github.korurg.database.TmdbRepository
-import com.github.korurg.database.entity.TitleTranslation
+import com.github.korurg.database.TitleRepository
+import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
-import com.github.korurg.di.jackettModule
-import com.github.korurg.di.playerModule
 import com.github.korurg.di.serializationModule
-import com.github.korurg.di.tmdbModule
-import com.github.korurg.di.torrServerModule
+import com.github.korurg.feature.home.di.homeModule
+import com.github.korurg.feature.jackett.di.jackettModule
+import com.github.korurg.feature.library.di.libraryModule
+import com.github.korurg.feature.playback.di.playerModule
+import com.github.korurg.feature.search.di.searchModule
 import com.github.korurg.feature.title.TitleService
+import com.github.korurg.feature.title.di.titleModule
+import com.github.korurg.feature.tmdb.di.tmdbModule
+import com.github.korurg.feature.torrserver.di.torrServerModule
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.video.VideoQuality
@@ -53,11 +57,15 @@ class TitleTorrentsTest {
                 torrServerModule(),
                 playerModule(),
                 tmdbModule(),
+                titleModule(),
+                searchModule(),
+                homeModule(),
+                libraryModule(),
             )
         }
         val koin = org.koin.mp.KoinPlatform.getKoin()
         val service = koin.get<TitleService>()
-        val titles = koin.get<TmdbRepository>()
+        val titles = koin.get<TitleRepository>()
         val releases = koin.get<ReleaseTorrentRepository>()
 
         val title = titles.saveTitle(
@@ -113,11 +121,15 @@ class TitleTorrentsTest {
                 torrServerModule(),
                 playerModule(),
                 tmdbModule(),
+                titleModule(),
+                searchModule(),
+                homeModule(),
+                libraryModule(),
             )
         }
         val koin = org.koin.mp.KoinPlatform.getKoin()
         val service = koin.get<TitleService>()
-        val titles = koin.get<TmdbRepository>()
+        val titles = koin.get<TitleRepository>()
 
         val title = titles.saveTitle(
             mediaType = MediaType.MOVIE,

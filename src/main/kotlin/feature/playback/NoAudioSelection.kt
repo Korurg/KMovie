@@ -1,0 +1,9 @@
+package com.github.korurg.feature.playback
+
+/** No audio integration: the player launches without a preferred dubbing. */
+object NoAudioSelection : AudioSelectionPort {
+    override suspend fun preferredStudioForTitle(titleId: Long): Long? = null
+    override suspend fun studioForStreamTitle(title: String?): Long? = null
+    override suspend fun rememberStudioForStreamTitle(title: String?): Long? = null
+    override suspend fun rememberTitleChoice(titleId: Long, studioId: Long) = Unit
+}

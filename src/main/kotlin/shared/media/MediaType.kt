@@ -10,7 +10,8 @@ package com.github.korurg.shared.media
  */
 enum class MediaType(val apiValue: String) {
     MOVIE("movie"),
-    TV("tv");
+    TV("tv"),
+    ;
 
     companion object {
         fun of(value: String?): MediaType? = entries.firstOrNull { it.apiValue.equals(value, true) }

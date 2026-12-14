@@ -1,9 +1,9 @@
-package configuration
+package com.github.korurg.configuration
 
-import com.github.korurg.configuration.data.AppConfig
-import com.github.korurg.configuration.data.AppPaths
-import com.github.korurg.configuration.data.TmdbConfig
-import com.github.korurg.configuration.data.TorrServerConfig
+import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.configuration.model.AppPaths
+import com.github.korurg.configuration.model.TmdbConfig
+import com.github.korurg.configuration.model.TorrServerConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

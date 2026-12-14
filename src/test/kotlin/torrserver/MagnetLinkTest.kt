@@ -1,6 +1,6 @@
-package torrserver
+package com.github.korurg.feature.torrserver
 
-import com.github.korurg.torrserver.magnetLink
+import com.github.korurg.feature.torrserver.magnetLink
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -53,6 +53,6 @@ class MagnetLinkTest {
     fun `the magnet parses back to the same infohash`() {
         val magnet = magnetLink(hash, "Dune")
 
-        assertEquals(hash, com.github.korurg.torrserver.extractInfohash(magnet!!))
+        assertEquals(hash, com.github.korurg.feature.torrserver.extractInfohash(magnet!!))
     }
 }

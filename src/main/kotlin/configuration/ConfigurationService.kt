@@ -1,10 +1,19 @@
 package com.github.korurg.configuration
 
-import com.github.korurg.configuration.data.AppConfig
-import com.github.korurg.configuration.data.AppPaths
+import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.configuration.model.AppPaths
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermission
+import java.time.Instant
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Loads and stores the app configuration.
@@ -18,46 +27,141 @@ import java.nio.file.Path
  * edits something: a fresh install gets a readable file with all defaults, and a
  * config written by an older version is rewritten with any newly added sections on
  * the next start, so the user can find and edit them.
+ *
+ * The file holds a TMDB key and proxy passwords, so a bad read never destroys it:
+ * - a missing file is created from defaults;
+ * - a file that cannot be read (permissions, disk) is left alone and the previous
+ *   in-memory config is kept;
+ * - a file that does not decode is copied aside (`config.json.broken-<ts>`) before
+ *   defaults are written over it.
+ *
+ * Writes go through a temporary file in the same directory and an atomic move, so a
+ * crash mid-write cannot leave a truncated config behind. Fields this version does
+ * not know (written by a newer build) are carried across the rewrite.
  */
 class ConfigurationService(
     val json: Json,
     val configPath: Path = defaultConfigPath(),
 ) {
-    var appConfig: AppConfig = loadOrCreateDefault(configPath)
+    /** Last config known to be good; replaced only after a successful write. */
+    @Volatile
+    var appConfig: AppConfig = AppConfig()
         private set
+
+    /** Top-level fields the loaded file carried but this version does not declare. */
+    @Volatile
+    private var unknownFields: JsonObject = JsonObject(emptyMap())
+
+    init {
+        appConfig = loadOrCreateDefault(configPath)
+    }
 
     /** Data root, from which the database and the caches are resolved. */
     val paths: AppPaths
         get() = appConfig.paths
 
-    /** Directory of the config file: the data root unless [configPath] is elsewhere. */
-    fun dataRoot(): Path = paths.rootPath()
-
+    /**
+     * Reads [path], creating a default file when it does not exist.
+     *
+     * An unreadable or undecodable file is never silently overwritten with defaults:
+     * an unreadable one is left alone, an undecodable one is backed up first.
+     */
+    @Synchronized
     fun loadOrCreateDefault(path: Path = configPath): AppConfig {
         if (!Files.exists(path)) {
             return persist(path, AppConfig())
         }
-        val loaded = runCatching { json.decodeFromString<AppConfig>(Files.readString(path)) }
-            .getOrElse { return persist(path, AppConfig()) }
+        val text = try {
+            Files.readString(path)
+        } catch (e: Exception) {
+            logger.error(e) { "configuration: cannot read $path, keeping the current config" }
+            return appConfig
+        }
+        val loaded = try {
+            json.decodeFromString<AppConfig>(text)
+        } catch (e: Exception) {
+            logger.error(e) { "configuration: cannot decode $path" }
+            logger.error { "configuration: the original was kept at ${brokenCopy(path)}" }
+            return persist(path, AppConfig())
+        }.let { config -> config.copy(jackettConfig = config.jackettConfig.normalized()) }
         // Rewrite when the file predates a section: serialization fills defaults for
-        // missing keys in memory, but the file itself should show them too.
+        // missing keys in memory, but the file itself should show them too. Fields of
+        // a newer version that this one does not declare are kept by [persist].
         val needsRewrite = runCatching {
-            val onDisk = json.parseToJsonElement(Files.readString(path))
-            val expected = json.parseToJsonElement(json.encodeToString(AppConfig.serializer(), loaded))
-            onDisk != expected
+            json.parseToJsonElement(text) != json.parseToJsonElement(json.encodeToString(AppConfig.serializer(), loaded))
         }.getOrDefault(false)
-        return if (needsRewrite) persist(path, loaded) else loaded
+        unknownFields = runCatching { unknownOf(json.parseToJsonElement(text).jsonObject, loaded) }
+            .getOrDefault(JsonObject(emptyMap()))
+        return if (needsRewrite) persist(path, loaded) else loaded.also { appConfig = it }
     }
 
+    @Synchronized
     fun save(path: Path = this.configPath, appConfig: AppConfig) {
         persist(path, appConfig)
     }
 
+    /**
+     * Writes through a sibling temporary file and an atomic move.
+     *
+     * `ATOMIC_MOVE` replaces the target in one file-system step on every platform the
+     * app supports, so a half-written file is never the one the next start reads. The
+     * file carries the proxy password, so on POSIX it is made owner-only.
+     */
     private fun persist(path: Path, appConfig: AppConfig): AppConfig {
+        val encoded = runCatching {
+            json.encodeToJsonElement(AppConfig.serializer(), appConfig).jsonObject
+        }.getOrElse {
+            logger.error(it) { "configuration: cannot encode the config" }
+            return this.appConfig
+        }
+        // Unknown top-level fields survive a normalization rewrite and every save.
+        val merged = JsonObject(encoded + unknownFields)
         path.parent?.let { Files.createDirectories(it) }
-        Files.writeString(path, json.encodeToString(AppConfig.serializer(), appConfig))
+        val temp = path.resolveSibling("${path.fileName}.tmp")
+        try {
+            Files.writeString(temp, json.encodeToString(JsonElement.serializer(), merged))
+            restrictPermissions(temp)
+            Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (e: Exception) {
+            logger.error(e) { "configuration: cannot write $path" }
+            runCatching { Files.deleteIfExists(temp) }
+            return this.appConfig
+        }
         this.appConfig = appConfig
         return appConfig
+    }
+
+    /**
+     * Top-level keys of [stored] that this version's [loaded] config does not declare.
+     *
+     * Only the top level is compared: an unknown nested key would mean a section this
+     * version knows nothing about, which is out of scope for a plain forward-compatible
+     * file.
+     */
+    private fun unknownOf(stored: JsonObject, loaded: AppConfig): JsonObject {
+        val known = json.encodeToJsonElement(AppConfig.serializer(), loaded).jsonObject
+        // An old spelling that `@JsonNames` still reads is not an unknown field: it
+        // was folded into the current one and must not be written back forever.
+        val aliases = setOf("jacketConfig")
+        return JsonObject(stored.filterKeys { it !in known && it !in aliases })
+    }
+
+    /** A copy of an undecodable file next to the original; never overwritten. */
+    private fun brokenCopy(path: Path): Path? = runCatching {
+        val stamp = Instant.now().toString().replace(':', '-')
+        val backup = path.resolveSibling("${path.fileName}.broken-$stamp")
+        Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES)
+        backup
+    }.onFailure { logger.error(it) { "configuration: cannot back up $path" } }
+        .getOrNull()
+
+    private fun restrictPermissions(path: Path) {
+        runCatching {
+            Files.setPosixFilePermissions(
+                path,
+                setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
+            )
+        }
     }
 
     companion object {

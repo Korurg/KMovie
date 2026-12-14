@@ -1,13 +1,10 @@
-package vlc
+package com.github.korurg.feature.playback
 
-import com.github.korurg.vlc.PlaybackSession
-import com.github.korurg.vlc.VlcCommandBuilder
-import com.github.korurg.vlc.domain.Playhead
-import com.github.korurg.vlc.domain.VlcAudioStream
-import com.github.korurg.vlc.domain.VlcStatus
-import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import com.github.korurg.feature.playback.PlaybackSession
+import com.github.korurg.feature.playback.VlcCommandBuilder
+import com.github.korurg.feature.playback.domain.Playhead
+import com.github.korurg.feature.playback.domain.VlcAudioStream
+import com.github.korurg.feature.playback.domain.VlcStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,6 +12,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * The selection is handed to storage as it happens and survives cancellation —
@@ -25,8 +25,7 @@ class PlaybackSessionAudioTest {
     private val launch = VlcCommandBuilder(portProvider = { 1 }, passwordProvider = { "pw" })
         .build("sh", "http://example/stream")
 
-    private fun stream(index: Int, title: String, decoded: Boolean = false) =
-        VlcAudioStream(streamIndex = index, title = title, language = "Russian", codec = "aac", decoded = decoded)
+    private fun stream(index: Int, title: String, decoded: Boolean = false) = VlcAudioStream(streamIndex = index, title = title, language = "Russian", codec = "aac", decoded = decoded)
 
     private fun statuses() = sequenceOf(
         listOf(stream(1, "LostFilm Demo", decoded = true), stream(2, "Yakuza Demo")),

@@ -4,70 +4,39 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.rememberWindowState
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.shared.language.Language
-import com.github.korurg.tmdb.TmdbGenreLoader
-import com.github.korurg.tmdb.TmdbService
-import com.github.korurg.tmdb.domain.TmdbTitle
-import com.github.korurg.torrserver.TorrServerService
-import com.github.korurg.torrserver.domain.TorrServerState
-import com.github.korurg.ui.home.HomePage
-import com.github.korurg.ui.search.SearchPage
-import com.github.korurg.ui.search.SearchState
-import com.github.korurg.ui.settings.SettingsMenu
-import com.github.korurg.ui.sidepanel.HOME_KEY
-import com.github.korurg.ui.sidepanel.SEARCH_KEY
-import com.github.korurg.ui.sidepanel.SETTINGS_KEY
-import com.github.korurg.ui.sidepanel.SidePanel
-import com.github.korurg.ui.sidepanel.TORRENTS_KEY
-import com.github.korurg.ui.tmdb.SearchSource
-import com.github.korurg.ui.tmdb.TmdbState
-import com.github.korurg.ui.tmdb.TitlePageState
 import com.github.korurg.feature.episodes.domain.TitleTarget
-import com.github.korurg.ui.torrents.TorrentsPage
-import kotlinx.coroutines.launch
+import com.github.korurg.feature.home.ui.HomePage
+import com.github.korurg.feature.search.ui.SearchPage
+import com.github.korurg.feature.search.ui.SearchState
+import com.github.korurg.feature.settings.ui.SettingsMenu
+import com.github.korurg.feature.title.ui.SearchSource
+import com.github.korurg.feature.title.ui.TitlePageState
+import com.github.korurg.feature.title.ui.TmdbState
+import com.github.korurg.feature.tmdb.TmdbGenreLoader
+import com.github.korurg.feature.tmdb.TmdbService
+import com.github.korurg.feature.tmdb.domain.TmdbTitle
+import com.github.korurg.feature.torrents.ui.TorrentsPage
+import com.github.korurg.feature.torrserver.TorrServerService
+import com.github.korurg.feature.torrserver.domain.TorrServerState
+import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.language.LanguageState
+import com.github.korurg.ui.sidepanel.SidePanel
+import com.github.korurg.ui.theme.AppColorScheme
 import org.koin.compose.koinInject
-
-val AppColorScheme = darkColorScheme(
-    primary = Color(0xFFF39C12),
-    onPrimary = Color(0xFF1C2833),
-
-    secondary = Color(0xFFBDC3C7),
-    onSecondary = Color(0xFF1C2833),
-
-    tertiary = Color(0xFFF39C12),
-    onTertiary = Color(0xFF1C2833),
-
-    background = Color(0xFF1C2833),
-    onBackground = Color(0xFFECF0F1),
-
-    surface = Color(0xFF2C3E50),
-    onSurface = Color(0xFFECF0F1),
-
-    surfaceVariant = Color(0xFF34495E),
-    onSurfaceVariant = Color(0xFFBDC3C7),
-
-    outline = Color(0xFF566573),
-    outlineVariant = Color(0xFF34495E),
-)
-
-/**
- * Screens of the window. The key doubles as the side panel's selection, so a screen
- * opened from anywhere (a popular poster, for example) also moves the highlight.
- */
-private enum class Screen(val panelKey: String) {
-    HOME(HOME_KEY),
-    SEARCH(SEARCH_KEY),
-    TORRENTS(TORRENTS_KEY),
-    SETTINGS(SETTINGS_KEY)
-}
 
 @Composable
 fun MainWindow(onCloseRequest: () -> Unit) {
@@ -94,7 +63,7 @@ fun MainWindow(onCloseRequest: () -> Unit) {
         configurationService.save(
             appConfig = configurationService.appConfig.copy(
                 generalConfig = configurationService.appConfig.generalConfig.copy(language = next),
-            )
+            ),
         )
     }
 
@@ -114,7 +83,7 @@ fun MainWindow(onCloseRequest: () -> Unit) {
         Window(
             onCloseRequest = onCloseRequest,
             title = "KMovie",
-            state = rememberWindowState(placement = WindowPlacement.Maximized)
+            state = rememberWindowState(placement = WindowPlacement.Maximized),
         ) {
             MaterialTheme(colorScheme = AppColorScheme) {
                 Surface {
@@ -150,7 +119,8 @@ fun MainWindow(onCloseRequest: () -> Unit) {
                                 Screen.TORRENTS -> TorrentsPage()
                                 Screen.SETTINGS -> SettingsMenu(
                                     language = language,
-                                    onLanguageChange = ::changeLanguage)
+                                    onLanguageChange = ::changeLanguage,
+                                )
                             }
                         }
                     }

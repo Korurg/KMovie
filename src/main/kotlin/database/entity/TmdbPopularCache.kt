@@ -14,7 +14,7 @@ import org.babyfish.jimmer.sql.Table
  * The "popular" list of one media type, cached in the database.
  *
  * TMDB's popular lists change slowly and are shown on every home screen visit, so
- * they are fetched at most once per [MEDIA_TTL_MILLIS] and served from here in
+ * they are fetched at most once per `POPULAR_TTL_MILLIS` in `database.domain` and served from here in
  * between. [payload] is the serialized list of application models, so the cache does
  * not depend on the wire format.
  *
@@ -40,9 +40,4 @@ interface TmdbPopularCache {
 
     @Column(name = "fetched_at")
     val fetchedAt: Long
-
-    companion object {
-        /** The list is refreshed every three days, as required for the home screen. */
-        const val MEDIA_TTL_MILLIS: Long = 3L * 24 * 60 * 60 * 1000
-    }
 }

@@ -1,9 +1,9 @@
-package torrserver
+package com.github.korurg.feature.torrserver
 
-import com.github.korurg.torrserver.api.response.TorrentFile
-import com.github.korurg.torrserver.domain.TorrentState
-import com.github.korurg.torrserver.api.response.TorrentStatus
-import com.github.korurg.torrserver.api.response.pickVideo
+import com.github.korurg.feature.torrserver.api.response.TorrentStatus
+import com.github.korurg.feature.torrserver.domain.TorrentState
+import com.github.korurg.shared.torrent.TorrentFile
+import com.github.korurg.shared.torrent.pickVideo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

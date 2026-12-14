@@ -2,19 +2,18 @@ package com.github.korurg.feature.title
 
 import com.github.korurg.database.EpisodeRepository
 import com.github.korurg.database.ReleaseTorrentRepository
-import com.github.korurg.database.TmdbRepository
+import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.entity.TitleOrigin
-import com.github.korurg.feature.episodes.TorrentEpisodeService
+import com.github.korurg.database.domain.TitleRecord
+import com.github.korurg.database.domain.TitleTranslation
+import com.github.korurg.feature.episodes.EpisodeCatalog
 import com.github.korurg.feature.episodes.domain.TitleTarget
-import com.github.korurg.feature.episodes.domain.nameOf
-import com.github.korurg.feature.episodes.domain.typeOf
-import com.github.korurg.feature.episodes.domain.yearOf
 import com.github.korurg.feature.title.domain.TitleTorrent
+import com.github.korurg.feature.tmdb.TmdbService
+import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
+import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
-import com.github.korurg.tmdb.domain.TmdbSeason
-import com.github.korurg.tmdb.domain.TmdbTitleDetails
-import com.github.korurg.torrserver.api.response.TorrentFile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,12 +35,13 @@ private val logger = KotlinLogging.logger {}
  * still opens, because the card itself is built in memory by the builder.
  */
 class TitleService(
-    private val titles: TmdbRepository,
+    private val titles: TitleRepository,
     private val episodes: EpisodeRepository,
     private val releases: ReleaseTorrentRepository,
     private val progress: WatchProgressRepository,
-    private val torrentEpisodes: TorrentEpisodeService,
-    private val tmdb: com.github.korurg.tmdb.TmdbService,
+    private val episodeCatalog: EpisodeCatalog,
+    private val tmdb: TmdbService,
+    private val matcher: TmdbTitleMatcher,
     private val language: () -> Language,
 ) {
 
@@ -54,13 +54,13 @@ class TitleService(
     suspend fun ensureTitle(
         target: TitleTarget,
         details: TmdbTitleDetails? = null,
-    ): com.github.korurg.database.entity.Title? = withContext(Dispatchers.IO) {
+    ): TitleRecord? = withContext(Dispatchers.IO) {
         runCatching {
             when (target) {
                 is TitleTarget.Tmdb -> titles.saveTitle(
                     mediaType = target.type,
                     tmdbId = target.id.value,
-                    translation = com.github.korurg.database.entity.TitleTranslation(
+                    translation = TitleTranslation(
                         language = language(),
                         title = details?.title ?: target.title,
                         originalTitle = details?.originalTitle ?: target.originalTitle,
@@ -82,7 +82,7 @@ class TitleService(
                 // A resume note usually belongs to a title that already exists: the
                 // torrent's release link is the authority, and a second row keyed by
                 // the file name would split the very card the rail opened.
-                is TitleTarget.Resume -> titleOfResume(target.torrentHash, target.filePath)
+                is TitleTarget.Resume -> titleOfResume(target.torrentHash)
                     ?: titles.saveReleaseTitle(
                         mediaType = target.type,
                         name = target.name,
@@ -95,43 +95,21 @@ class TitleService(
     }
 
     /**
-     * The title a release belongs to, created from the release name when the library
-     * does not know it yet.
-     *
-     * Called on Watch, so the library gains a row exactly when the user commits to
-     * watching, and the release is linked in the same breath.
-     */
-    suspend fun titleForRelease(releaseTitle: String?, mediaType: com.github.korurg.shared.media.MediaType) =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val parsed = com.github.korurg.jackett.ReleaseTitleParser.parse(releaseTitle)
-                val name = parsed.name ?: releaseTitle?.takeIf { it.isNotBlank() } ?: return@runCatching null
-                titles.saveReleaseTitle(
-                    mediaType = mediaType,
-                    name = name,
-                    year = parsed.year,
-                    language = language(),
-                )
-            }.onFailure { logger.warn(it) { "database: cannot store a release-born title" } }
-                .getOrNull()
-        }
-
-    /**
      * Points a stored title at its TMDB id and fills it with catalog details.
      *
      * This is the merge of the chosen hybrid policy: a title first known only as a
      * release keeps its row, its releases and its history, and becomes a TMDB title.
      */
     suspend fun attachMetadata(
-        title: com.github.korurg.database.entity.Title,
+        title: TitleRecord,
         details: TmdbTitleDetails,
-    ): com.github.korurg.database.entity.Title = withContext(Dispatchers.IO) {
+    ): TitleRecord = withContext(Dispatchers.IO) {
         runCatching {
             titles.attachTmdbId(title, details.id.value)
             titles.saveTitle(
                 mediaType = details.type,
                 tmdbId = details.id.value,
-                translation = com.github.korurg.database.entity.TitleTranslation(
+                translation = TitleTranslation(
                     language = language(),
                     title = details.title,
                     originalTitle = details.originalTitle,
@@ -150,7 +128,7 @@ class TitleService(
     suspend fun hashesOf(titleId: Long): List<String> = withContext(Dispatchers.IO) {
         val releaseIds = titles.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
         if (releaseIds.isEmpty()) return@withContext emptyList()
-        runCatching { releases.hashesForReleases(releaseIds) }.getOrDefault(emptyList())
+        runCatchingCancellable { releases.hashesForReleases(releaseIds) }.getOrDefault(emptyList())
     }
 
     /**
@@ -184,54 +162,14 @@ class TitleService(
     }
 
     /**
-     * Which torrent file the Watch button should start for a series.
+     * The stored title a torrent belongs to, if the library knows it.
      *
-     * A film is one file and needs nothing here; a series continues at an episode, and
-     * a season pack holds all of them — so the file is picked by the episode the card
-     * continues at (or the earliest one in the pack when nothing was watched), not by
-     * the largest file. Returns `null` for a film, for a torrent with no episode in its
-     * names and for one with no video, which makes the caller fall back to the default
-     * pick.
+     * The release link is per torrent, not per file: every file of a torrent belongs
+     * to the same title, so a file path says nothing extra here.
      */
-    suspend fun startFileOf(
-        titleId: Long,
-        torrentHash: String,
-        files: List<TorrentFile>,
-        continued: com.github.korurg.feature.episodes.domain.EpisodeRef?,
-    ): TorrentFile? = withContext(Dispatchers.IO) {
-        runCatching { torrentEpisodes.startFile(titleId, torrentHash, files, continued) }.getOrNull()
-    }
-
-    /**
-     * The compiled series block of a title; empty for a film.
-     *
-     * [filesByHash] is the whole file list of every torrent of the title, not only the
-     * chosen video: the parser finds the episodes in the pack, and the mapping is
-     * written here so the list is usable on the first open, before any playback.
-     */
-    suspend fun episodesOf(
-        titleId: Long,
-        details: TmdbTitleDetails?,
-        filesByHash: Map<String, List<TorrentFile>>,
-        resumeFile: com.github.korurg.feature.episodes.domain.TitleCard.ResumeFile? = null,
-    ) = withContext(Dispatchers.IO) {
-        filesByHash.forEach { (hash, files) ->
-            runCatching { torrentEpisodes.mapFiles(titleId, hash, files) }
-        }
-        torrentEpisodes.seriesBlock(
-            titleId = titleId,
-            catalog = details?.seasons.orEmpty(),
-            filesByHash = filesByHash,
-            language = language(),
-            resumeFile = resumeFile,
-        )
-    }
-
-    /** The stored title a resume note's torrent belongs to, if the library knows it. */
     suspend fun titleOfResume(
         torrentHash: String,
-        filePath: String,
-    ): com.github.korurg.database.entity.Title? = withContext(Dispatchers.IO) {
+    ): TitleRecord? = withContext(Dispatchers.IO) {
         runCatching {
             val releases = releases.releasesByHashes(listOf(torrentHash))[torrentHash.lowercase()].orEmpty()
             if (releases.isEmpty()) return@runCatching null
@@ -250,145 +188,34 @@ class TitleService(
         runCatching {
             val row = when (target) {
                 is TitleTarget.Tmdb -> return@withContext target
-                is TitleTarget.Resume -> titleOfResume(target.torrentHash, target.filePath)
+                is TitleTarget.Resume -> titleOfResume(target.torrentHash)
                 is TitleTarget.Release -> titles.byNameKey(target.type, target.name, target.year)
             }
             val tmdbId = row?.let { titles.tmdbId(it.id) }
                 // A release-born title nobody matched yet: the name it was stored
                 // under is what finds it in the catalog, and the match is remembered
                 // on the row so the next open does not search again.
-                ?: findInTmdb(target)?.let { found ->
-                    row?.let { attachTmdbIdAndDescribe(it, found) }
+                ?: matcher.find(target)?.let { found ->
+                    row?.let { matcher.attach(it, found) }
                     found.id.value
                 }
                 ?: return@runCatching null
-            val type = row?.mediaType ?: target.typeOf()
+            val type = row?.mediaType ?: target.type
             TitleTarget.Tmdb(
-                id = com.github.korurg.shared.id.TmdbId(tmdbId),
+                id = TmdbId(tmdbId),
                 type = type,
-                title = row?.let { titles.translation(it.id, language())?.name } ?: target.nameOf(),
+                title = row?.let { titles.translation(it.id, language())?.name } ?: target.name,
                 originalTitle = row?.let { titles.translation(it.id, language())?.originalTitle },
-                releaseYear = row?.releaseYear ?: target.yearOf(),
+                releaseYear = row?.releaseYear ?: target.year,
             )
         }.getOrNull()
     }
 
-    /**
-     * The best catalog match for a card entry point, searched by its name.
-     *
-     * The year narrows the match because a remake shares the name; when nothing
-     * matches the name exactly, the first result is still better than no metadata at
-     * all, since the user opened that title deliberately.
-     */
-    private suspend fun findInTmdb(target: TitleTarget): com.github.korurg.tmdb.domain.TmdbTitle? {
-        val name = target.nameOf().takeIf { it.isNotBlank() } ?: return null
-        if (!tmdb.available) return null
-        val results = runCatching { tmdb.search(name) }.getOrNull().orEmpty()
-        if (results.isEmpty()) return null
-        val sameType = results.filter { it.type == target.typeOf() }
-        val candidates = sameType.ifEmpty { results }
-        val year = target.yearOf()
-        return candidates.firstOrNull { year != null && it.releaseYear == year }
-            ?: candidates.firstOrNull { it.title.equals(name, ignoreCase = true) }
-            ?: candidates.first()
-    }
-
-    /**
-     * Remembers a performed match: the stored title gains its TMDB id and the basic
-     * fields, so the next open is a single lookup and the poster survives a restart.
-     */
-    private suspend fun attachTmdbIdAndDescribe(
-        row: com.github.korurg.database.entity.Title,
-        found: com.github.korurg.tmdb.domain.TmdbTitle,
-    ) {
-        runCatching {
-            titles.attachTmdbId(row, found.id.value)
-            titles.saveTitle(
-                mediaType = found.type,
-                tmdbId = found.id.value,
-                translation = com.github.korurg.database.entity.TitleTranslation(
-                    language = language(),
-                    title = found.title,
-                    originalTitle = found.originalTitle,
-                    overview = found.overview.takeIf { it.isNotBlank() },
-                ),
-                posterPath = found.posterPath,
-                backdropPath = found.backdropPath,
-                releaseYear = found.releaseYear,
-                voteAverage = found.voteAverage,
-            )
-        }
-    }
-
     /** A stored title by its row id, used when the card watches a release. */
     suspend fun titleById(id: Long) = withContext(Dispatchers.IO) {
-        runCatching { titles.titleById(id) }.getOrNull()
+        runCatchingCancellable { titles.titleById(id) }.getOrNull()
     }
-
-    /**
-     * Fills [episode_translation] with the catalog's episode names.
-     *
-     * The names are fetched once per season and stored, so the card shows them offline
-     * and a language switch re-reads only what it does not have. A title with no TMDB
-     * id, or a film, simply has nothing to fetch: the block then shows numbers only.
-     */
-    suspend fun fillEpisodeNames(
-        titleId: Long,
-        details: TmdbTitleDetails?,
-    ): Unit = withContext(Dispatchers.IO) {
-        val type = details?.type ?: return@withContext
-        if (type != com.github.korurg.shared.media.MediaType.TV) return@withContext
-        val tmdbId = details.id
-        val seasons = details.seasons.filter { it.episodeCount > 0 }
-        if (seasons.isEmpty()) return@withContext
-        val language = language()
-
-        seasons.forEach { season ->
-            val rows = runCatching { episodes.episodesOf(titleId) }
-                .getOrDefault(emptyList())
-                .filter { it.seasonNumber == season.seasonNumber }
-            // A season already described in this language is not fetched again: the
-            // names rarely change, and a card opened twice must not hit the API twice.
-            val described = rows.isNotEmpty() && rows.all { row ->
-                episodes.texts(listOf(row.id), language)[row.id]?.name != null
-            }
-            if (described) return@forEach
-
-            val fetched = runCatching { tmdb.episodes(type, tmdbId, season.seasonNumber) }
-                .onFailure { logger.warn(it) { "tmdb: cannot load season ${season.seasonNumber}" } }
-                .getOrDefault(emptyList())
-            if (fetched.isEmpty()) return@forEach
-
-            // The episode rows come from the catalog list, so an episode TMDB names
-            // but no file holds is still there to be described.
-            val saved = episodes.saveEpisodes(
-                titleId = titleId,
-                refs = fetched.map {
-                    com.github.korurg.feature.episodes.domain.EpisodeRef(
-                        season = it.seasonNumber,
-                        episode = it.episodeNumber,
-                    )
-                },
-            ).associateBy { it.episodeNumber }
-            fetched.forEach { episode ->
-                val row = saved[episode.episodeNumber] ?: return@forEach
-                episodes.saveText(
-                    episodeId = row.id,
-                    language = language,
-                    name = episode.name,
-                    overview = episode.overview,
-                    airDate = episode.airDate,
-                    runtimeMinutes = episode.runtimeMinutes,
-                    stillPath = episode.stillPath,
-                )
-            }
-        }
-    }
-
-    /** Catalogue seasons of a title, whether or not any file exists for them. */
-    fun catalogueSeasons(details: TmdbTitleDetails?): List<TmdbSeason> = details?.seasons.orEmpty()
 
     /** The stored title is release-born: TMDB has not described it yet. */
-    fun isReleaseBorn(title: com.github.korurg.database.entity.Title): Boolean =
-        title.origin == TitleOrigin.RELEASE
+    fun isReleaseBorn(title: TitleRecord): Boolean = title.releaseBorn
 }

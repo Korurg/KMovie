@@ -1,8 +1,8 @@
 package com.github.korurg.feature.episodes
 
-import com.github.korurg.torrserver.api.response.TorrentFile
-import com.github.korurg.torrserver.api.response.isVideo
-import com.github.korurg.torrserver.api.response.pickVideo
+import com.github.korurg.shared.torrent.TorrentFile
+import com.github.korurg.shared.torrent.isVideo
+import com.github.korurg.shared.torrent.pickVideo
 
 /**
  * The file a new viewing starts with.
