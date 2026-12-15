@@ -153,6 +153,7 @@ class SeriesBlockBuilder(
         TitleEpisodes(
             seasons = ordered,
             continueWatching = continueRow(ordered),
+            upNext = nextRow(ordered),
         )
     }
 
@@ -224,6 +225,24 @@ class SeriesBlockBuilder(
             // episode 1 watched starts episode 1 again instead of 2.
             ?: available.firstOrNull { it.progress?.watchedToEnd != true }
             ?: available.firstOrNull()
+    }
+
+    /**
+     * The next episode to watch across the catalog, even when it is not downloaded yet.
+     *
+     * Unlike [continueRow], this is not limited to available files: after season 1 is
+     * finished and season 2 is still only in TMDB, the next step is season 2 episode 1.
+     * Specials and season-pack rows are skipped because they have no positive episode
+     * number.
+     */
+    private fun nextRow(seasons: List<SeasonRow>): EpisodeRow? {
+        val numbered = seasons.flatMap { it.episodes }.filter { row ->
+            val episode = row.ref.episode
+            episode != null && episode > 0
+        }
+        return numbered.firstOrNull {
+            it.progress?.started == true && it.progress.watchedToEnd == false
+        } ?: numbered.firstOrNull { it.progress?.watchedToEnd != true }
     }
 
     /**

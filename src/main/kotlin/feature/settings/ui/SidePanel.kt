@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocalMovies
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ fun SidePanel(
     selected: ActiveSettingsMenu,
     onGeneralSettingsClick: () -> Unit,
     onAiSettingsClick: () -> Unit,
+    onRecommendationSettingsClick: () -> Unit,
     onJackettSettingsClick: () -> Unit,
     onTmdbSettingsClick: () -> Unit,
     onTorrServerSettingsClick: () -> Unit,
@@ -66,6 +68,12 @@ fun SidePanel(
             contentDescription = localizedText("aiSettings"),
             selected = selected == ActiveSettingsMenu.AI,
             onClick = onAiSettingsClick,
+        )
+        SidePanelItem(
+            imageVector = Icons.Default.Speed,
+            contentDescription = localizedText("recommendationSettings"),
+            selected = selected == ActiveSettingsMenu.RECOMMENDATION,
+            onClick = onRecommendationSettingsClick,
         )
         SidePanelItem(
             imageVector = Icons.Default.Dns,

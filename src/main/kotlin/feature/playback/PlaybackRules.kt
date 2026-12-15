@@ -37,6 +37,14 @@ fun resumePosition(progress: WatchProgressRecord?): Int = when {
 }
 
 /**
+ * Where playback actually starts for a request.
+ *
+ * Clicking a watched episode is an explicit replay and starts from zero; ordinary
+ * playback resumes the stored playhead.
+ */
+fun startPosition(progress: WatchProgressRecord?, restartFromBeginning: Boolean): Int = if (restartFromBeginning) 0 else resumePosition(progress)
+
+/**
  * Folds one VLC status into the session's playhead.
  *
  * Two behaviours of the interface matter here (verified against VLC 3.0):

@@ -14,6 +14,7 @@ import com.github.korurg.feature.audio.ui.rememberAudioPicker
 import com.github.korurg.feature.episodes.EpisodeCatalog
 import com.github.korurg.feature.episodes.TitleCardBuilder
 import com.github.korurg.feature.episodes.domain.EpisodeRow
+import com.github.korurg.feature.episodes.domain.TitleEpisodes
 import com.github.korurg.feature.episodes.domain.TitleTarget
 import com.github.korurg.feature.episodes.domain.facts
 import com.github.korurg.feature.jackett.SearchService
@@ -24,6 +25,8 @@ import com.github.korurg.feature.library.LibraryAddService
 import com.github.korurg.feature.library.WatchRelease
 import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.playback.domain.PlaybackRequest
+import com.github.korurg.feature.recommendation.ReleaseRecommender
+import com.github.korurg.feature.recommendation.domain.MonitorSize
 import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.tmdb.ReleaseQuery
 import com.github.korurg.feature.tmdb.TmdbService
@@ -61,11 +64,29 @@ fun TitlePageHost(
     torrServer: TorrServerClient = koinInject(),
     languageState: LanguageState = koinInject(),
     audioService: AudioService = koinInject(),
+    monitorSize: MonitorSize? = null,
+    recommender: ReleaseRecommender = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
     val audioPicker = rememberAudioPicker()
     var currentAudioResult: SearchResult? by remember { mutableStateOf(null) }
     val target = state.target ?: return
+
+    fun applyEpisodes(next: TitleEpisodes) {
+        state.episodes = next
+        val upNext = next.upNext
+        // The next episode drives the automatic season filter and the episode list,
+        // but an explicit user choice (including "All seasons") is never overridden.
+        if (upNext != null && !state.seasonFilterPinned) {
+            state.season = upNext.ref.season
+        }
+        if (!state.seasonListPinned) {
+            state.selectedSeason = upNext?.ref?.season
+                ?: state.card?.resumeFile?.season
+                ?: next.continueWatching?.ref?.season
+                ?: next.seasons.firstOrNull()?.season
+        }
+    }
 
     // Details are a bonus: a failure leaves the card assembled from the target alone.
     //
@@ -124,12 +145,7 @@ fun TitlePageHost(
             // assembled, so a second open shows them without a network round trip.
             episodeCatalog.fillNames(stored.id, details)
             val files = filesOf(stored.id, titleService, torrServer)
-            state.episodes = episodeCatalog.block(stored.id, details, files, card.resumeFile)
-            // The season the user stopped in is the one the list opens on: opening a
-            // series on season 1 would hide the very episode the hero resumes.
-            state.selectedSeason = state.episodes.continueWatching?.ref?.season
-                ?: card.resumeFile?.season
-                ?: state.episodes.seasons.firstOrNull()?.season
+            applyEpisodes(episodeCatalog.block(stored.id, details, files, card.resumeFile))
         }
     }
 
@@ -146,6 +162,8 @@ fun TitlePageHost(
         }
     }
 
+    val searchTargetSeason = state.episodes.upNext?.ref?.season
+
     LaunchedEffect(
         releaseQuery.text,
         state.category,
@@ -155,17 +173,31 @@ fun TitlePageHost(
         state.sort,
         state.descending,
         state.refreshGeneration,
+        state.rankingRevision,
+        monitorSize,
+        searchTargetSeason,
+        state.storedTitleId,
     ) {
         state.releasesLoading = true
         state.releasesError = null
         try {
-            state.response = searchService.search(
+            val profile = recommender.profile(
+                monitorSize = monitorSize,
+                targetSeason = searchTargetSeason,
+                titleId = state.storedTitleId,
+            )
+            val response = searchService.search(
                 query = releaseQuery.text,
                 filters = SearchFilters(state.category, state.voice, state.quality, state.season),
                 sort = state.sort,
                 descending = state.descending,
                 generation = state.refreshGeneration,
             )
+            val ranking = recommender.rank(response.items, state.sort, state.descending, profile)
+            state.response = response.copy(items = ranking.ordered)
+            state.responseSeason = searchTargetSeason
+            state.evaluations = ranking.evaluations
+            state.bestKey = ranking.bestKey
             state.searched = true
         } catch (e: CancellationException) {
             throw e
@@ -184,6 +216,24 @@ fun TitlePageHost(
             state.notice = it
             playService.consumeNotice()
         }
+    }
+
+    // The playhead is stored when VLC exits, so the series block and the next-episode
+    // target are reloaded once the active session ends instead of staying on the old
+    // season until the card is reopened.
+    val activePlayback by playService.active.collectAsState()
+    var wasPlaying by remember { mutableStateOf(activePlayback != null) }
+    LaunchedEffect(activePlayback) {
+        val playing = activePlayback != null
+        if (wasPlaying && !playing) {
+            val storedId = state.storedTitleId
+            if (storedId != null) {
+                val files = filesOf(storedId, titleService, torrServer)
+                applyEpisodes(episodeCatalog.block(storedId, state.details, files, state.card?.resumeFile))
+                state.torrents = titleService.torrentsOf(storedId)
+            }
+        }
+        wasPlaying = playing
     }
 
     val card = state.card ?: return
@@ -218,6 +268,7 @@ fun TitlePageHost(
                     fileIndex = file.id,
                     fallbackFile = file,
                     titleId = state.storedTitleId,
+                    restartFromBeginning = row.progress?.watchedToEnd == true,
                 ),
             )
         }
@@ -234,6 +285,9 @@ fun TitlePageHost(
             currentTorrentHash = card.resumeFile?.torrentHash,
             releaseQuery = releaseQuery,
             response = state.response,
+            responseSeason = state.responseSeason,
+            evaluations = state.evaluations,
+            bestKey = state.bestKey,
             loading = state.releasesLoading,
             error = state.releasesError,
             notice = state.notice,
@@ -250,12 +304,18 @@ fun TitlePageHost(
             ),
         ),
         actions = TitleDetailsActions(
-            onSeasonSelected = { state.selectedSeason = it },
+            onSeasonSelected = {
+                state.selectedSeason = it
+                state.seasonListPinned = true
+            },
             onPlayEpisode = ::playEpisode,
             onFilterChange = { filters ->
                 state.category = filters.category
                 state.voice = filters.voice
                 state.quality = filters.quality
+                if (filters.season != state.season) {
+                    state.seasonFilterPinned = true
+                }
                 state.season = filters.season
                 state.sort = filters.sort
                 state.descending = filters.descending
@@ -280,7 +340,7 @@ fun TitlePageHost(
                         titleId = state.storedTitleId,
                         // A series continues at its next episode: the release may be a whole
                         // season pack, and its largest file is not where watching starts.
-                        continued = state.episodes.continueWatching?.ref,
+                        continued = state.episodes.upNext?.ref ?: state.episodes.continueWatching?.ref,
                         pickAudio = { options -> audioPicker.pick(options) },
                     )
                     // The release just watched is now part of the title: reload so the
@@ -288,7 +348,7 @@ fun TitlePageHost(
                     // reopening the card.
                     val files = state.storedTitleId?.let { filesOf(it, titleService, torrServer) }.orEmpty()
                     state.storedTitleId?.let {
-                        state.episodes = episodeCatalog.block(it, state.details, files)
+                        applyEpisodes(episodeCatalog.block(it, state.details, files))
                         state.torrents = titleService.torrentsOf(it)
                     }
                 }
@@ -305,11 +365,13 @@ fun TitlePageHost(
     AudioPickerDialogHost(
         picker = audioPicker,
         onRatingChange = { option, rating ->
-            withContext(Dispatchers.IO) {
+            val updated = withContext(Dispatchers.IO) {
                 runCatching { audioService.rate(option, rating) }.getOrNull()
                 val result = currentAudioResult ?: return@withContext emptyList()
                 runCatching { audioService.optionsFor(result) }.getOrDefault(emptyList())
             }
+            state.rankingRevision++
+            updated
         },
     )
 }

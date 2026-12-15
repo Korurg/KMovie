@@ -21,6 +21,7 @@ import com.github.korurg.shared.language.Language
 enum class ActiveSettingsMenu {
     GENERAL,
     AI,
+    RECOMMENDATION,
     JACKETT,
     TMDB,
     TORRSERVER,
@@ -45,6 +46,7 @@ fun SettingsMenu(
             selected = activeSettingsMenu,
             onGeneralSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.GENERAL },
             onAiSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.AI },
+            onRecommendationSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.RECOMMENDATION },
             onJackettSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.JACKETT },
             onTmdbSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.TMDB },
             onTorrServerSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.TORRSERVER },
@@ -60,6 +62,7 @@ fun SettingsMenu(
             when (activeSettingsMenu) {
                 ActiveSettingsMenu.GENERAL -> GeneralSettingsMenu(language, onLanguageChange)
                 ActiveSettingsMenu.AI -> GeneralSettingsMenu(language, onLanguageChange)
+                ActiveSettingsMenu.RECOMMENDATION -> RecommendationSettingsMenu()
                 ActiveSettingsMenu.JACKETT -> JackettSettingsMenu()
                 ActiveSettingsMenu.TMDB -> TmdbSettingsMenu()
                 ActiveSettingsMenu.TORRSERVER -> TorrServerSettingsMenu()

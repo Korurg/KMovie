@@ -6,7 +6,9 @@ import com.github.korurg.feature.home.di.homeModule
 import com.github.korurg.feature.jackett.di.jackettModule
 import com.github.korurg.feature.library.di.libraryModule
 import com.github.korurg.feature.playback.di.playerModule
+import com.github.korurg.feature.recommendation.di.recommendationModule
 import com.github.korurg.feature.search.di.searchModule
+import com.github.korurg.feature.speedtest.di.speedTestModule
 import com.github.korurg.feature.title.di.titleModule
 import com.github.korurg.feature.tmdb.di.tmdbModule
 import com.github.korurg.feature.torrserver.di.torrServerModule
@@ -98,6 +100,8 @@ class ArchitectureTest {
                 tmdbModule(),
                 titleModule(),
                 searchModule(),
+                recommendationModule(),
+                speedTestModule(),
                 homeModule(),
                 libraryModule(),
             )

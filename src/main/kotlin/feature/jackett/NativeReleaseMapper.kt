@@ -71,6 +71,7 @@ internal fun qualityFromText(text: String?): VideoQuality? {
     if (text == null) return null
     return when {
         Regex("""(?i)(?<![a-z0-9])(2160p|4k)(?![a-z0-9])""").containsMatchIn(text) -> VideoQuality.P2160
+        Regex("""(?i)(?<![a-z0-9])(1440p|2k)(?![a-z0-9])""").containsMatchIn(text) -> VideoQuality.P1440
         Regex("""(?i)(?<![a-z0-9])1080p(?![a-z0-9])""").containsMatchIn(text) -> VideoQuality.P1080
         Regex("""(?i)(?<![a-z0-9])720p(?![a-z0-9])""").containsMatchIn(text) -> VideoQuality.P720
         else -> null
@@ -82,6 +83,7 @@ private fun qualityFromProbe(streams: List<NativeProbeStream>): VideoQuality? = 
     val height = stream.height ?: return@mapNotNull null
     when {
         width >= 3840 || height >= 2160 -> VideoQuality.P2160
+        height >= 1440 -> VideoQuality.P1440
         width >= 1920 || height >= 1080 -> VideoQuality.P1080
         width >= 1280 || height >= 720 -> VideoQuality.P720
         else -> null
@@ -91,7 +93,8 @@ private fun qualityFromProbe(streams: List<NativeProbeStream>): VideoQuality? = 
 private fun qualityFromInfo(info: NativeInfo?): VideoQuality? = when (val quality = info?.quality) {
     null -> null
     in 2160..Int.MAX_VALUE -> VideoQuality.P2160
-    in 1080 until 2160 -> VideoQuality.P1080
+    in 1440 until 2160 -> VideoQuality.P1440
+    in 1080 until 1440 -> VideoQuality.P1080
     in 720 until 1080 -> VideoQuality.P720
     else -> null
 }

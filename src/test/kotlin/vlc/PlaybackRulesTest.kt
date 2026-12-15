@@ -8,6 +8,7 @@ import com.github.korurg.feature.playback.isWatchedToEnd
 import com.github.korurg.feature.playback.nextPlayhead
 import com.github.korurg.feature.playback.pickFile
 import com.github.korurg.feature.playback.resumePosition
+import com.github.korurg.feature.playback.startPosition
 import com.github.korurg.shared.torrent.TorrentFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,6 +58,15 @@ class PlaybackRulesTest {
         // minutes may be unwatched, and refusing to resume them would hide the very
         // thing the user is looking for.
         assertEquals(880, resumePosition(progressRecord(880, duration = 888, finished = true)))
+    }
+
+    @Test
+    fun `an explicit replay of a watched episode starts from zero`() {
+        val watched = progressRecord(880, duration = 888, finished = true)
+
+        assertEquals(0, startPosition(watched, restartFromBeginning = true))
+        assertEquals(880, startPosition(watched, restartFromBeginning = false))
+        assertEquals(754, startPosition(progressRecord(754, duration = 888), restartFromBeginning = false))
     }
 
     @Test

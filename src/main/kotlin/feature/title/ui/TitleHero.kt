@@ -149,7 +149,18 @@ fun TitleHero(
                                 )
                             }
                             Spacer(Modifier.width(6.dp))
-                            Text(localizedText(it.labelKey))
+                            Text(
+                                when {
+                                    it.season != null && it.episode != null -> localizedText(
+                                        "watchSeasonEpisode",
+                                        "season" to it.season,
+                                        "episode" to it.episode,
+                                    )
+
+                                    it.season != null -> localizedText("watchSeason", "season" to it.season)
+                                    else -> localizedText(it.labelKey)
+                                },
+                            )
                         }
                     }
                 }

@@ -55,6 +55,7 @@ fun MainWindow(onCloseRequest: () -> Unit) {
     val torrServer: TorrServerService = koinInject()
     val torrServerState by torrServer.state.collectAsState()
     val scope = rememberCoroutineScope()
+    val windowState = rememberWindowState(placement = WindowPlacement.Maximized)
 
     // A change is written to the config, so the next start opens in the same
     // language; the non-composable services read it from `LanguageState`.
@@ -83,8 +84,11 @@ fun MainWindow(onCloseRequest: () -> Unit) {
         Window(
             onCloseRequest = onCloseRequest,
             title = "KMovie",
-            state = rememberWindowState(placement = WindowPlacement.Maximized),
+            state = windowState,
         ) {
+            // The display the window sits on, in physical pixels; it follows the window
+            // to another monitor and does not depend on window size.
+            val monitorSize = rememberMonitorSize(window)
             MaterialTheme(colorScheme = AppColorScheme) {
                 Surface {
                     Row(modifier = Modifier.fillMaxSize()) {
@@ -115,7 +119,7 @@ fun MainWindow(onCloseRequest: () -> Unit) {
                                     },
                                 )
 
-                                Screen.SEARCH -> SearchPage(state = searchState)
+                                Screen.SEARCH -> SearchPage(state = searchState, monitorSize = monitorSize)
                                 Screen.TORRENTS -> TorrentsPage()
                                 Screen.SETTINGS -> SettingsMenu(
                                     language = language,

@@ -57,6 +57,8 @@ import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.library.LibraryAddService
 import com.github.korurg.feature.library.WatchRelease
 import com.github.korurg.feature.playback.PlaybackService
+import com.github.korurg.feature.recommendation.ReleaseRecommender
+import com.github.korurg.feature.recommendation.domain.MonitorSize
 import com.github.korurg.feature.title.ui.SearchSource
 import com.github.korurg.feature.title.ui.TitlePageHost
 import com.github.korurg.feature.title.ui.TitlePageState
@@ -97,6 +99,8 @@ fun SearchPage(
     genreLoader: TmdbGenreLoader = koinInject(),
     language: LanguageState = koinInject(),
     audioService: AudioService = koinInject(),
+    monitorSize: MonitorSize? = null,
+    recommender: ReleaseRecommender = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
     val audioPicker = rememberAudioPicker()
@@ -124,8 +128,8 @@ fun SearchPage(
     }
 
     // The three pipelines live in the controller; the page only hosts their effects.
-    val controller = remember(service, tmdbService) {
-        SearchController(state, tmdbState, service, tmdbService)
+    val controller = remember(service, tmdbService, recommender) {
+        SearchController(state, tmdbState, service, tmdbService, recommender = recommender)
     }
 
     LaunchedEffect(state.query) {
@@ -141,9 +145,11 @@ fun SearchPage(
         state.sort,
         state.descending,
         state.refreshGeneration,
+        state.rankingRevision,
         tmdbState.source,
+        monitorSize,
     ) {
-        controller.runSearch(debouncedQuery)
+        controller.runSearch(debouncedQuery, monitorSize)
     }
 
     LaunchedEffect(state.query, tmdbState.source, tmdbAvailable) {
@@ -206,6 +212,7 @@ fun SearchPage(
     if (titlePage.target != null) {
         TitlePageHost(
             state = titlePage,
+            monitorSize = monitorSize,
             onBack = {
                 // Back is one step: the card closes and the search screen itself
                 // appears with its query, filters and scroll intact. Which screen the
@@ -247,11 +254,13 @@ fun SearchPage(
     AudioPickerDialogHost(
         picker = audioPicker,
         onRatingChange = { option, rating ->
-            withContext(Dispatchers.IO) {
+            val updated = withContext(Dispatchers.IO) {
                 runCatching { audioService.rate(option, rating) }.getOrNull()
                 val result = currentAudioResult ?: return@withContext emptyList()
                 runCatching { audioService.optionsFor(result) }.getOrDefault(emptyList())
             }
+            state.rankingRevision++
+            updated
         },
     )
 }
@@ -514,6 +523,8 @@ private fun ColumnScope.ResultsList(
                 SearchResultItem(
                     result = result,
                     adding = result.torrentLink?.let { adding.contains(it) } == true,
+                    evaluation = state.evaluations[result.key],
+                    isBest = result.key == state.bestKey,
                     onClick = { onOpen(result) },
                     onWatch = { onWatch(result) },
                 )

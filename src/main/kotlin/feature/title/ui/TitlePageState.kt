@@ -1,6 +1,7 @@
 package com.github.korurg.feature.title.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.korurg.feature.episodes.domain.TitleCard
@@ -8,6 +9,7 @@ import com.github.korurg.feature.episodes.domain.TitleEpisodes
 import com.github.korurg.feature.episodes.domain.TitleTarget
 import com.github.korurg.feature.jackett.domain.SearchResponse
 import com.github.korurg.feature.jackett.domain.SortOption
+import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
 import com.github.korurg.feature.title.domain.TitleTorrent
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.shared.video.VideoQuality
@@ -46,6 +48,9 @@ class TitlePageState {
 
     /** Releases found for the title, with the filters applied. */
     var response by mutableStateOf(SearchResponse())
+
+    /** Season the current [response] was searched for; `null` for a film. */
+    var responseSeason by mutableStateOf<Int?>(null)
     var releasesLoading by mutableStateOf(false)
     var searched by mutableStateOf(false)
     var releasesError by mutableStateOf<MessageKey?>(null)
@@ -54,8 +59,21 @@ class TitlePageState {
     var voice by mutableStateOf<String?>(null)
     var quality by mutableStateOf<VideoQuality?>(null)
     var season by mutableStateOf<Int?>(null)
-    var sort by mutableStateOf(SortOption.PEERS)
-    var descending by mutableStateOf(SortOption.PEERS.defaultDescending)
+    var sort by mutableStateOf(SortOption.RECOMMENDED)
+    var descending by mutableStateOf(SortOption.RECOMMENDED.defaultDescending)
+
+    /** True once the user picked a season (including "All"); auto-season must not override it. */
+    var seasonFilterPinned by mutableStateOf(false)
+
+    /** True once the user picked a season in the episode list; upNext must not override it. */
+    var seasonListPinned by mutableStateOf(false)
+
+    /** Release evaluations of [response], keyed by [SearchResult.key]. */
+    var evaluations by mutableStateOf<Map<String, ReleaseEvaluation>>(emptyMap())
+    var bestKey by mutableStateOf<String?>(null)
+
+    /** Bumped after a studio rating changes, so the cached page is ranked again. */
+    var rankingRevision by mutableIntStateOf(0)
 
     /** File id of the resume note, once TorrServer answered; `0` before that. */
     var resumeFileIndex by mutableStateOf(0)
@@ -78,10 +96,16 @@ class TitlePageState {
         selectedSeason = null
         torrents = emptyList()
         response = SearchResponse()
+        responseSeason = null
+        evaluations = emptyMap()
+        bestKey = null
         releasesLoading = false
         searched = false
         releasesError = null
         season = null
+        seasonFilterPinned = false
+        seasonListPinned = false
+        rankingRevision = 0
         // A resume note and a notice belong to the card that is closing: leaving them
         // would make the next title open with the previous one's file id and message.
         resumeFileIndex = 0

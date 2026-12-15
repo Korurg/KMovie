@@ -102,9 +102,7 @@ class HttpClientFactory(
         val hostHeaderPlugin = createClientPlugin("HostHeaderPlugin") {
             onRequest { request, _ ->
                 val url = request.url
-                val defaultPort = if (url.protocol.name == "https") 443 else 80
-                request.headers[HttpHeaders.Host] =
-                    if (url.port == defaultPort) url.host else "${url.host}:${url.port}"
+                request.headers[HttpHeaders.Host] = hostHeaderFor(url.protocol.name, url.host, url.port)
             }
         }
 

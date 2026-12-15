@@ -63,6 +63,16 @@ class SearchStateTest {
     }
 
     @Test
+    fun `a changed studio rating triggers a new ranking run`() {
+        val state = SearchState()
+        val first = state.runKey("dune")
+
+        state.rankingRevision++
+
+        assertTrue(state.runKey("dune") != first)
+    }
+
+    @Test
     fun `returning to the screen must not look like a new search`() {
         val state = SearchState()
         state.query = "dune"

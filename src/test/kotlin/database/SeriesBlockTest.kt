@@ -237,6 +237,50 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
     }
 
     @Test
+    fun `a finished season continues at the next catalog season`() = runBlocking {
+        val titleId = createSeries()
+        val files = torrent("Show/S01E01.mkv", "Show/S01E02.mkv")
+        service.mapFiles(titleId, hash, files)
+        val first = assertNotNull(episodes.fileMapping(hash, "Show/S01E01.mkv")).episodeId
+        val second = assertNotNull(episodes.fileMapping(hash, "Show/S01E02.mkv")).episodeId
+        progress.savePosition(hash, "Show/S01E01.mkv", 1, 0, 1000, finished = true, episodeId = first)
+        progress.savePosition(hash, "Show/S01E02.mkv", 2, 0, 1000, finished = true, episodeId = second)
+
+        val block = service.seriesBlock(
+            titleId = titleId,
+            catalog = listOf(
+                TmdbSeason(1, "Сезон 1", 2, 2022, null),
+                TmdbSeason(2, "Сезон 2", 3, 2025, null),
+            ),
+            filesByHash = mapOf(hash to files),
+            language = Language.RU,
+        )
+
+        assertEquals(2, block.upNext?.ref?.season)
+        assertEquals(1, block.upNext?.ref?.episode)
+        assertEquals(false, block.upNext?.available, "the next season is not downloaded yet")
+    }
+
+    @Test
+    fun `a half-watched episode is up next even when the next one is catalogued`() = runBlocking {
+        val titleId = createSeries()
+        val files = torrent("Show/S01E01.mkv")
+        service.mapFiles(titleId, hash, files)
+        val first = assertNotNull(episodes.fileMapping(hash, "Show/S01E01.mkv")).episodeId
+        progress.savePosition(hash, "Show/S01E01.mkv", 1, 120, 1000, finished = false, episodeId = first)
+
+        val block = service.seriesBlock(
+            titleId = titleId,
+            catalog = listOf(TmdbSeason(1, "Сезон 1", 3, 2022, null)),
+            filesByHash = mapOf(hash to files),
+            language = Language.RU,
+        )
+
+        assertEquals(1, block.upNext?.ref?.episode)
+        assertEquals(true, block.upNext?.available)
+    }
+
+    @Test
     fun `a catalog season lists every episode without a file`() = runBlocking {
         val titleId = createSeries()
 

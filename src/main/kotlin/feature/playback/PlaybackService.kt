@@ -227,8 +227,9 @@ class PlaybackService(
             }.onFailure { logger.warn(it) { "database: cannot mark watched" } }
         }
 
-        // A finished file starts over; anything else resumes.
-        val startSeconds = resumePosition(resumed)
+        // Clicking a watched episode is an explicit replay from zero; otherwise resume
+        // the stored playhead (even a finished file resumes its last minutes).
+        val startSeconds = startPosition(resumed, request.restartFromBeginning)
         val launch = commandBuilder.build(executable, client.playUrl(hash, file.id), startSeconds, preferredAudioIndex)
         logger.info { "vlc: starting ${launch.safeCommand().joinToString(" ")}" }
         val process = try {

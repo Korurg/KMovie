@@ -2,6 +2,7 @@ package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.shared.speed.SpeedResult
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Tag
@@ -55,13 +56,13 @@ class ProxyHealthLiveTest {
     }
 
     @Test
-    fun `the speed target answers with a real body`() {
+    fun `the speed test measures the internet link`() {
         val result = runBlocking { createHealth().speed(route = null) }
 
         if (!hasNetwork()) return
         val measured = result as? SpeedResult.Measured
-        assertTrue(measured != null, "the poster must download, got: $result")
-        assertTrue(measured.bytes > 100_000, "a real image, not an error page")
+        assertTrue(measured != null, "speed test file must download, got: $result")
+        assertTrue(measured.bytes > 100_000, "a real sample, not an error page")
     }
 
     private fun apiTarget() = ProbeTarget(
