@@ -4,8 +4,10 @@ import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
 import com.github.korurg.configuration.model.GeneralConfig
+import com.github.korurg.configuration.model.RecommendationConfig
 import com.github.korurg.configuration.model.TorrServerConfig
 import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.video.VideoQuality
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
@@ -50,6 +52,29 @@ class ConfigurationServiceTest {
             TorrServerConfig.DEFAULT_DELETE_OLDER_THAN_DAYS,
             service.appConfig.torrServerConfig.deleteOlderThanDays,
         )
+    }
+
+    @Test
+    fun `recommendation speed limit and test url are written and survive a reload`() {
+        val service = ConfigurationService(json, path)
+        assertEquals(RecommendationConfig.DEFAULT_DOWNLOAD_SPEED_MBPS, service.appConfig.recommendationConfig.downloadSpeedMbps)
+        assertTrue(json.parseToJsonElement(path.readText()).jsonObject.containsKey("recommendationConfig"))
+
+        service.save(
+            appConfig = service.appConfig.copy(
+                recommendationConfig = RecommendationConfig(
+                    downloadSpeedMbps = 120,
+                    speedTestUrl = "https://example.com/file",
+                    preferredQuality = VideoQuality.P1080,
+                ),
+            ),
+        )
+        val reloaded = ConfigurationService(json, path)
+
+        assertEquals(120, reloaded.appConfig.recommendationConfig.downloadSpeedMbps)
+        assertEquals("https://example.com/file", reloaded.appConfig.recommendationConfig.speedTestUrl)
+        assertEquals(VideoQuality.P1080, reloaded.appConfig.recommendationConfig.preferredQuality)
+        assertEquals(VideoQuality.P1080, reloaded.appConfig.recommendationConfig.preferredQuality)
     }
 
     @Test

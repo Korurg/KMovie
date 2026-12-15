@@ -31,6 +31,7 @@ import com.github.korurg.feature.episodes.domain.EpisodeRow
 import com.github.korurg.feature.episodes.domain.SeasonRow
 import com.github.korurg.feature.episodes.domain.TitleEpisodes
 import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.theme.WatchedColor
 import com.github.korurg.ui.widgets.Poster
 
 /**
@@ -206,7 +207,7 @@ fun EpisodeLine(row: EpisodeRow, onPlay: (EpisodeRow) -> Unit, isCurrent: Boolea
                     watched -> Text(
                         localizedText("episodeWatched"),
                         style = MaterialTheme.typography.labelSmall,
-                        color = EpisodeWatchedColor,
+                        color = WatchedColor,
                     )
 
                     progress?.started == true -> Text(
@@ -246,16 +247,18 @@ private fun EpisodeThumb(row: EpisodeRow) {
 }
 
 /**
- * The trailing control: a play circle for a downloaded episode, a "continue" one for
- * the episode the card was opened from, and a muted circle when nothing can be played.
+ * The trailing control: a play circle for every downloaded episode, including a
+ * watched one (it can still be replayed after scrubbing to the end by mistake), and
+ * a muted, non-clickable circle when nothing can be played. A watched episode keeps
+ * its play button in the watched green instead of being disabled.
  */
 @Composable
 private fun EpisodeTrailing(row: EpisodeRow, watched: Boolean, onPlay: (EpisodeRow) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val canPlay = row.available && !watched
+    val canPlay = row.available
     val background = when {
         !row.available -> colors.surfaceVariant
-        watched -> colors.surfaceVariant
+        watched -> WatchedColor
         else -> colors.primary
     }
     Box(
@@ -293,9 +296,6 @@ private fun ProgressFraction(fraction: Float) {
         )
     }
 }
-
-/** Green of "watched", matching the mockup's tick. */
-private val EpisodeWatchedColor = Color(0xFF7FD1A0)
 
 /**
  * Placeholder still of an episode without one: a muted gradient picked by number, so

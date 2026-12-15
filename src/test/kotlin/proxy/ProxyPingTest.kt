@@ -8,7 +8,6 @@ import java.net.ServerSocket
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -72,17 +71,5 @@ class ProxyPingTest {
         }
 
         assertTrue(result is Reachability.Reachable, "localhost must resolve")
-    }
-
-    @Test
-    fun `the speed target is a real image, not a bare size path`() {
-        // `image.tmdb.org/t/p/w500` with no file answers 404; the check would then "measure"
-        // an error page. The target must carry an image path.
-        val path = SpeedTarget.URL.substringAfter("image.tmdb.org/t/p/")
-
-        assertEquals(2, path.split('/').size, "size and file, got: ${SpeedTarget.URL}")
-        assertTrue(path.endsWith(".jpg"), "an image file, got: ${SpeedTarget.URL}")
-        // A tiny file measures the client, not the route; the check needs real bytes.
-        assertTrue(path.startsWith("original/"), "a large file, got: ${SpeedTarget.URL}")
     }
 }

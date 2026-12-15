@@ -40,5 +40,17 @@ val CardColor = Color(0xFF243342)
 /** A healthy state: TorrServer running, seeding, a finished download. */
 val SuccessColor = Color(0xFF81C784)
 
+/** Green of "watched", matching the mockup's tick on an episode row. */
+val WatchedColor = Color(0xFF7FD1A0)
+
+/** A warning state: on the edge of the channel or an average studio rating. */
+val WarningColor = Color(0xFFF5C15C)
+
+/** A bad state: won't play, low-rated voice or too few seeders. */
+val DangerColor = Color(0xFFE57373)
+
+/** Missing data: the criterion could not be evaluated. */
+val MutedColor = Color(0xFF8FA1B3)
+
 /** The rating and award accent; identical to [AppColorScheme.primary] on purpose. */
 val RatingColor = Color(0xFFF39C12)

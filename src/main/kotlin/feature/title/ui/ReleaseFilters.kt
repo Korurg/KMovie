@@ -14,6 +14,6 @@ data class ReleaseFilters(
     val voice: String? = null,
     val quality: VideoQuality? = null,
     val season: Int? = null,
-    val sort: SortOption = SortOption.PEERS,
-    val descending: Boolean = SortOption.PEERS.defaultDescending,
+    val sort: SortOption = SortOption.RECOMMENDED,
+    val descending: Boolean = SortOption.RECOMMENDED.defaultDescending,
 )

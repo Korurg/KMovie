@@ -194,6 +194,7 @@ private fun chipColors(
 
 @Composable
 fun sortLabel(option: SortOption): String = when (option) {
+    SortOption.RECOMMENDED -> localizedText("sortByRecommended")
     SortOption.PEERS -> localizedText("sortByPeers")
     SortOption.SIZE -> localizedText("sortBySize")
     SortOption.QUALITY -> localizedText("sortByQuality")
@@ -201,6 +202,7 @@ fun sortLabel(option: SortOption): String = when (option) {
 
 @Composable
 fun qualityLabel(quality: VideoQuality): String = when (quality) {
+    VideoQuality.P1440 -> localizedText("quality2k")
     VideoQuality.P2160 -> localizedText("quality4k")
     VideoQuality.UNKNOWN -> localizedText("unknown")
     else -> quality.label

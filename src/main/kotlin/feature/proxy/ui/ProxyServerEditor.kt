@@ -26,10 +26,12 @@ import com.github.korurg.configuration.model.ProxyMode
 import com.github.korurg.configuration.model.ProxyServer
 import com.github.korurg.feature.proxy.ProxyHealthService
 import com.github.korurg.feature.proxy.Reachability
-import com.github.korurg.feature.proxy.SpeedResult
 import com.github.korurg.feature.proxy.domain.Route
 import com.github.korurg.feature.settings.ui.Choice
 import com.github.korurg.feature.settings.ui.SettingPicker
+import com.github.korurg.shared.speed.SpeedResult
+import com.github.korurg.shared.speed.formatMegabitsPerSecond
+import com.github.korurg.shared.speed.formatSpeedSampleMegabytes
 import com.github.korurg.ui.localizedText
 import kotlinx.coroutines.launch
 
@@ -181,8 +183,8 @@ internal fun ProxyServerEditor(
                 text = when (result) {
                     is SpeedResult.Measured -> localizedText(
                         "proxySpeedResult",
-                        "speed" to formatMegabytesPerSecond(result.bytesPerSecond),
-                        "bytes" to formatMegabytes(result.bytes),
+                        "speed" to formatMegabitsPerSecond(result.megabitsPerSecond),
+                        "bytes" to formatSpeedSampleMegabytes(result.bytes),
                         "n" to result.millis,
                     )
 

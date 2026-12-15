@@ -6,6 +6,7 @@ import com.github.korurg.feature.proxy.HttpClientFactory
 import com.github.korurg.feature.proxy.ProxyHealthService
 import com.github.korurg.feature.proxy.ProxyRouter
 import com.github.korurg.feature.proxy.RouteLearningStore
+import com.github.korurg.shared.speed.DownloadSpeedMeter
 import kotlinx.serialization.json.Json
 import org.koin.dsl.module
 import org.koin.dsl.onClose
@@ -31,7 +32,8 @@ fun httpClientModule() = module {
         ProxyRouter(configuration, learning)
     }
     single { HttpClientFactory(get()) } onClose { it?.close() }
-    single { ProxyHealthService(get(), get(), get()) }
+    single { DownloadSpeedMeter() }
+    single { ProxyHealthService(get(), get(), get(), get()) }
 
     /**
      * The client every API client uses: route decided per request by the selector.

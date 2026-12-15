@@ -18,4 +18,5 @@ data class RunKey(
     val sort: SortOption,
     val descending: Boolean,
     val generation: Int,
+    val rankingRevision: Int = 0,
 )

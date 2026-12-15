@@ -20,4 +20,5 @@ data class AppConfig(
     val vlcConfig: VlcConfig = VlcConfig(),
     val tmdbConfig: TmdbConfig = TmdbConfig(),
     val proxyConfig: ProxyConfig = ProxyConfig(),
+    val recommendationConfig: RecommendationConfig = RecommendationConfig(),
 )

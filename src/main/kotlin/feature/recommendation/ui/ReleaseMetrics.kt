@@ -1,0 +1,169 @@
+package com.github.korurg.feature.recommendation.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
+import com.github.korurg.feature.recommendation.domain.ReleaseGrade
+import com.github.korurg.feature.recommendation.domain.SeedersAssessment
+import com.github.korurg.feature.recommendation.domain.SpeedAssessment
+import com.github.korurg.feature.recommendation.domain.VoiceAssessment
+import com.github.korurg.shared.speed.formatMegabitsPerSecond
+import com.github.korurg.shared.video.VideoQuality
+import com.github.korurg.ui.Tooltip
+import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.theme.DangerColor
+import com.github.korurg.ui.theme.MutedColor
+import com.github.korurg.ui.theme.SuccessColor
+import com.github.korurg.ui.theme.WarningColor
+
+/**
+ * The three traffic lights of one release: seeders, speed and dubbing, in priority
+ * order.
+ *
+ * Variant B of the mockup: circles carry the colour and the icon, exact numbers and
+ * the reason are in the hover tooltip. The icon shape differs per criterion, so the
+ * row is still readable without colour.
+ */
+@Composable
+fun ReleaseMetrics(
+    evaluation: ReleaseEvaluation,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MetricCircle(
+            icon = Icons.Default.ArrowUpward,
+            grade = evaluation.seeders.grade,
+            tooltip = seedersTooltip(evaluation.seeders),
+        )
+        MetricCircle(
+            icon = Icons.Default.Speed,
+            grade = evaluation.speed.grade,
+            tooltip = speedTooltip(evaluation.speed),
+        )
+        MetricCircle(
+            icon = Icons.Default.Mic,
+            grade = evaluation.voice.grade,
+            tooltip = voiceTooltip(evaluation.voice),
+        )
+    }
+}
+
+@Composable
+private fun MetricCircle(icon: ImageVector, grade: ReleaseGrade, tooltip: String) {
+    val color = gradeColor(grade)
+    Tooltip(tooltip) {
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .background(color.copy(alpha = 0.18f), CircleShape)
+                .border(1.dp, color.copy(alpha = if (grade == ReleaseGrade.UNKNOWN) 0.40f else 0.65f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = tooltip,
+                tint = color,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
+
+private fun gradeColor(grade: ReleaseGrade): Color = when (grade) {
+    ReleaseGrade.GOOD -> SuccessColor
+    ReleaseGrade.WARNING -> WarningColor
+    ReleaseGrade.BAD -> DangerColor
+    ReleaseGrade.UNKNOWN -> MutedColor
+}
+
+@Composable
+private fun speedTooltip(speed: SpeedAssessment): String {
+    val base = when (speed.grade) {
+        ReleaseGrade.GOOD -> localizedText(
+            "releaseSpeedFits",
+            "speed" to formatMegabitsPerSecond(speed.requiredMbps ?: 0.0),
+            "limit" to speed.limitMbps,
+        )
+
+        ReleaseGrade.WARNING -> localizedText(
+            "releaseSpeedTight",
+            "speed" to formatMegabitsPerSecond(speed.requiredMbps ?: 0.0),
+            "limit" to speed.limitMbps,
+        )
+
+        ReleaseGrade.BAD -> localizedText(
+            "releaseSpeedExceeds",
+            "speed" to formatMegabitsPerSecond(speed.requiredMbps ?: 0.0),
+            "limit" to speed.limitMbps,
+        )
+
+        ReleaseGrade.UNKNOWN -> localizedText("releaseSpeedUnknown")
+    }
+    val preferred = speed.preferredQuality
+    val qualityNote = when {
+        preferred != null && speed.exceedsTarget -> localizedText(
+            "releaseQualityAbovePreferred",
+            "quality" to speed.quality.shortLabel(),
+            "preferred" to preferred.shortLabel(),
+        )
+
+        preferred != null && speed.belowPreferred -> localizedText(
+            "releaseQualityBelowPreferred",
+            "quality" to speed.quality.shortLabel(),
+            "preferred" to preferred.shortLabel(),
+        )
+
+        preferred == null && speed.exceedsTarget -> localizedText(
+            "releaseSpeedAboveScreen",
+            "quality" to speed.quality.shortLabel(),
+        )
+
+        else -> null
+    }
+    return if (qualityNote != null) base + "\n" + qualityNote else base
+}
+
+@Composable
+private fun voiceTooltip(voice: VoiceAssessment): String {
+    val studio = voice.studioName
+    val rating = voice.rating
+    return if (studio != null && rating != null) {
+        localizedText("releaseVoiceKnown", "studio" to studio, "rating" to rating)
+    } else {
+        localizedText("releaseVoiceUnknown")
+    }
+}
+
+@Composable
+private fun seedersTooltip(seeders: SeedersAssessment): String = when (val count = seeders.seeders) {
+    null -> localizedText("releaseSeedersUnknown")
+    else -> localizedText("releaseSeedersKnown", "count" to count)
+}
+
+private fun VideoQuality.shortLabel(): String = when (this) {
+    VideoQuality.P720 -> "720p"
+    VideoQuality.P1080 -> "1080p"
+    VideoQuality.P1440 -> "2K"
+    VideoQuality.P2160 -> "4K"
+    VideoQuality.UNKNOWN -> "?"
+}

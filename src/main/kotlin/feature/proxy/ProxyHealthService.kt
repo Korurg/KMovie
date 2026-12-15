@@ -3,9 +3,9 @@ package com.github.korurg.feature.proxy
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.ProxyServer
 import com.github.korurg.feature.proxy.domain.Route
+import com.github.korurg.shared.speed.DownloadSpeedMeter
+import com.github.korurg.shared.speed.SpeedResult
 import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
@@ -28,6 +28,8 @@ class ProxyHealthService(
     private val configuration: ConfigurationService,
     private val factory: HttpClientFactory,
     private val router: ProxyRouter,
+    private val speedMeter: DownloadSpeedMeter = DownloadSpeedMeter(),
+    private val speedTarget: () -> String = { ProxySpeedTarget.URL },
 ) {
     /** The addresses the panel lists, derived from the live config on every call. */
     fun targets(): List<ProbeTarget> = ProbeTargets.from(
@@ -94,61 +96,36 @@ class ProxyHealthService(
     }
 
     /**
-     * Downloads a real poster through [route]. The cap keeps a fast proxy cheap and a slow
-     * one still finishes inside the timeout.
+     * Measures the proxy route against a neutral target with the shared meter.
+     *
+     * The target is [ProxySpeedTarget], not the internet speed-test URL from the
+     * recommendation settings: that one may be a Russian file and must not receive
+     * proxy-check traffic. No silent Cloudflare fallback happens if a URL is blank —
+     * the proxy target is a single explicit constant.
      */
     suspend fun speed(route: Route?): SpeedResult = withContext(Dispatchers.IO) {
-        val url = SpeedTarget.URL
-        // A 404 page is not a measurement: the status is checked before any byte is timed.
         val client = factory.forRoute(route, expectSuccess = false)
-        runCatching {
-            val response = client.get(url)
-            if (response.status.value !in 200..299) {
-                return@runCatching SpeedResult.Failed("HTTP ${response.status.value}")
-            }
-            val channel = response.bodyAsChannel()
-            val buffer = java.nio.ByteBuffer.allocate(BUFFER_BYTES)
-            var total = 0L
-            val startedAt = System.currentTimeMillis()
-            val deadline = startedAt + SPEED_TIMEOUT_MILLIS
-            try {
-                while (total < SPEED_CAP_BYTES && System.currentTimeMillis() < deadline) {
-                    buffer.clear()
-                    val read = channel.readAvailable(buffer)
-                    if (read <= 0) break
-                    total += read
-                }
-            } finally {
-                channel.cancel(null)
-            }
-            val millis = (System.currentTimeMillis() - startedAt).coerceAtLeast(1)
-            if (total <= 0) {
-                SpeedResult.Failed("empty response")
-            } else {
-                SpeedResult.Measured(total * 1000 / millis, total, millis)
-            }
-        }.getOrElse { SpeedResult.Failed(mask(it)) }
+        when (val result = speedMeter.measure(speedTarget(), client)) {
+            is SpeedResult.Measured -> result
+            is SpeedResult.Failed -> SpeedResult.Failed(mask(result.detail))
+        }
     }
 
     private fun jackettUrls(): List<String> = configuration.appConfig.jackettConfig.remoteJackettInstances
         .map { it.url }
 
     /** A transport message may quote a URL, never a password, but masking is cheap. */
-    private fun mask(error: Throwable): String? {
-        val secrets = servers().map { it.password }.toTypedArray()
-        return error.message?.let { message ->
-            secrets.filter { it.isNotBlank() }.fold(message) { text, secret ->
-                text.replace(secret, MASK)
-            }
-        } ?: error::class.simpleName
+    private fun mask(error: Throwable): String? = mask(error.message) ?: error::class.simpleName
+
+    private fun mask(text: String?): String? {
+        if (text == null) return null
+        val secrets = servers().map { it.password }.filter { it.isNotBlank() }
+        return secrets.fold(text) { current, secret -> current.replace(secret, MASK) }
     }
 
     companion object {
         const val PING_ATTEMPTS = 3
         const val PING_TIMEOUT_MILLIS = 3_000
-        const val SPEED_CAP_BYTES = 4L * 1024 * 1024
-        const val SPEED_TIMEOUT_MILLIS = 20_000L
-        private const val BUFFER_BYTES = 16 * 1024
         private const val MASK = "***"
     }
 }

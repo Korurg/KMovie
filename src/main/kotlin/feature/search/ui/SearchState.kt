@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.korurg.feature.jackett.domain.SearchResponse
 import com.github.korurg.feature.jackett.domain.SortOption
+import com.github.korurg.feature.recommendation.domain.RecommendationProfile
+import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.ui.MessageKey
 
@@ -33,10 +35,13 @@ class SearchState {
     var quality by mutableStateOf<VideoQuality?>(null)
     var voice by mutableStateOf<String?>(null)
     var season by mutableStateOf<Int?>(null)
-    var sort by mutableStateOf(SortOption.PEERS)
-    var descending by mutableStateOf(SortOption.PEERS.defaultDescending)
+    var sort by mutableStateOf(SortOption.RECOMMENDED)
+    var descending by mutableStateOf(SortOption.RECOMMENDED.defaultDescending)
 
     var response by mutableStateOf(SearchResponse())
+    var evaluations by mutableStateOf<Map<String, ReleaseEvaluation>>(emptyMap())
+    var bestKey by mutableStateOf<String?>(null)
+    var lastProfile by mutableStateOf<RecommendationProfile?>(null)
     var searched by mutableStateOf(false)
     var loading by mutableStateOf(false)
     var error by mutableStateOf<MessageKey?>(null)
@@ -48,6 +53,9 @@ class SearchState {
     /** Incremented by the refresh button: the next run must bypass the cache. */
     var refreshGeneration by mutableIntStateOf(0)
 
+    /** Bumped after a studio rating changes, so the cached page is ranked again. */
+    var rankingRevision by mutableIntStateOf(0)
+
     /** Identifies the last executed search; `null` means nothing ran yet. */
     var lastRunKey by mutableStateOf<RunKey?>(null)
 
@@ -56,8 +64,8 @@ class SearchState {
             quality != null ||
             voice != null ||
             season != null ||
-            sort != SortOption.PEERS ||
-            descending != SortOption.PEERS.defaultDescending
+            sort != SortOption.RECOMMENDED ||
+            descending != SortOption.RECOMMENDED.defaultDescending
 
     /** Clears every filter but keeps the query and the loaded results. */
     fun resetFilters() {
@@ -65,8 +73,8 @@ class SearchState {
         quality = null
         voice = null
         season = null
-        sort = SortOption.PEERS
-        descending = SortOption.PEERS.defaultDescending
+        sort = SortOption.RECOMMENDED
+        descending = SortOption.RECOMMENDED.defaultDescending
     }
 
     /** Key of a search run: any change here means the results are stale. */
@@ -79,5 +87,6 @@ class SearchState {
         sort = sort,
         descending = descending,
         generation = refreshGeneration,
+        rankingRevision = rankingRevision,
     )
 }

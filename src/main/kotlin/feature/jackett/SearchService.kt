@@ -104,12 +104,17 @@ private fun filter(response: SearchResults, filters: SearchFilters, sort: SortOp
     val availableQualities = byVoice.map { it.quality }.toSet()
     val availableSeasons = byQuality.flatMap { it.seasons }.toSet()
     val comparator = when (sort) {
+        // The ranking service orders this option against the live profile after the
+        // page arrives; a stable no-op keeps the raw list until then.
+        SortOption.RECOMMENDED -> compareBy<SearchResult> { 0 }
         SortOption.PEERS -> compareBy<SearchResult> { it.seeders ?: 0L }
         SortOption.SIZE -> compareBy { it.size ?: 0L }
         SortOption.QUALITY -> compareBy { qualityRank(it.quality) }
     }
     return SearchResponse(
-        items = byQuality.filter { filters.season == null || filters.season in it.seasons }
+        // A release without season metadata might still be the right season; the
+        // ranking prefers a confirmed match instead of dropping unknown releases.
+        items = byQuality.filter { filters.season == null || it.seasons.isEmpty() || filters.season in it.seasons }
             .sortedWith(if (descending) comparator.reversed() else comparator),
         categories = results.flatMap { it.categories }.map(::categoryGroup).distinct().sorted()
             .map { FilterOption(it, true) },
@@ -130,5 +135,6 @@ private fun qualityRank(quality: VideoQuality): Int = when (quality) {
     VideoQuality.UNKNOWN -> 0
     VideoQuality.P720 -> 1
     VideoQuality.P1080 -> 2
-    VideoQuality.P2160 -> 3
+    VideoQuality.P1440 -> 3
+    VideoQuality.P2160 -> 4
 }

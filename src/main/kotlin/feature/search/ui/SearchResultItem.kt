@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.jackett.domain.SearchResult
+import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
+import com.github.korurg.feature.recommendation.ui.ReleaseBestBadge
+import com.github.korurg.feature.recommendation.ui.ReleaseMetrics
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.ui.formatDuration
 import com.github.korurg.ui.formatSize
@@ -42,6 +45,8 @@ fun SearchResultItem(
     adding: Boolean,
     onClick: () -> Unit,
     onWatch: () -> Unit,
+    evaluation: ReleaseEvaluation? = null,
+    isBest: Boolean = false,
 ) {
     Surface(
         color = CardColor,
@@ -52,13 +57,21 @@ fun SearchResultItem(
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = result.title ?: localizedText("untitled"),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = result.title ?: localizedText("untitled"),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (isBest) ReleaseBestBadge()
+                }
                 ResultMeta(result)
+                evaluation?.let { ReleaseMetrics(it) }
                 if (result.audio.isNotEmpty()) {
                     VoiceTags(result.audio)
                 }

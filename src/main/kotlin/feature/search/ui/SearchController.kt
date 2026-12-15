@@ -4,6 +4,8 @@ import com.github.korurg.feature.jackett.SearchService
 import com.github.korurg.feature.jackett.domain.SearchFilters
 import com.github.korurg.feature.jackett.domain.SearchResponse
 import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
+import com.github.korurg.feature.recommendation.ReleaseRecommender
+import com.github.korurg.feature.recommendation.domain.MonitorSize
 import com.github.korurg.feature.title.ui.SearchSource
 import com.github.korurg.feature.title.ui.TmdbState
 import com.github.korurg.feature.tmdb.TmdbService
@@ -27,6 +29,7 @@ class SearchController(
     private val tmdbService: TmdbService?,
     /** Whether the TMDB half is usable; a parameter so the pipeline is testable. */
     val tmdbAvailable: Boolean = tmdbService?.available == true,
+    private val recommender: ReleaseRecommender? = null,
 ) {
 
     /**
@@ -38,6 +41,9 @@ class SearchController(
     suspend fun debounceQuery(onReady: (String) -> Unit) {
         if (state.query.trim() == state.appliedQuery && state.searched) return
         state.response = SearchResponse()
+        state.evaluations = emptyMap()
+        state.bestKey = null
+        state.lastProfile = null
         state.searched = false
         state.error = null
         state.resetFilters()
@@ -52,27 +58,39 @@ class SearchController(
     }
 
     /** Runs one Jackett search for [debouncedQuery] unless it already ran. */
-    suspend fun runSearch(debouncedQuery: String) {
+    suspend fun runSearch(debouncedQuery: String, monitorSize: MonitorSize? = null) {
         if (debouncedQuery.isEmpty()) return
         // TMDB mode does not query Jackett behind the user's back: the title's own
         // release search is started by its detail view.
         if (tmdbAvailable && tmdbState.source == SearchSource.TMDB) return
         val runKey = state.runKey(debouncedQuery)
+        // The ranking profile is part of the identity of a run: a changed speed limit,
+        // studio rating or monitor resolution must reorder the cached answer.
+        val profile = recommender?.profile(monitorSize = monitorSize)
         // Coming back to the screen restarts every effect; re-running the same
         // search would reset the scroll and lose the detail view.
-        if (runKey == state.lastRunKey && state.searched) return
+        if (runKey == state.lastRunKey && state.searched && profile == state.lastProfile) return
         state.lastRunKey = runKey
+        state.lastProfile = profile
         state.appliedQuery = debouncedQuery
         state.loading = true
         state.error = null
         try {
-            state.response = service.search(
+            val response = service.search(
                 query = debouncedQuery,
                 filters = SearchFilters(state.category, state.voice, state.quality, state.season),
                 sort = state.sort,
                 descending = state.descending,
                 generation = state.refreshGeneration,
             )
+            if (recommender != null && profile != null) {
+                val ranking = recommender.rank(response.items, state.sort, state.descending, profile)
+                state.response = response.copy(items = ranking.ordered)
+                state.evaluations = ranking.evaluations
+                state.bestKey = ranking.bestKey
+            } else {
+                state.response = response
+            }
             state.searched = true
         } catch (e: CancellationException) {
             throw e

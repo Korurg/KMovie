@@ -38,6 +38,9 @@ import com.github.korurg.feature.episodes.domain.EpisodeRef
 import com.github.korurg.feature.episodes.domain.TitleCard
 import com.github.korurg.feature.jackett.domain.SearchResponse
 import com.github.korurg.feature.jackett.domain.SearchResult
+import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
+import com.github.korurg.feature.recommendation.ui.ReleaseBestBadge
+import com.github.korurg.feature.recommendation.ui.ReleaseMetrics
 import com.github.korurg.feature.search.ui.CategoryChips
 import com.github.korurg.feature.search.ui.FilterRow
 import com.github.korurg.feature.search.ui.QualityChips
@@ -97,28 +100,90 @@ fun TitleDetailsPage(
             ) {
                 item(key = "hero") {
                     // The hero continues what the user stopped at: the resume note
-                    // the card was opened from, else the next episode of the series,
-                    // else the first found release. A title with none of the three has
-                    // no button at all.
+                    // the card was opened from, else the next episode of the series
+                    // (even a season not downloaded yet, then it starts the best
+                    // release of that season), else the best found release. A title
+                    // with none of the three has no button at all.
                     val resumeFile = card.resumeFile
-                    val next = episodes.continueWatching
+                    val resumeRef = resumeFile?.stoppedRef()
+                    // A card opened from the Continue Watching rail keeps its resume note
+                    // as long as that episode is unfinished; once it is watched, the
+                    // hero must follow upNext (including the next season).
+                    val resumeRow = resumeFile?.let { file ->
+                        episodes.seasons.asSequence()
+                            .flatMap { it.episodes.asSequence() }
+                            .firstOrNull { row ->
+                                (resumeRef != null && row.ref == resumeRef) ||
+                                    row.filePath == file.filePath ||
+                                    row.fileName == file.fileName
+                            }
+                    }
+                    val activeResume = resumeFile?.takeIf { resumeRow?.progress?.watchedToEnd != true }
+                    val next = episodes.upNext
+                    val seriesRow = next ?: episodes.continueWatching
+                    val targetSeason = next?.ref?.season
+                    val seasonFilterMatches = targetSeason == null ||
+                        model.filters.season == null ||
+                        model.filters.season == targetSeason
+                    val releasesReady = !model.loading &&
+                        seasonFilterMatches &&
+                        (targetSeason == null || model.responseSeason == targetSeason)
+                    val bestRelease = if (releasesReady) {
+                        val candidates = if (targetSeason != null) {
+                            response.items.filter { it.seasons.isEmpty() || targetSeason in it.seasons }
+                        } else {
+                            response.items
+                        }
+                        pickBestRelease(candidates, model.bestKey, model.evaluations)
+                    } else {
+                        null
+                    }
+                    val action: HeroAction?
+                    val onHeroWatch: () -> Unit
+                    when {
+                        activeResume != null -> {
+                            action = if (card.isSeries && resumeRef != null) {
+                                HeroAction("watchSeasonEpisode", resumeRef.season, resumeRef.episode)
+                            } else {
+                                HeroAction("continueWatching")
+                            }
+                            onHeroWatch = actions.onResumeFile
+                        }
+
+                        seriesRow != null -> {
+                            val ref = seriesRow.ref
+                            action = if (seriesRow.available || bestRelease != null) {
+                                if (card.isSeries) {
+                                    HeroAction("watchSeasonEpisode", ref.season, ref.episode)
+                                } else {
+                                    HeroAction("continueWatching")
+                                }
+                            } else {
+                                null
+                            }
+                            onHeroWatch = if (seriesRow.available) {
+                                { actions.onPlayEpisode(seriesRow) }
+                            } else {
+                                { bestRelease?.let(actions.onWatch) }
+                            }
+                        }
+
+                        bestRelease != null -> {
+                            action = HeroAction("watch")
+                            onHeroWatch = { actions.onWatch(bestRelease) }
+                        }
+
+                        else -> {
+                            action = null
+                            onHeroWatch = {}
+                        }
+                    }
                     TitleHero(
                         card = card,
-                        action = when {
-                            resumeFile != null -> HeroAction("continueWatching")
-                            next != null -> HeroAction("continueWatching")
-                            response.items.isNotEmpty() -> HeroAction("watch")
-                            else -> null
-                        },
-                        onWatch = {
-                            when {
-                                resumeFile != null -> actions.onResumeFile()
-                                next != null -> actions.onPlayEpisode(next)
-                                else -> response.items.firstOrNull()?.let(actions.onWatch)
-                            }
-                        },
+                        action = action,
+                        onWatch = onHeroWatch,
                         watching = adding.isNotEmpty(),
-                        stopped = resumeFile?.stoppedRef() ?: next?.ref,
+                        stopped = (if (activeResume != null) resumeRef else null) ?: seriesRow?.ref,
                     )
                 }
 
@@ -203,6 +268,8 @@ fun TitleDetailsPage(
                     else -> items(response.items, key = { it.key }) { result ->
                         ReleaseRow(
                             result = result,
+                            evaluation = model.evaluations[result.key],
+                            isBest = result.key == model.bestKey,
                             adding = result.torrentLink?.let { adding.contains(it) } == true,
                             onWatch = { actions.onWatch(result) },
                         )
@@ -296,11 +363,27 @@ private fun ReleaseFiltersRow(
 }
 
 /** One release: its name on a full-width line, size and peers on the right. */
+private fun pickBestRelease(
+    items: List<SearchResult>,
+    bestKey: String?,
+    evaluations: Map<String, ReleaseEvaluation>,
+): SearchResult? {
+    if (items.isEmpty()) return null
+    bestKey?.let { key -> items.firstOrNull { it.key == key }?.let { return it } }
+    val scored = items.filter { it.key in evaluations }
+    if (scored.isNotEmpty()) {
+        return scored.maxByOrNull { evaluations.getValue(it.key).score } ?: items.first()
+    }
+    return items.first()
+}
+
 @Composable
 private fun ReleaseRow(
     result: SearchResult,
     adding: Boolean,
     onWatch: () -> Unit,
+    evaluation: ReleaseEvaluation? = null,
+    isBest: Boolean = false,
 ) {
     Surface(
         color = CardColor,
@@ -313,12 +396,19 @@ private fun ReleaseRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = result.title ?: localizedText("untitled"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = result.title ?: localizedText("untitled"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (isBest) ReleaseBestBadge()
+                }
                 Text(
                     text = buildString {
                         append(formatSize(result.size ?: 0))
@@ -328,6 +418,7 @@ private fun ReleaseRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                evaluation?.let { ReleaseMetrics(it) }
             }
             Button(onClick = onWatch, enabled = !adding && result.torrentLink != null) {
                 if (adding) {

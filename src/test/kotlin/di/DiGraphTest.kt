@@ -13,8 +13,12 @@ import com.github.korurg.feature.library.LibraryService
 import com.github.korurg.feature.library.WatchRelease
 import com.github.korurg.feature.library.di.libraryModule
 import com.github.korurg.feature.playback.di.playerModule
+import com.github.korurg.feature.recommendation.ReleaseRecommender
+import com.github.korurg.feature.recommendation.di.recommendationModule
 import com.github.korurg.feature.search.di.searchModule
 import com.github.korurg.feature.search.ui.SearchState
+import com.github.korurg.feature.speedtest.SpeedTestService
+import com.github.korurg.feature.speedtest.di.speedTestModule
 import com.github.korurg.feature.title.di.titleModule
 import com.github.korurg.feature.title.ui.TmdbState
 import com.github.korurg.feature.tmdb.TmdbService
@@ -61,6 +65,8 @@ class DiGraphTest {
                 tmdbModule(),
                 titleModule(),
                 searchModule(),
+                recommendationModule(),
+                speedTestModule(),
                 homeModule(),
                 libraryModule(),
             )
@@ -94,6 +100,8 @@ class DiGraphTest {
                 tmdbModule(),
                 titleModule(),
                 searchModule(),
+                recommendationModule(),
+                speedTestModule(),
                 homeModule(),
                 libraryModule(),
             )
@@ -105,6 +113,8 @@ class DiGraphTest {
         assertNotNull(koin.get<com.github.korurg.feature.proxy.ProxyRouter>())
         assertNotNull(koin.get<com.github.korurg.feature.proxy.HttpClientFactory>())
         assertNotNull(koin.get<com.github.korurg.feature.proxy.ProxyHealthService>())
+        assertNotNull(koin.get<SpeedTestService>())
+        assertNotNull(koin.get<ReleaseRecommender>())
         assertNotNull(koin.get<io.ktor.client.HttpClient>())
     }
 }
