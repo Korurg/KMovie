@@ -30,5 +30,17 @@ internal fun runArguments(dockerBinary: String, spec: ContainerSpec): List<Strin
         add(policy)
     }
     if (spec.removeOnExit) add("--rm")
+    for (mount in spec.tmpfs) {
+        add("--tmpfs")
+        add(mount)
+    }
+    spec.network?.let { network ->
+        add("--network")
+        add(network)
+    }
+    for (host in spec.extraHosts) {
+        add("--add-host")
+        add(host)
+    }
     add(spec.image)
 }

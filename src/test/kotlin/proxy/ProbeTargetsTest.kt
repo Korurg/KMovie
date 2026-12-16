@@ -63,9 +63,9 @@ class ProbeTargetsTest {
         val service = configuration(
             AppConfig(
                 jackettConfig = JackettConfig(
-                    remoteJackettInstances = listOf(
-                        RemoteJackettInstance("http://localhost:9117", "key"),
-                        RemoteJackettInstance("https://jackett.example.com/", "key"),
+                    connections = listOf(
+                        RemoteJackettInstance(id = "i1", url = "http://localhost:9117", apiKey = "key"),
+                        RemoteJackettInstance(id = "i2", url = "https://jackett.example.com/", apiKey = "key"),
                     ),
                 ),
             ),

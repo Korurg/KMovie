@@ -1,13 +1,15 @@
 package com.github.korurg.feature.jackett
 
-import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.feature.jackett.api.native.NativeIndexer
 import com.github.korurg.feature.jackett.api.native.NativeSearchResponse
+import com.github.korurg.feature.jackett.domain.JackettIndexerInfo
 import com.github.korurg.feature.jackett.domain.SearchResults
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 /**
@@ -17,16 +19,77 @@ import kotlinx.serialization.json.Json
  * [toSearchResult], so nothing about Jackett's wire format leaks past this class.
  */
 class JackettNativeClient(private val client: HttpClient, private val json: Json) {
-    suspend fun search(instance: RemoteJackettInstance, query: String): SearchResults {
-        val response = client.get("${instance.url.trimEnd('/')}/api/v2.0/indexers/all/results") {
-            parameter("apikey", instance.apiKey)
+    suspend fun search(
+        baseUrl: String,
+        apiKey: String,
+        query: String,
+        indexerIds: List<String>? = null,
+    ): SearchResults {
+        val response = client.get("${baseUrl.trimEnd('/')}/api/v2.0/indexers/all/results") {
+            parameter("apikey", apiKey)
             parameter("query", query)
+            if (!indexerIds.isNullOrEmpty()) {
+                parameter("Tracker[]", indexerIds.joinToString(","))
+            }
+            // A search across every indexer can take well over a minute (slow/blocked
+            // trackers time out inside Jackett), longer than the default HTTP timeout.
+            timeout {
+                requestTimeoutMillis = SEARCH_REQUEST_TIMEOUT_MILLIS
+                socketTimeoutMillis = SEARCH_REQUEST_TIMEOUT_MILLIS
+            }
         }
         val root = json.decodeFromString<NativeSearchResponse>(response.bodyAsText())
         return SearchResults(
             items = root.results.map { it.toSearchResult() },
             failedIndexers = root.indexers.orEmpty().mapNotNull { it.takeIf(NativeIndexer::failed)?.name.orEmpty() },
         )
+    }
+
+    /** Lists configured indexers (id, title, type) through the Torznab `t=indexers` endpoint. */
+    suspend fun indexers(baseUrl: String, apiKey: String): List<JackettIndexerInfo> {
+        val text = client.get("${baseUrl.trimEnd('/')}/api/v2.0/indexers/all/results/torznab/api") {
+            parameter("apikey", apiKey)
+            parameter("t", "indexers")
+            parameter("configured", "true")
+            timeout {
+                requestTimeoutMillis = INDEXERS_REQUEST_TIMEOUT_MILLIS
+                socketTimeoutMillis = INDEXERS_REQUEST_TIMEOUT_MILLIS
+            }
+        }.bodyAsText()
+        return JackettIndexersParser.parse(text)
+    }
+
+    /** Checks that Jackett accepts [apiKey], without running a search across the user's indexers. */
+    suspend fun apiKeyValid(baseUrl: String, apiKey: String): Boolean = try {
+        val text = client.get("${baseUrl.trimEnd('/')}/api/v2.0/indexers/all/results/torznab/api") {
+            parameter("apikey", apiKey)
+            parameter("t", "caps")
+        }.bodyAsText()
+        text.contains("<caps", ignoreCase = true) && !text.contains("Invalid API Key", ignoreCase = true)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * Checks that Jackett answers HTTP. The server root redirects to the cookie login
+     * flow and ends in 400 "Cookies required", so readiness uses the anonymous
+     * `/health` endpoint instead.
+     */
+    suspend fun reachable(baseUrl: String): Boolean = try {
+        val response = client.get("${baseUrl.trimEnd('/')}/health")
+        response.status.value in 200..399 && response.bodyAsText().isNotEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+
+    companion object {
+        /** Jackett's "all indexers" search may wait on slow trackers for minutes. */
+        const val SEARCH_REQUEST_TIMEOUT_MILLIS = 300_000L
+        const val INDEXERS_REQUEST_TIMEOUT_MILLIS = 30_000L
     }
 }
 

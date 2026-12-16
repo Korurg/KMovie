@@ -2,6 +2,7 @@ package com.github.korurg.feature.search.ui
 
 import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.feature.jackett.SearchService
+import com.github.korurg.feature.jackett.domain.PreparedJackett
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.recommendation.RecommendationDatabaseFixture
@@ -42,8 +43,9 @@ class SearchControllerRecommendationTest : RecommendationDatabaseFixture() {
         val uhd = result("uhd", VideoQuality.P2160)
         val hd = result("hd", VideoQuality.P1080)
         val service = SearchService(
-            instanceProvider = { RemoteJackettInstance("http://j", "k") },
-            fetch = { _, _ ->
+            connectionsProvider = { listOf(RemoteJackettInstance(id = "i1", url = "http://j", apiKey = "k")) },
+            prepare = { PreparedJackett("http://j", "k") },
+            fetch = { _, _, _ ->
                 calls.incrementAndGet()
                 SearchResults(items = listOf(uhd, hd), failedIndexers = emptyList())
             },

@@ -10,4 +10,10 @@ data class ContainerSpec(
     val mounts: List<MountPoint> = emptyList(),
     val restartPolicy: String? = null,
     val removeOnExit: Boolean = false,
+    /** Container filesystem mounts that live in RAM (`--tmpfs`), e.g. a browser `/tmp`. */
+    val tmpfs: List<String> = emptyList(),
+    /** User-defined Docker network (`--network`); `null` keeps the default bridge. */
+    val network: String? = null,
+    /** Extra host entries (`--add-host host:ip`), e.g. `host.docker.internal:host-gateway`. */
+    val extraHosts: List<String> = emptyList(),
 )

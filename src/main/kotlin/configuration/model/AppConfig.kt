@@ -15,7 +15,7 @@ data class AppConfig(
      */
     @OptIn(ExperimentalSerializationApi::class)
     @JsonNames("jacketConfig")
-    val jackettConfig: JackettConfig = JackettConfig(),
+    val jackettConfig: JackettConfig = JackettConfig.default(),
     val torrServerConfig: TorrServerConfig = TorrServerConfig(),
     val vlcConfig: VlcConfig = VlcConfig(),
     val tmdbConfig: TmdbConfig = TmdbConfig(),

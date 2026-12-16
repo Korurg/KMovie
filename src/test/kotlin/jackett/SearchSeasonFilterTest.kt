@@ -1,6 +1,7 @@
 package com.github.korurg.feature.jackett
 
 import com.github.korurg.configuration.model.RemoteJackettInstance
+import com.github.korurg.feature.jackett.domain.PreparedJackett
 import com.github.korurg.feature.jackett.domain.SearchFilters
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.SearchResults
@@ -27,8 +28,9 @@ class SearchSeasonFilterTest {
     )
 
     private val service = SearchService(
-        instanceProvider = { RemoteJackettInstance("http://j", "k") },
-        fetch = { _, _ ->
+        connectionsProvider = { listOf(RemoteJackettInstance(id = "i1", url = "http://j", apiKey = "k")) },
+        prepare = { PreparedJackett("http://j", "k") },
+        fetch = { _, _, _ ->
             SearchResults(
                 items = listOf(
                     result("season one", listOf(1)),

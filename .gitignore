@@ -293,3 +293,4 @@ gradle-app.setting
 !/docs/review/
 /.kotlin/sessions/
 /AGENTS.md
+/docker-compose.local.yaml

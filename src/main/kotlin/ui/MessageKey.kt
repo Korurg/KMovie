@@ -11,6 +11,7 @@ enum class MessageKey(val key: String) {
     // Search
     SEARCH_CONFIGURE_JACKETT("searchConfigureJackett"),
     SEARCH_FAILED("searchFailed"),
+    SEARCH_JACKETT_UNAVAILABLE("searchJackettUnavailable"),
     TMDB_UNREACHABLE("tmdbUnreachable"),
     TMDB_SEARCH_FAILED("tmdbSearchFailed"),
     TMDB_DETAILS_FAILED("tmdbDetailsFailed"),

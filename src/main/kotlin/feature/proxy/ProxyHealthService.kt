@@ -2,6 +2,7 @@ package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.ProxyServer
+import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.feature.proxy.domain.Route
 import com.github.korurg.shared.speed.DownloadSpeedMeter
 import com.github.korurg.shared.speed.SpeedResult
@@ -111,8 +112,12 @@ class ProxyHealthService(
         }
     }
 
-    private fun jackettUrls(): List<String> = configuration.appConfig.jackettConfig.remoteJackettInstances
+    /** Only remote connections take part in proxy checks; Docker ones are local and lazy. */
+    private fun jackettUrls(): List<String> = configuration.appConfig.jackettConfig.normalized().ordered
+        .filterIsInstance<RemoteJackettInstance>()
         .map { it.url }
+        .filter { it.isNotBlank() }
+        .distinct()
 
     /** A transport message may quote a URL, never a password, but masking is cheap. */
     private fun mask(error: Throwable): String? = mask(error.message) ?: error::class.simpleName
