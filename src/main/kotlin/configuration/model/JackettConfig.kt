@@ -5,33 +5,57 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * The Jackett instances the app knows about.
+ * The ordered Jackett connections: the first entry is the highest search priority.
  *
- * One field, a list: the "current" instance is the first one, so a stale copy of the
- * same choice cannot disagree with it.
- *
- * [legacyInstance] is read from older configs, which stored the single current
- * instance under `remoteJackettInstance`. It is folded into [remoteJackettInstances]
- * when the file is loaded, and never written back; keeping the field is only about
- * not losing a configured server on upgrade.
+ * Older configs stored a single `remoteJackettInstance` or a `remoteJackettInstances`
+ * list. Those fields are read only for migration and never written back; [normalized]
+ * folds them into [connections]. A fresh install starts with one Docker connection.
  */
 @Serializable
 data class JackettConfig(
-    val remoteJackettInstances: List<RemoteJackettInstance> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val connections: List<JackettConnection>? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("remoteJackettInstances")
+    val legacyInstances: List<LegacyRemoteJackettInstance> = emptyList(),
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("remoteJackettInstance")
-    val legacyInstance: RemoteJackettInstance? = null,
+    val legacyInstance: LegacyRemoteJackettInstance? = null,
 ) {
-    /** The instance a search uses: the first configured one. */
-    val remoteJackettInstance: RemoteJackettInstance?
-        get() = remoteJackettInstances.firstOrNull()
+    /** Connections in priority order. */
+    val ordered: List<JackettConnection>
+        get() = connections.orEmpty()
 
-    /** Folds the pre-list field into the list. */
-    fun normalized(): JackettConfig = if (remoteJackettInstances.isEmpty() && legacyInstance != null) {
-        copy(remoteJackettInstances = listOf(legacyInstance), legacyInstance = null)
-    } else if (legacyInstance != null) {
-        copy(legacyInstance = null)
-    } else {
-        this
+    /** Folds legacy fields into the unified list and fills defaults for a fresh install. */
+    fun normalized(): JackettConfig {
+        val existing = connections
+        if (existing != null) {
+            return if (legacyInstances.isNotEmpty() || legacyInstance != null) {
+                copy(legacyInstances = emptyList(), legacyInstance = null)
+            } else {
+                this
+            }
+        }
+        val legacy = legacyInstances.ifEmpty { listOfNotNull(legacyInstance) }
+        val migrated = if (legacy.isNotEmpty()) {
+            legacy.mapIndexed { index, instance ->
+                RemoteJackettInstance(
+                    id = "legacy-$index",
+                    name = "Jackett",
+                    url = instance.url,
+                    apiKey = instance.apiKey,
+                )
+            }
+        } else {
+            listOf(defaultDockerConnection())
+        }
+        return JackettConfig(connections = migrated)
+    }
+
+    companion object {
+        fun defaultDockerConnection(): DockerJackettConnection = DockerJackettConnection(id = "default")
+
+        /** Config used on a fresh install: one Docker connection with defaults. */
+        fun default(): JackettConfig = JackettConfig(connections = listOf(defaultDockerConnection()))
     }
 }

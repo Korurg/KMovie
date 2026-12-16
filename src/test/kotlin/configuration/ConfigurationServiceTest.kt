@@ -3,8 +3,14 @@ package com.github.korurg.configuration
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
+import com.github.korurg.configuration.model.DockerJackettConnection
+import com.github.korurg.configuration.model.FlareSolverrConfig
+import com.github.korurg.configuration.model.FlareSolverrMode
 import com.github.korurg.configuration.model.GeneralConfig
+import com.github.korurg.configuration.model.IndexerPriorityConfig
+import com.github.korurg.configuration.model.JackettConfig
 import com.github.korurg.configuration.model.RecommendationConfig
+import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.configuration.model.TorrServerConfig
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.video.VideoQuality
@@ -52,6 +58,9 @@ class ConfigurationServiceTest {
             TorrServerConfig.DEFAULT_DELETE_OLDER_THAN_DAYS,
             service.appConfig.torrServerConfig.deleteOlderThanDays,
         )
+        val connections = service.appConfig.jackettConfig.ordered
+        assertEquals(1, connections.size)
+        assertTrue(connections.single() is DockerJackettConnection)
     }
 
     @Test
@@ -168,10 +177,57 @@ class ConfigurationServiceTest {
 
         val service = ConfigurationService(json, path)
 
-        assertEquals("https://jac.red", service.appConfig.jackettConfig.remoteJackettInstance?.url)
+        val connection = service.appConfig.jackettConfig.ordered.single()
+        val remote = connection as RemoteJackettInstance
+        assertEquals("https://jac.red", remote.url)
+        assertEquals("k", remote.apiKey)
         val written = json.parseToJsonElement(path.readText()).jsonObject
         assertTrue(written.containsKey("jackettConfig"), "the section is written under the new name")
         assertFalse(written.containsKey("jacketConfig"), "the old spelling is not carried over")
+    }
+
+    @Test
+    fun `docker connection list is written and reloaded in priority order`() {
+        val service = ConfigurationService(json, path)
+        val docker = DockerJackettConnection(id = "d1", port = 9200)
+        val remote = RemoteJackettInstance(id = "r1", name = "Home", url = "https://j.example", apiKey = "k")
+        service.save(
+            appConfig = service.appConfig.copy(
+                jackettConfig = JackettConfig(connections = listOf(remote, docker)),
+            ),
+        )
+
+        val reloaded = ConfigurationService(json, path)
+
+        val connections = reloaded.appConfig.jackettConfig.ordered
+        assertEquals(listOf("r1", "d1"), connections.map { it.id })
+        assertEquals(9200, (connections[1] as DockerJackettConnection).port)
+    }
+
+    @Test
+    fun `docker connection proxy and indexer priority survive reload`() {
+        val service = ConfigurationService(json, path)
+        val connection = DockerJackettConnection(
+            id = "d1",
+            name = "Local",
+            port = 9200,
+            useProxy = true,
+            proxyServerId = "proxy-1",
+            flareSolverr = FlareSolverrConfig(enabled = true, mode = FlareSolverrMode.REMOTE),
+            indexerPriority = IndexerPriorityConfig(enabled = true, batchSize = 4, order = listOf("1337x", "yts")),
+        )
+        service.save(
+            appConfig = service.appConfig.copy(jackettConfig = JackettConfig(connections = listOf(connection))),
+        )
+
+        val reloaded = ConfigurationService(json, path).appConfig.jackettConfig.ordered.single() as DockerJackettConnection
+
+        assertTrue(reloaded.useProxy)
+        assertEquals("proxy-1", reloaded.proxyServerId)
+        assertEquals(FlareSolverrMode.REMOTE, reloaded.flareSolverr.mode)
+        assertTrue(reloaded.indexerPriority.enabled)
+        assertEquals(4, reloaded.indexerPriority.batchSize)
+        assertEquals(listOf("1337x", "yts"), reloaded.indexerPriority.order)
     }
 
     @Test

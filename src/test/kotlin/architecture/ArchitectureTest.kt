@@ -62,7 +62,7 @@ class ArchitectureTest {
             .filter { (file, import) ->
                 val own = packageOf(file).split('.').getOrNull(4)
                 val imported = import.split('.').getOrNull(4)
-                val allowed = own == "torrserver" && imported == "docker"
+                val allowed = (own == "torrserver" || own == "jackett") && imported == "docker"
                 imported != null &&
                     import.startsWith("com.github.korurg.feature.") &&
                     imported in integrations &&

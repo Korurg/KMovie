@@ -1,6 +1,8 @@
 package com.github.korurg.feature.search.ui
 
+import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.feature.jackett.SearchService
+import com.github.korurg.feature.jackett.domain.PreparedJackett
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.title.ui.SearchSource
@@ -37,8 +39,9 @@ class SearchControllerTest {
     private val calls = AtomicInteger()
 
     private val search = SearchService(
-        instanceProvider = { com.github.korurg.configuration.model.RemoteJackettInstance("http://j", "k") },
-        fetch = { _, query ->
+        connectionsProvider = { listOf(RemoteJackettInstance(id = "i1", url = "http://j", apiKey = "k")) },
+        prepare = { PreparedJackett("http://j", "k") },
+        fetch = { _, query, _ ->
             calls.incrementAndGet()
             SearchResults(listOf(result(query)), emptyList())
         },

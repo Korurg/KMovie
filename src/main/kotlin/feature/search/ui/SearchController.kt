@@ -3,6 +3,7 @@ package com.github.korurg.feature.search.ui
 import com.github.korurg.feature.jackett.SearchService
 import com.github.korurg.feature.jackett.domain.SearchFilters
 import com.github.korurg.feature.jackett.domain.SearchResponse
+import com.github.korurg.feature.jackett.exception.JackettAllUnavailableException
 import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
 import com.github.korurg.feature.recommendation.ReleaseRecommender
 import com.github.korurg.feature.recommendation.domain.MonitorSize
@@ -96,6 +97,8 @@ class SearchController(
             throw e
         } catch (_: JackettNotConfiguredException) {
             state.error = MessageKey.SEARCH_CONFIGURE_JACKETT
+        } catch (_: JackettAllUnavailableException) {
+            state.error = MessageKey.SEARCH_JACKETT_UNAVAILABLE
         } catch (_: Exception) {
             state.error = MessageKey.SEARCH_FAILED
         } finally {

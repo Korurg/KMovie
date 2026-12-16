@@ -20,6 +20,7 @@ import com.github.korurg.feature.episodes.domain.facts
 import com.github.korurg.feature.jackett.SearchService
 import com.github.korurg.feature.jackett.domain.SearchFilters
 import com.github.korurg.feature.jackett.domain.SearchResult
+import com.github.korurg.feature.jackett.exception.JackettAllUnavailableException
 import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
 import com.github.korurg.feature.library.LibraryAddService
 import com.github.korurg.feature.library.WatchRelease
@@ -203,6 +204,8 @@ fun TitlePageHost(
             throw e
         } catch (_: JackettNotConfiguredException) {
             state.releasesError = MessageKey.SEARCH_CONFIGURE_JACKETT
+        } catch (_: JackettAllUnavailableException) {
+            state.releasesError = MessageKey.SEARCH_JACKETT_UNAVAILABLE
         } catch (_: Exception) {
             state.releasesError = MessageKey.SEARCH_FAILED
         } finally {

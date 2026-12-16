@@ -1,7 +1,7 @@
 package com.github.korurg.feature.jackett
 
 import com.github.korurg.configuration.model.RemoteJackettInstance
-import com.github.korurg.feature.jackett.SearchService
+import com.github.korurg.feature.jackett.domain.PreparedJackett
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.jackett.domain.SortOption
@@ -17,12 +17,13 @@ import kotlin.test.assertEquals
  */
 class SearchServiceTest {
 
-    private val instance = RemoteJackettInstance(url = "http://jackett.local:9117", apiKey = "key")
+    private val instance = RemoteJackettInstance(id = "i1", url = "http://jackett.local:9117", apiKey = "key")
     private val calls = AtomicInteger()
 
     private val service = SearchService(
-        instanceProvider = { instance },
-        fetch = { _, query ->
+        connectionsProvider = { listOf(instance) },
+        prepare = { PreparedJackett("http://jackett.local:9117", "key") },
+        fetch = { _, query, _ ->
             calls.incrementAndGet()
             SearchResults(items = listOf(result(query)), failedIndexers = emptyList())
         },

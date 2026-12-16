@@ -69,7 +69,8 @@ class ConfigurationService(
     @Synchronized
     fun loadOrCreateDefault(path: Path = configPath): AppConfig {
         if (!Files.exists(path)) {
-            return persist(path, AppConfig())
+            val defaults = AppConfig().copy(jackettConfig = AppConfig().jackettConfig.normalized())
+            return persist(path, defaults)
         }
         val text = try {
             Files.readString(path)
@@ -82,7 +83,7 @@ class ConfigurationService(
         } catch (e: Exception) {
             logger.error(e) { "configuration: cannot decode $path" }
             logger.error { "configuration: the original was kept at ${brokenCopy(path)}" }
-            return persist(path, AppConfig())
+            return persist(path, AppConfig().copy(jackettConfig = AppConfig().jackettConfig.normalized()))
         }.let { config -> config.copy(jackettConfig = config.jackettConfig.normalized()) }
         // Rewrite when the file predates a section: serialization fills defaults for
         // missing keys in memory, but the file itself should show them too. Fields of

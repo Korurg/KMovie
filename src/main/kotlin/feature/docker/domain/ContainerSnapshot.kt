@@ -9,4 +9,6 @@ data class ContainerSnapshot(
     val mountPoints: List<MountPoint>,
     val portBindings: List<PortBinding>,
     val labels: Map<String, String>,
+    val networks: List<String> = emptyList(),
+    val environment: Map<String, String> = emptyMap(),
 )

@@ -7,6 +7,7 @@ import com.github.korurg.di.httpClientModule
 import com.github.korurg.di.serializationModule
 import com.github.korurg.feature.audio.di.audioModule
 import com.github.korurg.feature.home.di.homeModule
+import com.github.korurg.feature.jackett.JackettDockerService
 import com.github.korurg.feature.jackett.di.jackettModule
 import com.github.korurg.feature.library.di.libraryModule
 import com.github.korurg.feature.playback.PlaybackService
@@ -21,6 +22,7 @@ import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.TorrentCleanupService
 import com.github.korurg.feature.torrserver.di.torrServerModule
 import com.github.korurg.ui.MainWindow
+import kotlinx.coroutines.runBlocking
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.mp.KoinPlatform.getKoin
@@ -49,10 +51,12 @@ object Main {
             )
         }
         val torrServer = getKoin().get<TorrServerService>()
+        val jackettDocker = getKoin().get<JackettDockerService>()
         val cleanup = getKoin().get<TorrentCleanupService>()
         val playback = getKoin().get<PlaybackService>()
         val genres = getKoin().get<TmdbGenreLoader>()
         torrServer.startWithShutdownHook()
+        jackettDocker.startInBackground()
         cleanup.start()
         // Genres for the search screen; a configured key loads them on first start.
         genres.refreshInBackground()
@@ -60,6 +64,11 @@ object Main {
         // must take it down too, and the `finally` below is skipped on that path.
         Runtime.getRuntime().addShutdownHook(
             Thread({ playback.terminate() }, "kmovie-vlc-shutdown"),
+        )
+        Runtime.getRuntime().addShutdownHook(
+            Thread({
+                runBlocking { runCatching { jackettDocker.stopAll() } }
+            }, "kmovie-jackett-shutdown"),
         )
         try {
             application {
@@ -69,6 +78,7 @@ object Main {
             playback.terminate()
             cleanup.stop()
             torrServer.shutdown()
+            runBlocking { runCatching { jackettDocker.stopAll() } }
             stopKoin()
         }
     }

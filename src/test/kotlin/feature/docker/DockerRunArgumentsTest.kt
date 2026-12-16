@@ -64,4 +64,48 @@ class DockerRunArgumentsTest {
 
         assertTrue("/home/u/my movies:/data" in args, "expected a single mount argument, got $args")
     }
+
+    @Test
+    fun `tmpfs mounts go to docker as --tmpfs`() {
+        val spec = ContainerSpec(
+            name = "x",
+            image = "img",
+            tmpfs = listOf("/tmp:size=256M,mode=1777"),
+        )
+
+        val args = runArguments("docker", spec)
+
+        assertTrue(
+            args.windowed(2).contains(listOf("--tmpfs", "/tmp:size=256M,mode=1777")),
+            "expected a --tmpfs pair, got $args",
+        )
+    }
+
+    @Test
+    fun `a network flag carries the user-defined network`() {
+        val spec = ContainerSpec(name = "x", image = "img", network = "kmovie-net")
+
+        val args = runArguments("docker", spec)
+
+        assertTrue(
+            args.windowed(2).contains(listOf("--network", "kmovie-net")),
+            "expected a --network pair, got $args",
+        )
+    }
+
+    @Test
+    fun `extra hosts are passed as --add-host`() {
+        val spec = ContainerSpec(
+            name = "x",
+            image = "img",
+            extraHosts = listOf("host.docker.internal:host-gateway"),
+        )
+
+        val args = runArguments("docker", spec)
+
+        assertTrue(
+            args.windowed(2).contains(listOf("--add-host", "host.docker.internal:host-gateway")),
+            "expected an --add-host pair, got $args",
+        )
+    }
 }

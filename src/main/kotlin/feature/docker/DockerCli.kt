@@ -62,6 +62,30 @@ class DockerCli(
 
     suspend fun imagePresent(image: String): Boolean = exec(listOf(dockerBinary, "image", "inspect", image)).exitCode == 0
 
+    /** Creates a user-defined network when it does not exist yet. */
+    suspend fun ensureNetwork(name: String) {
+        val inspect = exec(listOf(dockerBinary, "network", "inspect", name))
+        if (inspect.exitCode == 0) return
+        val args = listOf(dockerBinary, "network", "create", name)
+        val result = exec(args)
+        if (result.exitCode != 0) throw DockerCommandException(args, result.exitCode, result.output)
+    }
+
+    suspend fun removeNetwork(name: String) {
+        val args = listOf(dockerBinary, "network", "rm", name)
+        val result = exec(args)
+        if (result.exitCode != 0 && !result.output.contains("No such network", true)) {
+            throw DockerCommandException(args, result.exitCode, result.output)
+        }
+    }
+
+    /** Runs a one-off container from [image] with [entrypoint] and captures its output. */
+    suspend fun runOnce(image: String, entrypoint: List<String>, timeoutSeconds: Long = 60): ExecResult {
+        require(entrypoint.isNotEmpty()) { "entrypoint is required" }
+        val args = listOf(dockerBinary, "run", "--rm", "--network", "none", "--entrypoint", entrypoint.first(), image) + entrypoint.drop(1)
+        return exec(args, timeoutSeconds)
+    }
+
     /** `docker pull` with line-by-line progress. */
     fun pull(image: String): Flow<String> = callbackFlow {
         val process = ProcessBuilder(dockerBinary, "pull", image)
@@ -117,6 +141,16 @@ class DockerCli(
                 }
                 .orEmpty(),
             labels = labels,
+            networks = ((root["NetworkSettings"] as? JsonObject)?.get("Networks") as? JsonObject)
+                ?.keys?.toList().orEmpty(),
+            environment = (config?.get("Env") as? JsonArray)
+                ?.mapNotNull { it.jsonPrimitive.content }
+                ?.mapNotNull { entry ->
+                    val separator = entry.indexOf('=')
+                    if (separator <= 0) null else entry.substring(0, separator) to entry.substring(separator + 1)
+                }
+                ?.toMap()
+                .orEmpty(),
         )
     }
 
