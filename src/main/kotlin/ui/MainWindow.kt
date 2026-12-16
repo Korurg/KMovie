@@ -43,8 +43,6 @@ fun MainWindow(onCloseRequest: () -> Unit) {
     // Hoisted out of the screens so their state survives switching: query, filters,
     // loaded results, the open detail view, scroll position and popular rails.
     val configurationService: ConfigurationService = koinInject()
-    // Seeded from the config: the language is a preference, not a session value.
-    var language by remember { mutableStateOf(configurationService.appConfig.generalConfig.language) }
     var currentScreen by remember { mutableStateOf(Screen.HOME) }
     val searchState: SearchState = koinInject()
     val tmdbState: TmdbState = koinInject()
@@ -60,7 +58,7 @@ fun MainWindow(onCloseRequest: () -> Unit) {
     // A change is written to the config, so the next start opens in the same
     // language; the non-composable services read it from `LanguageState`.
     fun changeLanguage(next: Language) {
-        language = next
+        languageState.language = next
         configurationService.save(
             appConfig = configurationService.appConfig.copy(
                 generalConfig = configurationService.appConfig.generalConfig.copy(language = next),
@@ -68,18 +66,12 @@ fun MainWindow(onCloseRequest: () -> Unit) {
         )
     }
 
-    // Non-composable services read the language from here; TMDB needs it for every
-    // request, so a language change must reach it without a restart. This also runs
-    // once on start, seeding the persisted language into the services.
-    LaunchedEffect(language) {
-        languageState.language = language
-    }
-
     // A fresh key needs its genre catalog; an already loaded one is kept.
     LaunchedEffect(Unit) {
         genreLoader.refreshInBackground()
     }
 
+    val language by languageState.languageFlow.collectAsState()
     CompositionLocalProvider(LocalLanguage provides language) {
         Window(
             onCloseRequest = onCloseRequest,

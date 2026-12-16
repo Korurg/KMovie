@@ -1,5 +1,6 @@
 package com.github.korurg.feature.tmdb.di
 
+import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.database.GenreRepository
 import com.github.korurg.database.TmdbPopularCacheRepository
 import com.github.korurg.feature.tmdb.TmdbGenreLoader
@@ -16,7 +17,7 @@ fun tmdbModule() = module {
     single { TmdbPosterCache(get(), get()) }
     single { GenreRepository(get()) }
     single { TmdbPopularCacheRepository(get()) }
-    single { LanguageState() }
+    single { LanguageState(get<ConfigurationService>().appConfig.generalConfig.language) }
     single {
         TmdbService(
             client = get(),
@@ -24,6 +25,12 @@ fun tmdbModule() = module {
             languageProvider = { get<LanguageState>().language },
         )
     }
-    single { PopularTmdbService({ get<TmdbService>().popular(it) }, get(), get()) }
+    single {
+        PopularTmdbService(
+            fetchPopular = { media, language -> get<TmdbService>().popular(media, language = language) },
+            repository = get(),
+            json = get(),
+        )
+    }
     single { TmdbGenreLoader(get(), get(), get(), get()) }
 }

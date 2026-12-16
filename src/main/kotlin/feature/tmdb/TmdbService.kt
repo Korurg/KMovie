@@ -68,9 +68,9 @@ class TmdbService(
             .mapNotNull { it.toTitle() }
     }
 
-    suspend fun popular(type: MediaType, page: Int = 1): List<TmdbTitle> {
+    suspend fun popular(type: MediaType, page: Int = 1, language: Language = this.language()): List<TmdbTitle> {
         requireConfigured()
-        return client.popular(apiKey(), type.apiValue, language().localeTag, page)
+        return client.popular(apiKey(), type.apiValue, language.localeTag, page)
             .results
             .mapNotNull { it.toTitle(type) }
     }

@@ -110,11 +110,12 @@ fun SearchPage(
     // remember is fresh, and an empty value would make filter changes no-ops.
     var debouncedQuery by remember { mutableStateOf(state.appliedQuery) }
     val adding by addService.inProgress.collectAsState()
+    val currentLanguage by language.languageFlow.collectAsState()
 
     // Genres come from the database, loaded on start or from the settings screen.
-    LaunchedEffect(tmdbAvailable, language.language) {
+    LaunchedEffect(tmdbAvailable, currentLanguage) {
         if (tmdbAvailable) {
-            tmdbState.genreNames = genreLoader.genreNames(language.language)
+            tmdbState.genreNames = genreLoader.genreNames(currentLanguage)
             genreLoader.refreshInBackground()
         }
     }
