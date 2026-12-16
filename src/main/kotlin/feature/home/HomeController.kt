@@ -10,6 +10,7 @@ import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.ui.MessageKey
 import kotlinx.coroutines.CancellationException
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The home screen's data pipelines, apart from its layout.
@@ -25,6 +26,9 @@ class HomeController(
     private val genreLoader: TmdbGenreLoader,
     private val tmdbState: TmdbState,
 ) {
+    /** Only the latest load may publish its result or clear the loading flag. */
+    private val popularGeneration = AtomicLong(0)
+
     /** `true` when the TMDB half is usable; the screen reads it for its rails. */
     val tmdbAvailable: Boolean get() = tmdbService.available
 
@@ -41,24 +45,37 @@ class HomeController(
     /**
      * The popular rails from the database cache, refreshed at most every three days.
      *
-     * The cache is per language, so switching the language reloads the rails; a failed
-     * refresh keeps the cached lists and shows the error beside them.
+     * The cache is per language, so switching the language clears the previous rails
+     * and reloads them. A refresh failure with a stale cache keeps those lists on
+     * screen; without one it surfaces as [TmdbState.popularError].
      */
     suspend fun loadPopular(language: Language) {
-        if (!tmdbAvailable || tmdbState.popularLoading) return
+        if (!tmdbAvailable) return
+        val generation = popularGeneration.incrementAndGet()
         tmdbState.popularLoading = true
-        tmdbState.popularError = null
         try {
-            tmdbState.popularMovies = popularService.popular(MediaType.MOVIE, language)
-            tmdbState.popularSeries = popularService.popular(MediaType.TV, language)
+            if (tmdbState.popularLanguage != language) {
+                // A failed switch must not leave the previous language's rails on screen.
+                tmdbState.popularMovies = emptyList()
+                tmdbState.popularSeries = emptyList()
+            }
+            val movies = popularService.popular(MediaType.MOVIE, language)
+            val series = popularService.popular(MediaType.TV, language)
+            if (generation != popularGeneration.get()) return
+            tmdbState.popularMovies = movies
+            tmdbState.popularSeries = series
+            tmdbState.popularLanguage = language
+            // Kept on failure until the retry succeeds: the error stays readable while
+            // the background retry is in flight instead of flickering away.
+            tmdbState.popularError = null
         } catch (e: CancellationException) {
             throw e
         } catch (_: TmdbUnreachableException) {
-            tmdbState.popularError = MessageKey.TMDB_UNREACHABLE
+            if (generation == popularGeneration.get()) tmdbState.popularError = MessageKey.TMDB_UNREACHABLE
         } catch (_: Exception) {
-            tmdbState.popularError = MessageKey.TMDB_POPULAR_FAILED
+            if (generation == popularGeneration.get()) tmdbState.popularError = MessageKey.TMDB_POPULAR_FAILED
         } finally {
-            tmdbState.popularLoading = false
+            if (generation == popularGeneration.get()) tmdbState.popularLoading = false
         }
     }
 }

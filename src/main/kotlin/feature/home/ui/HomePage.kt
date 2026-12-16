@@ -20,6 +20,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,10 +44,12 @@ import com.github.korurg.feature.title.ui.TitlePageState
 import com.github.korurg.feature.title.ui.TmdbState
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.shared.language.LanguageState
+import com.github.korurg.ui.MessageKey
 import com.github.korurg.ui.localizedText
 import com.github.korurg.ui.theme.CardColor
 import com.github.korurg.ui.widgets.Poster
 import com.github.korurg.ui.widgets.RatingBadge
+import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 
 /**
@@ -71,7 +74,9 @@ fun HomePage(
     val tmdbAvailable = controller.tmdbAvailable
     var continueWatching by remember { mutableStateOf<List<ContinueWatchingItem>>(emptyList()) }
     var loadingContinue by remember { mutableStateOf(true) }
+    var popularRetry by remember { mutableStateOf(0) }
     val activePlayback by playService.active.collectAsState()
+    val currentLanguage by language.languageFlow.collectAsState()
     // Refreshed when the screen appears and when a session ends: the position just
     // watched is the freshest entry of the rail.
     LaunchedEffect(activePlayback) {
@@ -80,15 +85,22 @@ fun HomePage(
         loadingContinue = false
     }
 
-    LaunchedEffect(tmdbAvailable, language.language) {
-        controller.loadGenres(language.language)
+    LaunchedEffect(tmdbAvailable, currentLanguage) {
+        controller.loadGenres(currentLanguage)
     }
 
     // Popular lists come from the database cache: refreshed at most once per three
     // days, so the screen re-reads them on every visit without a network round trip.
-    // The cache is per language, so switching the language reloads the rails.
-    LaunchedEffect(tmdbAvailable, language.language) {
-        controller.loadPopular(language.language)
+    // The cache is per language, so switching the language reloads the rails. TMDB may
+    // be unreachable on start (no network or the proxy still starting), so a transient
+    // failure keeps retrying without leaving the screen; the button retries any error.
+    // A non-transient error (a rejected key) waits for the user: retrying cannot fix it.
+    LaunchedEffect(tmdbAvailable, currentLanguage, popularRetry) {
+        controller.loadPopular(currentLanguage)
+        while (tmdbAvailable && tmdbState.popularError == MessageKey.TMDB_UNREACHABLE) {
+            delay(POPULAR_RETRY_DELAY_MS)
+            controller.loadPopular(currentLanguage)
+        }
     }
 
     /**
@@ -134,8 +146,16 @@ fun HomePage(
         )
 
         if (tmdbAvailable) {
-            tmdbState.popularError?.let {
-                Text(localizedText(it), color = MaterialTheme.colorScheme.error)
+            tmdbState.popularError?.let { error ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(localizedText(error), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { popularRetry++ }) {
+                        Text(localizedText("retry"))
+                    }
+                }
             }
             PopularRail(
                 title = localizedText("tmdbPopularMovies"),
@@ -283,6 +303,7 @@ private fun ContinueWatchingCard(
 private val CARD_WIDTH = 180.dp
 private val POSTER_HEIGHT = 240.dp
 private val PROGRESS_HEIGHT = 3.dp
+private const val POPULAR_RETRY_DELAY_MS = 5_000L
 
 /** `Season 2 · Episode 5 · tracker` for a series, just the tracker for a film. */
 @Composable

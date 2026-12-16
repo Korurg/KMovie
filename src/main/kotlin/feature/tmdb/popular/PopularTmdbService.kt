@@ -8,6 +8,7 @@ import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
@@ -32,7 +33,7 @@ private val logger = KotlinLogging.logger {}
  */
 class PopularTmdbService(
     /** The uncached source; a lambda keeps this class testable without a network. */
-    private val fetchPopular: suspend (MediaType) -> List<TmdbTitle>,
+    private val fetchPopular: suspend (MediaType, Language) -> List<TmdbTitle>,
     private val repository: TmdbPopularCacheRepository,
     private val json: Json,
 ) {
@@ -41,6 +42,9 @@ class PopularTmdbService(
     /**
      * The popular list of [media] in [language], from the cache when it is younger
      * than the TTL. [force] refreshes even a fresh list, for a user-requested retry.
+     *
+     * A failed refresh without a usable stale entry rethrows: the caller must show
+     * the error and retry instead of mistaking the outage for an empty list.
      */
     suspend fun popular(
         media: MediaType,
@@ -51,13 +55,16 @@ class PopularTmdbService(
         if (!force && cached != null && isFresh(cached)) {
             decode(cached.payload)?.let { return@withContext it }
         }
-        val fetched = runCatching { fetchPopular(media) }
-            .onFailure { logger.warn(it) { "tmdb: cannot refresh the ${media.apiValue} popular list" } }
-            .getOrNull()
-        if (fetched == null) {
+        val fetched = try {
+            fetchPopular(media, language)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "tmdb: cannot refresh the ${media.apiValue} popular list" }
             // Stale data beats no data: the rail stays populated while TMDB is down.
-            if (cached != null) decode(cached.payload)?.let { return@withContext it }
-            return@withContext emptyList()
+            val stale = cached?.let { decode(it.payload) }
+            if (stale != null) return@withContext stale
+            throw e
         }
         return@withContext persist(media, language, fetched)
     }

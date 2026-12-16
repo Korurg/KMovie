@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
+import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.ui.MessageKey
 
@@ -40,6 +41,9 @@ class TmdbState {
     var popularSeries by mutableStateOf<List<TmdbTitle>>(emptyList())
     var popularLoading by mutableStateOf(false)
     var popularError by mutableStateOf<MessageKey?>(null)
+
+    /** Language the loaded popular rails belong to; `null` before the first load. */
+    var popularLanguage by mutableStateOf<Language?>(null)
 
     /** Scroll position of the popular rails, kept across navigation. */
     val moviesListState = LazyListState()

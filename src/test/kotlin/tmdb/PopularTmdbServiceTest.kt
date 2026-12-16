@@ -9,6 +9,7 @@ import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import liquibase.Contexts
@@ -21,11 +22,13 @@ import org.babyfish.jimmer.sql.dialect.SQLiteDialect
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.newKSqlClient
 import org.babyfish.jimmer.sql.runtime.ConnectionManager
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -77,7 +80,7 @@ class PopularTmdbServiceTest {
 
     /** A service whose "network" answers from a counter, so calls are countable. */
     private fun createService(): PopularTmdbService = PopularTmdbService(
-        fetchPopular = { media ->
+        fetchPopular = { media, _ ->
             fetches++
             failure?.let { throw it }
             listOf(title(media, fetches))
@@ -162,11 +165,34 @@ class PopularTmdbServiceTest {
             repository.find(MediaType.MOVIE, Language.EN)!!.payload,
             System.currentTimeMillis() - POPULAR_TTL_MILLIS - 1,
         )
-        failure = java.io.IOException("offline")
+        failure = IOException("offline")
 
         val titles = runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
 
         assertEquals(listOf("movie 1"), titles.map { it.title })
         assertTrue(fetches >= 2)
+    }
+
+    @Test
+    fun `a failed fetch without a cached list is reported, not returned empty`() {
+        val service = createService()
+        failure = IOException("offline")
+
+        assertFailsWith<IOException> {
+            runBlocking { service.popular(MediaType.MOVIE, Language.RU) }
+        }
+    }
+
+    @Test
+    fun `cancellation is not turned into a cached fallback`() {
+        val service = PopularTmdbService(
+            fetchPopular = { _, _ -> throw CancellationException("cancelled") },
+            repository = repository,
+            json = json,
+        )
+
+        assertFailsWith<CancellationException> {
+            runBlocking { service.popular(MediaType.MOVIE, Language.RU) }
+        }
     }
 }

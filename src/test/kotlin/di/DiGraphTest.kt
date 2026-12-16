@@ -25,11 +25,14 @@ import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.di.tmdbModule
 import com.github.korurg.feature.tmdb.popular.PopularTmdbService
 import com.github.korurg.feature.torrserver.di.torrServerModule
+import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.language.LanguageState
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 /**
@@ -83,6 +86,37 @@ class DiGraphTest {
         assertNotNull(koin.get<LibraryAddService>())
         assertNotNull(koin.get<LibraryService>())
         assertNotNull(koin.get<WatchRelease>())
+    }
+
+    @Test
+    fun `the language state starts from the persisted config`() {
+        val configPath = directory.resolve("config.json")
+        Files.writeString(configPath, """{"generalConfig":{"language":"ru"}}""")
+        startKoin {
+            modules(
+                databaseModule(databasePath = { directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME) }),
+                configurationModule(configurationPath = configPath),
+                serializationModule(),
+                httpClientModule(),
+                jackettModule(),
+                torrServerModule(),
+                audioModule(),
+                playerModule(),
+                tmdbModule(),
+                titleModule(),
+                searchModule(),
+                recommendationModule(),
+                speedTestModule(),
+                homeModule(),
+                libraryModule(),
+            )
+        }
+        val koin = org.koin.mp.KoinPlatform.getKoin()
+
+        assertEquals(
+            Language.RU,
+            koin.get<LanguageState>().language,
+        )
     }
 
     @Test
