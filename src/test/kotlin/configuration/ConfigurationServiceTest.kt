@@ -8,6 +8,7 @@ import com.github.korurg.configuration.model.FlareSolverrMode
 import com.github.korurg.configuration.model.GeneralConfig
 import com.github.korurg.configuration.model.IndexerPriorityConfig
 import com.github.korurg.configuration.model.JackettConfig
+import com.github.korurg.configuration.model.LogLevel
 import com.github.korurg.configuration.model.RecommendationConfig
 import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.configuration.model.TorrServerConfig
@@ -136,7 +137,27 @@ class ConfigurationServiceTest {
         val service = ConfigurationService(json, path)
 
         assertEquals(Language.EN, service.appConfig.generalConfig.language)
+        assertEquals(LogLevel.INFO, service.appConfig.generalConfig.logLevel)
         assertTrue(json.parseToJsonElement(path.readText()).jsonObject.containsKey("generalConfig"))
+    }
+
+    @Test
+    fun `the chosen log level is written and survives a reload`() {
+        val service = ConfigurationService(json, path)
+        assertEquals(LogLevel.INFO, service.appConfig.generalConfig.logLevel)
+
+        service.save(
+            appConfig = service.appConfig.copy(
+                generalConfig = service.appConfig.generalConfig.copy(logLevel = LogLevel.DEBUG),
+            ),
+        )
+        val reloaded = ConfigurationService(json, path)
+
+        assertEquals(LogLevel.DEBUG, reloaded.appConfig.generalConfig.logLevel)
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+            .getValue("generalConfig").jsonObject
+            .getValue("logLevel").toString()
+        assertEquals("\"debug\"", written)
     }
 
     @Test

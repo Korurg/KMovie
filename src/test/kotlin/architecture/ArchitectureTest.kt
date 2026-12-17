@@ -3,6 +3,7 @@ package com.github.korurg.architecture
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
+import com.github.korurg.di.loggingModule
 import com.github.korurg.di.serializationModule
 import com.github.korurg.feature.audio.di.audioModule
 import com.github.korurg.feature.home.di.homeModule
@@ -98,6 +99,7 @@ class ArchitectureTest {
     fun `the whole graph resolves without a single missing bean`() {
         startKoin {
             modules(
+                loggingModule(),
                 databaseModule(),
                 configurationModule(),
                 serializationModule(),
