@@ -2,6 +2,8 @@ package com.github.korurg.feature.title.ui
 
 import com.github.korurg.feature.episodes.domain.TitleTarget
 import com.github.korurg.shared.media.MediaType
+import com.github.korurg.shared.video.VideoQuality
+import com.github.korurg.ui.MessageKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -26,7 +28,7 @@ class TitlePageStateTest {
         state.target = target("Dune")
         state.storedTitleId = 42
         state.resumeFileIndex = 7
-        state.notice = com.github.korurg.ui.MessageKey.WATCHING
+        state.notice = MessageKey.WATCHING
 
         state.reset()
 
@@ -41,12 +43,12 @@ class TitlePageStateTest {
         val state = TitlePageState()
         state.target = target("Dune")
         state.category = "2000"
-        state.quality = com.github.korurg.shared.video.VideoQuality.P1080
+        state.quality = VideoQuality.P1080
 
         state.reset()
 
         assertEquals("2000", state.category)
-        assertEquals(com.github.korurg.shared.video.VideoQuality.P1080, state.quality)
+        assertEquals(VideoQuality.P1080, state.quality)
     }
 
     @Test
@@ -55,7 +57,7 @@ class TitlePageStateTest {
         state.target = target("Dune")
         state.storedTitleId = 1
         state.resumeFileIndex = 3
-        state.notice = com.github.korurg.ui.MessageKey.WATCHING
+        state.notice = MessageKey.WATCHING
 
         state.open(target("Arrival"))
 

@@ -13,9 +13,11 @@ import java.nio.file.StandardCopyOption
 /** Reads the API key from Jackett's `ServerConfig.json` and patches managed fields. */
 class JackettServerConfigFile(private val json: Json) {
 
-    fun apiKey(path: Path): String? = readObject(path)?.get("APIKey")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+    fun apiKey(path: Path): String? =
+        readObject(path)?.get("APIKey")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
 
-    fun flareSolverrUrl(path: Path): String? = readObject(path)?.get("FlareSolverrUrl")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+    fun flareSolverrUrl(path: Path): String? =
+        readObject(path)?.get("FlareSolverrUrl")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
 
     /**
      * Writes [url] and timeout into the existing config while keeping every other field.

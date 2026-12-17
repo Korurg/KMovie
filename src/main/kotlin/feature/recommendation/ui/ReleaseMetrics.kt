@@ -41,10 +41,7 @@ import com.github.korurg.ui.theme.WarningColor
  * row is still readable without colour.
  */
 @Composable
-fun ReleaseMetrics(
-    evaluation: ReleaseEvaluation,
-    modifier: Modifier = Modifier,
-) {
+fun ReleaseMetrics(evaluation: ReleaseEvaluation, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

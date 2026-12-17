@@ -5,7 +5,6 @@ import com.github.korurg.database.entity.TmdbGenre
 import com.github.korurg.database.entity.genreId
 import com.github.korurg.database.entity.language
 import com.github.korurg.database.entity.media
-import com.github.korurg.database.entity.name
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import org.babyfish.jimmer.sql.kt.KSqlClient

@@ -1,10 +1,12 @@
 package com.github.korurg.feature.title.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,9 +25,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.episodes.domain.EpisodeRow
 import com.github.korurg.feature.episodes.domain.SeasonRow
@@ -58,9 +62,17 @@ fun SeasonEpisodes(
     val season = episodes.seasons.firstOrNull { it.season == selectedSeason } ?: episodes.seasons.first()
     CardSurface(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(localizedText("seasonsTitle"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                text = localizedText("seasonsSummary", "seasons" to episodes.seasons.size, "episodes" to episodes.totalEpisodes),
+                localizedText("seasonsTitle"),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = localizedText(
+                    "seasonsSummary",
+                    "seasons" to episodes.seasons.size,
+                    "episodes" to episodes.totalEpisodes,
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -82,7 +94,11 @@ fun SeasonEpisodes(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = localizedText("seasonEpisodesCount", "available" to season.availableEpisodes, "total" to season.knownEpisodes),
+                text = localizedText(
+                    "seasonEpisodesCount",
+                    "available" to season.availableEpisodes,
+                    "total" to season.knownEpisodes,
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -106,7 +122,7 @@ private fun SeasonChip(season: SeasonRow, selected: Boolean, onSelect: (Int) -> 
     Surface(
         color = if (selected) colors.primary else Color.Transparent,
         shape = RoundedCornerShape(8.dp),
-        border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
+        border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
         modifier = Modifier.clickable { onSelect(season.season) },
     ) {
         Text(
@@ -241,7 +257,7 @@ private fun EpisodeThumb(row: EpisodeRow) {
             Modifier
                 .size(width = 58.dp, height = 34.dp)
                 .clip(shape)
-                .background(StillGradient(row.ref.episode ?: 0)),
+                .background(stillGradient(row.ref.episode ?: 0)),
         )
     }
 }
@@ -301,7 +317,7 @@ private fun ProgressFraction(fraction: Float) {
  * Placeholder still of an episode without one: a muted gradient picked by number, so
  * the rows look like a film strip instead of a column of empty boxes.
  */
-private fun StillGradient(episode: Int): androidx.compose.ui.graphics.Brush {
+private fun stillGradient(episode: Int): Brush {
     val palettes = listOf(
         Color(0xFF3B5A72) to Color(0xFF16232E),
         Color(0xFF4A3C5E) to Color(0xFF1D1626),
@@ -311,20 +327,20 @@ private fun StillGradient(episode: Int): androidx.compose.ui.graphics.Brush {
         Color(0xFF354A6B) to Color(0xFF121A26),
     )
     val (start, end) = palettes[(episode - 1).coerceAtLeast(0) % palettes.size]
-    return androidx.compose.ui.graphics.Brush.linearGradient(listOf(start, end))
+    return Brush.linearGradient(listOf(start, end))
 }
 
 /** The card wrapper all blocks share: rounded surface with a hairline border. */
 @Composable
 fun CardSurface(
     modifier: Modifier = Modifier,
-    maxWidth: androidx.compose.ui.unit.Dp = CardMaxWidth,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    maxWidth: Dp = CardMaxWidth,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(10.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth().widthIn(max = maxWidth),
     ) {
         Column(Modifier.padding(14.dp)) { content() }

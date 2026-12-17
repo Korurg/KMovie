@@ -1,7 +1,5 @@
 package com.github.korurg.feature.playback
 
-import com.github.korurg.feature.playback.PlaybackSession
-import com.github.korurg.feature.playback.VlcCommandBuilder
 import com.github.korurg.feature.playback.domain.Playhead
 import com.github.korurg.feature.playback.domain.VlcStatus
 import kotlinx.coroutines.CoroutineScope
@@ -9,8 +7,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -31,7 +31,8 @@ class PlaybackSessionTest {
 
     private fun sleeper(): Process = ProcessBuilder("sleep", "30").start()
 
-    private fun status(time: Int, length: Int = 100) = VlcStatus(state = "playing", time = time, length = length, position = 0f)
+    private fun status(time: Int, length: Int = 100) =
+        VlcStatus(state = "playing", time = time, length = length, position = 0f)
 
     @Test
     fun `the player is a child process and stops on demand`() = runBlocking {
@@ -67,7 +68,7 @@ class PlaybackSessionTest {
     @Test
     fun `an already exited player is left alone`() = runBlocking {
         val process = ProcessBuilder("true").start()
-        process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
+        process.waitFor(5, TimeUnit.SECONDS)
         val session = PlaybackSession(launch, process, Playhead(0, 0, false), {}, { null })
 
         session.stop()

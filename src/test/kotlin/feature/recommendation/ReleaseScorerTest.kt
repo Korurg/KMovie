@@ -63,7 +63,8 @@ class ReleaseScorerTest {
         preferredQuality = quality,
     )
 
-    private fun best(evaluations: List<ReleaseEvaluation>): ReleaseEvaluation = evaluations.maxByOrNull { it.score } ?: error("no evaluations")
+    private fun best(evaluations: List<ReleaseEvaluation>): ReleaseEvaluation =
+        evaluations.maxByOrNull { it.score } ?: error("no evaluations")
 
     @Test
     fun `a seeded release beats a faster unseeded one`() {

@@ -14,10 +14,7 @@ import com.github.korurg.feature.audio.domain.AudioOption
  * the list the viewer keeps editing is always the one the screen re-resolves.
  */
 @Composable
-fun AudioPickerDialogHost(
-    picker: AudioPicker,
-    onRatingChange: suspend (AudioOption, Int) -> List<AudioOption>,
-) {
+fun AudioPickerDialogHost(picker: AudioPicker, onRatingChange: suspend (AudioOption, Int) -> List<AudioOption>) {
     val pending = picker.pending ?: return
     var options by remember(pending) { mutableStateOf(pending.options) }
     AudioChoiceDialog(

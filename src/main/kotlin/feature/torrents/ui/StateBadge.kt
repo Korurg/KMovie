@@ -29,7 +29,9 @@ fun StateBadge(torrent: TorrentStatus) {
             localizedText("torrentStateMetadata") to Color(0xFFF1C40F)
 
         TorrentState.PRELOAD -> localizedText("torrentStatePreload") to Color(0xFF64B5F6)
+
         TorrentState.CLOSED -> localizedText("torrentStateError") to MaterialTheme.colorScheme.error
+
         TorrentState.IN_DB ->
             localizedText("torrentStateInDb") to MaterialTheme.colorScheme.onSurfaceVariant
 

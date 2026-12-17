@@ -1,7 +1,6 @@
 package com.github.korurg.feature.playback
 
 import com.github.korurg.feature.playback.domain.parseVlcStatus
-import com.github.korurg.feature.playback.isWatchedToEnd
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,7 +8,8 @@ import kotlin.test.assertTrue
 
 class VlcStatusTest {
 
-    private fun status(state: String, time: Int, length: Int, position: Float) = """<?xml version="1.0" encoding="utf-8"?>
+    private fun status(state: String, time: Int, length: Int, position: Float) =
+        """<?xml version="1.0" encoding="utf-8"?>
            <root>
              <state>$state</state>
              <time>$time</time>

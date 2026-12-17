@@ -29,7 +29,9 @@ class SearchPriorityTest {
                 prepared += connection.id
                 PreparedJackett(if (connection.id == "a") "http://first" else "http://second", "k")
             },
-            fetch = { target, _, _ -> SearchResults(listOf(), emptyList()).also { assertEquals("http://first", target.url) } },
+            fetch = { target, _, _ ->
+                SearchResults(listOf(), emptyList()).also { assertEquals("http://first", target.url) }
+            },
         )
 
         service.search("dune")

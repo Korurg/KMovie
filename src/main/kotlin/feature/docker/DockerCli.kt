@@ -36,10 +36,7 @@ private val logger = KotlinLogging.logger {}
  * The CLI knows no product: a container is described by [ContainerSpec], and the
  * labels that mark a container as ours are supplied by the caller, never here.
  */
-class DockerCli(
-    private val json: Json,
-    private val dockerBinary: String = "docker",
-) {
+class DockerCli(private val json: Json, private val dockerBinary: String = "docker") {
     /** Checks that the CLI exists and the daemon answers. */
     suspend fun available(): Boolean = runCatching {
         exec(listOf(dockerBinary, "version", "--format", "{{.Server.Version}}")).exitCode == 0
@@ -50,6 +47,7 @@ class DockerCli(
         val result = exec(listOf(dockerBinary, "version", "--format", "{{.Server.Version}}"))
         when {
             result.exitCode == 0 -> null
+
             result.output.contains("permission denied", true) ->
                 DockerProblem("dockerSocketPermissionDenied", null)
 
@@ -60,7 +58,8 @@ class DockerCli(
         }
     }.getOrElse { DockerProblem("dockerCliMissing", it.message) }
 
-    suspend fun imagePresent(image: String): Boolean = exec(listOf(dockerBinary, "image", "inspect", image)).exitCode == 0
+    suspend fun imagePresent(image: String): Boolean =
+        exec(listOf(dockerBinary, "image", "inspect", image)).exitCode == 0
 
     /** Creates a user-defined network when it does not exist yet. */
     suspend fun ensureNetwork(name: String) {
@@ -82,7 +81,9 @@ class DockerCli(
     /** Runs a one-off container from [image] with [entrypoint] and captures its output. */
     suspend fun runOnce(image: String, entrypoint: List<String>, timeoutSeconds: Long = 60): ExecResult {
         require(entrypoint.isNotEmpty()) { "entrypoint is required" }
-        val args = listOf(dockerBinary, "run", "--rm", "--network", "none", "--entrypoint", entrypoint.first(), image) + entrypoint.drop(1)
+        val args =
+            listOf(dockerBinary, "run", "--rm", "--network", "none", "--entrypoint", entrypoint.first(), image) +
+                entrypoint.drop(1)
         return exec(args, timeoutSeconds)
     }
 
@@ -184,37 +185,39 @@ class DockerCli(
     }
 
     /** Container log tail, for diagnosing startup failures. */
-    suspend fun logs(name: String, tail: Int = 60): String = exec(listOf(dockerBinary, "logs", "--tail", tail.toString(), name)).output
+    suspend fun logs(name: String, tail: Int = 60): String =
+        exec(listOf(dockerBinary, "logs", "--tail", tail.toString(), name)).output
 
-    private suspend fun exec(command: List<String>, timeoutSeconds: Long = 60): ExecResult = withContext(Dispatchers.IO) {
-        logger.debug { "docker: ${command.joinToString(" ")}" }
-        val process = try {
-            ProcessBuilder(command).redirectErrorStream(true).start()
-        } catch (e: Exception) {
-            throw DockerUnavailableException("cannot run ${command.firstOrNull() ?: "docker"}", e)
-        }
-        // The read happens on a worker of its own: `withTimeoutOrNull` around a
-        // blocking `readText()` cannot interrupt it, so a process that never writes
-        // would hold the caller forever. The future bounds the wait, and the process
-        // is killed when the deadline passes.
-        val reader = Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "kmovie-docker-read").apply { isDaemon = true }
-        }
-        try {
-            val output = reader.submit(Callable { process.inputStream.bufferedReader().use { it.readText() } })
-            val text = try {
-                output.get(timeoutSeconds, TimeUnit.SECONDS)
-            } catch (e: TimeoutException) {
-                process.destroyForcibly()
-                throw DockerUnavailableException("docker command timed out after ${timeoutSeconds}s")
-            } catch (e: ExecutionException) {
-                throw DockerUnavailableException("cannot read ${command.firstOrNull() ?: "docker"} output", e.cause)
+    private suspend fun exec(command: List<String>, timeoutSeconds: Long = 60): ExecResult =
+        withContext(Dispatchers.IO) {
+            logger.debug { "docker: ${command.joinToString(" ")}" }
+            val process = try {
+                ProcessBuilder(command).redirectErrorStream(true).start()
+            } catch (e: Exception) {
+                throw DockerUnavailableException("cannot run ${command.firstOrNull() ?: "docker"}", e)
             }
-            if (!process.waitFor(5, TimeUnit.SECONDS)) process.destroyForcibly()
-            ExecResult(process.exitValue(), text)
-        } finally {
-            reader.shutdownNow()
-            if (process.isAlive) process.destroyForcibly()
+            // The read happens on a worker of its own: `withTimeoutOrNull` around a
+            // blocking `readText()` cannot interrupt it, so a process that never writes
+            // would hold the caller forever. The future bounds the wait, and the process
+            // is killed when the deadline passes.
+            val reader = Executors.newSingleThreadExecutor { runnable ->
+                Thread(runnable, "kmovie-docker-read").apply { isDaemon = true }
+            }
+            try {
+                val output = reader.submit(Callable { process.inputStream.bufferedReader().use { it.readText() } })
+                val text = try {
+                    output.get(timeoutSeconds, TimeUnit.SECONDS)
+                } catch (e: TimeoutException) {
+                    process.destroyForcibly()
+                    throw DockerUnavailableException("docker command timed out after ${timeoutSeconds}s")
+                } catch (e: ExecutionException) {
+                    throw DockerUnavailableException("cannot read ${command.firstOrNull() ?: "docker"} output", e.cause)
+                }
+                if (!process.waitFor(5, TimeUnit.SECONDS)) process.destroyForcibly()
+                ExecResult(process.exitValue(), text)
+            } finally {
+                reader.shutdownNow()
+                if (process.isAlive) process.destroyForcibly()
+            }
         }
-    }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -209,10 +210,7 @@ private fun ContinueWatchingRail(
 }
 
 @Composable
-private fun ContinueWatchingCard(
-    item: ContinueWatchingItem,
-    onPlay: () -> Unit,
-) {
+private fun ContinueWatchingCard(item: ContinueWatchingItem, onPlay: () -> Unit) {
     Surface(
         color = CardColor,
         shape = MaterialTheme.shapes.medium,
@@ -325,7 +323,7 @@ private fun PopularRail(
     title: String,
     items: List<TmdbTitle>,
     loading: Boolean,
-    listState: androidx.compose.foundation.lazy.LazyListState,
+    listState: LazyListState,
     onOpen: (TmdbTitle) -> Unit,
 ) {
     if (!loading && items.isEmpty()) return

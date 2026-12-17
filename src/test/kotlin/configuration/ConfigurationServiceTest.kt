@@ -1,6 +1,5 @@
 package com.github.korurg.configuration
 
-import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
 import com.github.korurg.configuration.model.DockerJackettConnection
@@ -66,7 +65,10 @@ class ConfigurationServiceTest {
     @Test
     fun `recommendation speed limit and test url are written and survive a reload`() {
         val service = ConfigurationService(json, path)
-        assertEquals(RecommendationConfig.DEFAULT_DOWNLOAD_SPEED_MBPS, service.appConfig.recommendationConfig.downloadSpeedMbps)
+        assertEquals(
+            RecommendationConfig.DEFAULT_DOWNLOAD_SPEED_MBPS,
+            service.appConfig.recommendationConfig.downloadSpeedMbps,
+        )
         assertTrue(json.parseToJsonElement(path.readText()).jsonObject.containsKey("recommendationConfig"))
 
         service.save(
@@ -220,7 +222,8 @@ class ConfigurationServiceTest {
             appConfig = service.appConfig.copy(jackettConfig = JackettConfig(connections = listOf(connection))),
         )
 
-        val reloaded = ConfigurationService(json, path).appConfig.jackettConfig.ordered.single() as DockerJackettConnection
+        val ordered = ConfigurationService(json, path).appConfig.jackettConfig.ordered
+        val reloaded = ordered.single() as DockerJackettConnection
 
         assertTrue(reloaded.useProxy)
         assertEquals("proxy-1", reloaded.proxyServerId)

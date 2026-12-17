@@ -80,8 +80,10 @@ abstract class EpisodeDatabaseFixture {
         voteAverage = 8.7,
     ).id
 
-    protected fun torrent(vararg paths: String): List<TorrentFile> = paths.mapIndexed { index, path -> TorrentFile(id = index + 1, path = path, length = 1_000L * (index + 1)) }
+    protected fun torrent(vararg paths: String): List<TorrentFile> =
+        paths.mapIndexed { index, path -> TorrentFile(id = index + 1, path = path, length = 1_000L * (index + 1)) }
 
     /** A torrent whose files have explicit sizes, for tests about which file is picked. */
-    protected fun torrent(vararg files: Pair<String, Long>): List<TorrentFile> = files.mapIndexed { index, (path, length) -> TorrentFile(id = index + 1, path = path, length = length) }
+    protected fun torrent(vararg files: Pair<String, Long>): List<TorrentFile> =
+        files.mapIndexed { index, (path, length) -> TorrentFile(id = index + 1, path = path, length = length) }
 }

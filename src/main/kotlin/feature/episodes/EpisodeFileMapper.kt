@@ -18,10 +18,7 @@ private val logger = KotlinLogging.logger {}
  * Kept apart from [TorrentEpisodeService]: the mapping is what makes a pack's episodes
  * known, and the series block only reads what is already there.
  */
-class EpisodeFileMapper(
-    private val episodes: EpisodeRepository,
-    private val progress: WatchProgressRepository,
-) {
+class EpisodeFileMapper(private val episodes: EpisodeRepository, private val progress: WatchProgressRepository) {
 
     /**
      * Writes the mapping of one torrent's files to its title's episodes.

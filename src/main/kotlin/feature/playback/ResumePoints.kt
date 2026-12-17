@@ -18,11 +18,12 @@ class ResumePoints(private val progress: WatchProgressRepository) {
      *
      * A failing read answers no points: the card then simply shows no progress bar.
      */
-    suspend fun byFilePath(torrentHashes: Collection<String>): Map<String, Map<String, Int>> = withContext(Dispatchers.IO) {
-        runCatching {
-            progress.byHashes(torrentHashes).mapValues { (_, rows) ->
-                rows.associate { it.filePath to it.positionSeconds }
-            }
-        }.getOrDefault(emptyMap())
-    }
+    suspend fun byFilePath(torrentHashes: Collection<String>): Map<String, Map<String, Int>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                progress.byHashes(torrentHashes).mapValues { (_, rows) ->
+                    rows.associate { it.filePath to it.positionSeconds }
+                }
+            }.getOrDefault(emptyMap())
+        }
 }

@@ -9,6 +9,4 @@ import kotlinx.serialization.Serializable
  * means "not configured yet", and playback reports it instead of guessing.
  */
 @Serializable
-data class VlcConfig(
-    val executablePath: String = "",
-)
+data class VlcConfig(val executablePath: String = "")

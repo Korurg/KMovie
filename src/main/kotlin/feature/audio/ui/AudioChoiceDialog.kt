@@ -48,7 +48,11 @@ fun AudioChoiceDialog(
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 if (hint.isNotBlank()) {
-                    Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Spacer(Modifier.height(8.dp))
                 }
                 ordered.forEach { option ->
@@ -71,11 +75,7 @@ fun AudioChoiceDialog(
 }
 
 @Composable
-private fun AudioOptionRow(
-    option: AudioOption,
-    onPick: () -> Unit,
-    onRatingChange: (Int) -> Unit,
-) {
+private fun AudioOptionRow(option: AudioOption, onPick: () -> Unit, onRatingChange: (Int) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().clickable(onClick = onPick).padding(vertical = 4.dp),

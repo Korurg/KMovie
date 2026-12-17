@@ -39,12 +39,7 @@ class RoutingProxyEventListener(
         state(call).host = call.request().url.host
     }
 
-    override fun connectEnd(
-        call: Call,
-        inetSocketAddress: InetSocketAddress,
-        proxy: Proxy,
-        protocol: Protocol?,
-    ) {
+    override fun connectEnd(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy, protocol: Protocol?) {
         val state = state(call)
         state.host = call.request().url.host
         state.attempts += Route(proxy.toServer(servers()))

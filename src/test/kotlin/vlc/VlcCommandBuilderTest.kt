@@ -1,6 +1,5 @@
 package com.github.korurg.feature.playback
 
-import com.github.korurg.feature.playback.VlcCommandBuilder
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -66,7 +65,8 @@ class VlcCommandBuilderTest {
         val launch = builder.build("/usr/bin/vlc", playUrl)
 
         assertTrue(launch.command.none { it.startsWith("--audio-track") })
-        assertTrue(builder.build("/usr/bin/vlc", playUrl, audioTrackIndex = -1).command.none { it.startsWith("--audio-track") })
+        val noTrack = builder.build("/usr/bin/vlc", playUrl, audioTrackIndex = -1)
+        assertTrue(noTrack.command.none { it.startsWith("--audio-track") })
     }
 
     @Test

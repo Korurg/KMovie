@@ -74,10 +74,7 @@ class EpisodeCatalog(
      * the translations are read once for the whole title: reading them per season and
      * per episode id was a query per episode.
      */
-    suspend fun fillNames(
-        titleId: Long,
-        details: TmdbTitleDetails?,
-    ): Unit = withContext(Dispatchers.IO) {
+    suspend fun fillNames(titleId: Long, details: TmdbTitleDetails?): Unit = withContext(Dispatchers.IO) {
         val type = details?.type ?: return@withContext
         if (type != MediaType.TV) return@withContext
         val tmdbId = details.id

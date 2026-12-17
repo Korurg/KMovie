@@ -322,4 +322,5 @@ private fun StatusLabel(status: TmdbStatus) {
 
 private fun formatMib(bytes: Long): String = String.format(Locale.ROOT, "%.0f", bytes / MIB)
 
-private fun parseMib(text: String): Long? = text.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.let { (it * MIB).toLong() }
+private fun parseMib(text: String): Long? =
+    text.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }?.let { (it * MIB).toLong() }

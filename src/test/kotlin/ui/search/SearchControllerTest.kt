@@ -3,6 +3,7 @@ package com.github.korurg.feature.search.ui
 import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.feature.jackett.SearchService
 import com.github.korurg.feature.jackett.domain.PreparedJackett
+import com.github.korurg.feature.jackett.domain.SearchResponse
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.title.ui.SearchSource
@@ -48,7 +49,8 @@ class SearchControllerTest {
     )
 
     /** The controller only consults `available`; no TMDB service is needed here. */
-    private fun controller(state: SearchState, tmdb: TmdbState, available: Boolean) = SearchController(state, tmdb, search, tmdbService = null, tmdbAvailable = available)
+    private fun controller(state: SearchState, tmdb: TmdbState, available: Boolean) =
+        SearchController(state, tmdb, search, tmdbService = null, tmdbAvailable = available)
 
     @Test
     fun `a search fills the state and marks it searched`() = runBlocking {
@@ -104,7 +106,7 @@ class SearchControllerTest {
     fun `a shorter query clears the stale results`() = runBlocking {
         val state = SearchState()
         state.query = "a"
-        state.response = com.github.korurg.feature.jackett.domain.SearchResponse(
+        state.response = SearchResponse(
             items = listOf(result("old")),
         )
         state.searched = true

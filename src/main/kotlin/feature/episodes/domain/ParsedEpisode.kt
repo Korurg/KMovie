@@ -8,11 +8,7 @@ package com.github.korurg.feature.episodes.domain
  * `S02.1080p.WEB-DL.mkv` gives a season with no episode — that file holds the season.
  * The parser never throws and never guesses a value it did not see.
  */
-data class ParsedEpisode(
-    val season: Int?,
-    val episode: Int?,
-    val episodeEnd: Int?,
-) {
+data class ParsedEpisode(val season: Int?, val episode: Int?, val episodeEnd: Int?) {
     /** True when the file is one episode (or a range), false for a whole season. */
     val hasEpisode: Boolean get() = episode != null
 }

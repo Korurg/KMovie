@@ -14,12 +14,7 @@ import kotlin.test.assertNull
  */
 class TmdbTitleMatchTest {
 
-    private fun title(
-        id: Long,
-        name: String,
-        year: Int?,
-        type: MediaType = MediaType.MOVIE,
-    ) = TmdbTitle(
+    private fun title(id: Long, name: String, year: Int?, type: MediaType = MediaType.MOVIE) = TmdbTitle(
         id = TmdbId(id),
         type = type,
         title = name,

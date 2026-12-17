@@ -22,7 +22,9 @@ object JackettContainers {
 
     fun networkName(connectionId: String): String = "kmovie-jackett-net-$connectionId"
 
-    fun ownsJackett(snapshot: ContainerSnapshot, connectionId: String): Boolean = snapshot.labels[MANAGED_LABEL] == JACKETT_LABEL_VALUE && snapshot.labels[CONNECTION_LABEL] == connectionId
+    fun ownsJackett(snapshot: ContainerSnapshot, connectionId: String): Boolean =
+        snapshot.labels[MANAGED_LABEL] == JACKETT_LABEL_VALUE && snapshot.labels[CONNECTION_LABEL] == connectionId
 
-    fun ownsFlareSolverr(snapshot: ContainerSnapshot, connectionId: String): Boolean = snapshot.labels[MANAGED_LABEL] == FLARESOLVERR_LABEL_VALUE && snapshot.labels[CONNECTION_LABEL] == connectionId
+    fun ownsFlareSolverr(snapshot: ContainerSnapshot, connectionId: String): Boolean =
+        snapshot.labels[MANAGED_LABEL] == FLARESOLVERR_LABEL_VALUE && snapshot.labels[CONNECTION_LABEL] == connectionId
 }

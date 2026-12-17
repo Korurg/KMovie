@@ -4,10 +4,12 @@ import com.github.korurg.configuration.model.ProxyServer
 import com.github.korurg.feature.proxy.domain.Route
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.engine.okhttp.OkHttpConfig
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.UserAgent
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.http.HttpHeaders
+import okhttp3.Dns
 import java.net.Proxy
 import java.util.concurrent.ConcurrentHashMap
 
@@ -30,7 +32,7 @@ class HttpClientFactory(
      * How a host name becomes an address. `null` keeps OkHttp's system resolver; a caller
      * that must pin a name (a test, or a machine whose DNS lies) passes its own.
      */
-    private val dns: okhttp3.Dns? = null,
+    private val dns: Dns? = null,
 ) {
 
     private val pinned = ConcurrentHashMap<String, HttpClient>()
@@ -58,9 +60,10 @@ class HttpClientFactory(
         }
     }
 
-    fun via(server: ProxyServer, expectSuccess: Boolean = true): HttpClient { // The key includes the type and the login: a client pinned to the old password
-        // or protocol must not be reused after the user edits the server. The password
-        // is hashed, never written into the key, so it cannot leak through a log line.
+    // The key includes the type and the login: a client pinned to the old password
+    // or protocol must not be reused after the user edits the server. The password
+    // is hashed, never written into the key, so it cannot leak through a log line.
+    fun via(server: ProxyServer, expectSuccess: Boolean = true): HttpClient {
         val key = key(
             "proxy:${server.id}:${server.type}:${server.host}:${server.port}:${credentialsFingerprint(server)}",
             expectSuccess,
@@ -89,16 +92,14 @@ class HttpClientFactory(
 
     private fun credentialsFingerprint(server: ProxyServer): String = "${server.username}:${server.password.hashCode()}"
 
-    fun forRoute(route: Route?, expectSuccess: Boolean = true): HttpClient = route?.proxy?.let { via(it, expectSuccess) } ?: direct(expectSuccess)
+    fun forRoute(route: Route?, expectSuccess: Boolean = true): HttpClient =
+        route?.proxy?.let { via(it, expectSuccess) } ?: direct(expectSuccess)
 
     /**
      * One engine shape for every client: the same user agent, the same Host header plugin
      * and the same timeouts, so a request through a proxy behaves exactly like a direct one.
      */
-    private fun build(
-        expectSuccess: Boolean,
-        configure: io.ktor.client.engine.okhttp.OkHttpConfig.() -> Unit,
-    ): HttpClient {
+    private fun build(expectSuccess: Boolean, configure: OkHttpConfig.() -> Unit): HttpClient {
         val hostHeaderPlugin = createClientPlugin("HostHeaderPlugin") {
             onRequest { request, _ ->
                 val url = request.url

@@ -47,7 +47,8 @@ class LibraryAddService(
 
     /**
      * Adds the torrent, waits for magnet metadata and picks the video file by
-     * extension and size (the file id can never be guessed — раздел «Ожидание метаданных и выбор файла» в docs/torrserver.md).
+     * extension and size (the file id can never be guessed — раздел «Ожидание метаданных
+     * и выбор файла» в docs/torrserver.md).
      *
      * [title] is the library title the release is watched for; when it is set, the
      * release is joined to it, which is what lets a card show its releases later.

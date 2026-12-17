@@ -1,6 +1,7 @@
 package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.model.TmdbConfig
+import java.net.URI
 
 /**
  * Builds the target list from the current config: TMDB (only when it is switched on), every
@@ -8,11 +9,7 @@ import com.github.korurg.configuration.model.TmdbConfig
  */
 object ProbeTargets {
 
-    fun from(
-        tmdb: TmdbConfig,
-        jackettUrls: List<String>,
-        torrServerPort: Int,
-    ): List<ProbeTarget> {
+    fun from(tmdb: TmdbConfig, jackettUrls: List<String>, torrServerPort: Int): List<ProbeTarget> {
         val targets = linkedSetOf<ProbeTarget>()
 
         if (tmdb.enabled) {
@@ -34,7 +31,7 @@ object ProbeTargets {
             .map { it.trim().trimEnd('/') }
             .filter { it.isNotBlank() }
             .forEach { url ->
-                val host = runCatching { java.net.URI(url).host }.getOrNull()
+                val host = runCatching { URI(url).host }.getOrNull()
                     ?: return@forEach
                 targets += ProbeTarget(
                     label = "Jackett $host",

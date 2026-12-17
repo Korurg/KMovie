@@ -186,5 +186,6 @@ class RouteLearningStoreTest {
         assertEquals(listOf(Route(null)), store().routeOrder("api.themoviedb.org"))
     }
 
-    private fun outcome(host: String, success: RouteSuccess) = RouteOutcome(host, success.let { listOf(it.route) }, success)
+    private fun outcome(host: String, success: RouteSuccess) =
+        RouteOutcome(host, success.let { listOf(it.route) }, success)
 }

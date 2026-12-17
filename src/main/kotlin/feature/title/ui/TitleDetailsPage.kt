@@ -83,7 +83,12 @@ fun TitleDetailsPage(
             IconButton(onClick = actions.onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizedText("back"))
             }
-            Text(card.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                card.title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = actions.onRefresh) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -297,12 +302,6 @@ fun TitleDetailsPage(
     }
 }
 
-/**
- * Filters of the release list.
- *
- * The season chip is shown only for a series: a film has no seasons, and an always
- * present empty filter row was what made the film version look unfinished.
- */
 /** The director and IMDb lines under the cast, as the mockup shows them. */
 private fun TitleCard.referenceFooter(): List<CardFact> = buildList {
     directors.firstOrNull()?.let { add(CardFact("director", it)) }
@@ -312,6 +311,12 @@ private fun TitleCard.referenceFooter(): List<CardFact> = buildList {
 /** The season/episode the resume note stopped at, when it named one. */
 private fun TitleCard.ResumeFile.stoppedRef(): EpisodeRef? = season?.let { EpisodeRef(it, episode) }
 
+/**
+ * Filters of the release list.
+ *
+ * The season chip is shown only for a series: a film has no seasons, and an always
+ * present empty filter row was what made the film version look unfinished.
+ */
 @Composable
 private fun ReleaseFiltersRow(
     response: SearchResponse,

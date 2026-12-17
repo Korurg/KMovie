@@ -24,7 +24,8 @@ class ReleaseTitleParserTest {
     @CsvSource(
         delimiterString = "\u0001",
         value = [
-            "Дюна: Часть вторая / Dune: Part Two / (2024) BDRip 1080p | Лицензия | DTS-HD\u0001Дюна: Часть вторая\u0001Dune: Part Two\u00012024",
+            "Дюна: Часть вторая / Dune: Part Two / (2024) BDRip 1080p | Лицензия | DTS-HD" +
+                "\u0001Дюна: Часть вторая\u0001Dune: Part Two\u00012024",
             "Разделение / Severance / S02 (2025) WEB-DL 1080p | LostFilm\u0001Разделение\u0001Severance\u00012025",
         ],
     )

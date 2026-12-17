@@ -10,7 +10,6 @@ import com.github.korurg.database.entity.TitleExternalId
 import com.github.korurg.database.entity.TitleOrigin
 import com.github.korurg.database.entity.TitleReleaseLink
 import com.github.korurg.database.entity.TitleText
-import com.github.korurg.database.entity.createdAt
 import com.github.korurg.database.entity.externalId
 import com.github.korurg.database.entity.id
 import com.github.korurg.database.entity.jackettRelease
@@ -87,12 +86,7 @@ class TitleRepository(private val sql: KSqlClient) {
      * never heard of. [name] is what the caller already extracted from the release
      * title; [year] narrows a later match with TMDB.
      */
-    fun saveReleaseTitle(
-        mediaType: MediaType,
-        name: String,
-        year: Int?,
-        language: Language,
-    ): TitleRecord {
+    fun saveReleaseTitle(mediaType: MediaType, name: String, year: Int?, language: Language): TitleRecord {
         val now = System.currentTimeMillis()
         val existing = sql.createQuery(Title::class) {
             where(table.mediaType eq mediaType)
@@ -354,13 +348,7 @@ class TitleRepository(private val sql: KSqlClient) {
         }.execute().groupBy({ it.title.id }, { it.jackettRelease.id })
     }
 
-    private fun linkExternalId(
-        titleId: Long,
-        mediaType: MediaType,
-        source: String,
-        externalId: String,
-        now: Long,
-    ) {
+    private fun linkExternalId(titleId: Long, mediaType: MediaType, source: String, externalId: String, now: Long) {
         val exists = sql.createQuery(TitleExternalId::class) {
             where(table.source eq source)
             where(table.mediaType eq mediaType)

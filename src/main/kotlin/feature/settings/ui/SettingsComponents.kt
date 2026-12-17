@@ -18,11 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.github.korurg.ui.theme.CardColor
 
 @Composable
-fun SettingsPage(
-    title: String,
-    description: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
+fun SettingsPage(title: String, description: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -41,10 +37,7 @@ fun SettingsPage(
 }
 
 @Composable
-fun SettingsSection(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
+fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleMedium,
@@ -60,11 +53,7 @@ fun SettingsSection(
 }
 
 @Composable
-fun SettingsItem(
-    title: String,
-    description: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
+fun SettingsItem(title: String, description: String, content: @Composable ColumnScope.() -> Unit) {
     Column {
         Text(text = title, style = MaterialTheme.typography.bodyLarge)
         Text(

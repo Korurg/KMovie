@@ -21,45 +21,45 @@ class TorrServerSettingsTest {
 
         val desired = desiredServerSettings(cfg)
 
-        assertEquals(1024L, desired.CacheSize)
-        assertEquals(true, desired.UseDisk)
-        assertEquals("/opt/ts/torrents", desired.TorrentsSavePath)
-        assertEquals(false, desired.RemoveCacheOnDrop)
-        assertEquals(15, desired.TorrentDisconnectTimeout)
-        assertEquals(false, desired.DisableUpload)
+        assertEquals(1024L, desired.cacheSize)
+        assertEquals(true, desired.useDisk)
+        assertEquals("/opt/ts/torrents", desired.torrentsSavePath)
+        assertEquals(false, desired.removeCacheOnDrop)
+        assertEquals(15, desired.torrentDisconnectTimeout)
+        assertEquals(false, desired.disableUpload)
     }
 
     @Test
     fun `seeding switch maps to DisableUpload`() {
-        assertEquals(true, desiredServerSettings(TorrServerConfig(seedingEnabled = false)).DisableUpload)
+        assertEquals(true, desiredServerSettings(TorrServerConfig(seedingEnabled = false)).disableUpload)
     }
 
     @Test
     fun `lifetime is clamped to the server limit`() {
         assertEquals(
             60,
-            desiredServerSettings(TorrServerConfig(torrentLifetimeSeconds = 600)).TorrentDisconnectTimeout,
+            desiredServerSettings(TorrServerConfig(torrentLifetimeSeconds = 600)).torrentDisconnectTimeout,
         )
         assertEquals(
             TorrServerConfig.MIN_TORRENT_LIFETIME_SECONDS,
-            desiredServerSettings(TorrServerConfig(torrentLifetimeSeconds = 0)).TorrentDisconnectTimeout,
+            desiredServerSettings(TorrServerConfig(torrentLifetimeSeconds = 0)).torrentDisconnectTimeout,
         )
     }
 
     @Test
     fun `differ compares only fields kmovie manages`() {
         val current = TorrServerSettings(
-            CacheSize = 10,
-            DisableUpload = false,
-            TorrentDisconnectTimeout = 30,
-            PreloadCache = 50,
+            cacheSize = 10,
+            disableUpload = false,
+            torrentDisconnectTimeout = 30,
+            preloadCache = 50,
         )
-        val desired = TorrServerSettings(CacheSize = 10, DisableUpload = false, TorrentDisconnectTimeout = 30)
+        val desired = TorrServerSettings(cacheSize = 10, disableUpload = false, torrentDisconnectTimeout = 30)
 
         assertFalse(current.differsFrom(desired))
-        assertTrue(current.differsFrom(desired.copy(CacheSize = 20)))
-        assertTrue(current.differsFrom(desired.copy(DisableUpload = true)))
-        assertFalse(current.differsFrom(desired.copy(PreloadCache = 50)))
+        assertTrue(current.differsFrom(desired.copy(cacheSize = 20)))
+        assertTrue(current.differsFrom(desired.copy(disableUpload = true)))
+        assertFalse(current.differsFrom(desired.copy(preloadCache = 50)))
     }
 
     @Test

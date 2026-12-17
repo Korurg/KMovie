@@ -1,5 +1,6 @@
 package com.github.korurg.feature.jackett.api.native
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
@@ -32,7 +33,7 @@ object NativeProbeStreamListSerializer : KSerializer<List<NativeProbeStream>?> {
         }
     }
 
-    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @OptIn(ExperimentalSerializationApi::class)
     override fun serialize(encoder: Encoder, value: List<NativeProbeStream>?) {
         val jsonEncoder = encoder as? JsonEncoder
             ?: return if (value == null) encoder.encodeNull() else delegate.serialize(encoder, value)

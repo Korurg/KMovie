@@ -47,6 +47,7 @@ private fun hashFromToken(token: String): String? {
     val value = token.trim()
     return when {
         value.length == HEX_LENGTH && value.all { it.isHexDigit() } -> value.lowercase()
+
         value.length == BASE32_LENGTH -> runCatching {
             val bytes = base32Decode(value)
             if (bytes.size != 20) return null

@@ -11,9 +11,7 @@ class SpeedTestService(
     private val meter: DownloadSpeedMeter,
     private val clientProvider: () -> HttpClient,
 ) {
-    suspend fun measure(
-        url: String = configuration.appConfig.recommendationConfig.speedTestUrl,
-    ): SpeedResult {
+    suspend fun measure(url: String = configuration.appConfig.recommendationConfig.speedTestUrl): SpeedResult {
         val target = url.trim()
         if (target.isEmpty()) return SpeedResult.Failed("speed test URL is not configured")
         return meter.measure(target, clientProvider())

@@ -1,6 +1,5 @@
 package com.github.korurg.feature.recommendation.domain
 
-import com.github.korurg.feature.recommendation.domain.MonitorSize
 import com.github.korurg.shared.video.VideoQuality
 
 /** Inputs the scorer needs; built once per search from settings, audio ratings and the monitor. */

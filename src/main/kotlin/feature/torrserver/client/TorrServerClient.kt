@@ -29,7 +29,8 @@ private val logger = KotlinLogging.logger {}
  * Minimal TorrServer REST client.
  *
  * `POST /settings` replaces the whole settings object instead of merging, so
- * settings are applied as read-modify-write (раздел «`POST /settings` — это полная замена, не merge» в docs/torrserver.md).
+ * settings are applied as read-modify-write (раздел «`POST /settings` — это полная
+ * замена, не merge» в docs/torrserver.md).
  */
 class TorrServerClient(
     private val client: HttpClient,
@@ -92,11 +93,7 @@ class TorrServerClient(
      * Waits for magnet metadata: `add` answers before the file list exists
      * (раздел «Ожидание метаданных и выбор файла» в docs/torrserver.md). Returns `null` when metadata never arrives.
      */
-    suspend fun awaitFiles(
-        hash: String,
-        attempts: Int = 15,
-        delayMillis: Long = 1_000,
-    ): List<TorrentFile>? {
+    suspend fun awaitFiles(hash: String, attempts: Int = 15, delayMillis: Long = 1_000): List<TorrentFile>? {
         repeat(attempts) { attempt ->
             val current = try {
                 status(hash)

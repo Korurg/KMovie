@@ -1,9 +1,5 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.AudioStudioRepository
-import com.github.korurg.database.TitleAudioPreferenceRepository
-import com.github.korurg.database.TitleRepository
-import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.zaxxer.hikari.HikariConfig

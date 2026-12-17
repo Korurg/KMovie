@@ -5,7 +5,4 @@ import kotlinx.serialization.json.JsonObject
 
 /** Request body of `POST /settings`. */
 @Serializable
-internal data class SettingsRequest(
-    val action: String,
-    val sets: JsonObject? = null,
-)
+internal data class SettingsRequest(val action: String, val sets: JsonObject? = null)

@@ -2,6 +2,7 @@ package com.github.korurg.database
 
 import com.github.korurg.database.domain.EpisodeKey
 import com.github.korurg.feature.episodes.domain.EpisodeRef
+import com.github.korurg.feature.episodes.domain.TitleCard.ResumeFile
 import com.github.korurg.feature.tmdb.domain.TmdbSeason
 import com.github.korurg.shared.language.Language
 import kotlinx.coroutines.runBlocking
@@ -308,7 +309,7 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
             catalog = emptyList(),
             filesByHash = emptyMap(),
             language = Language.RU,
-            resumeFile = com.github.korurg.feature.episodes.domain.TitleCard.ResumeFile(
+            resumeFile = ResumeFile(
                 torrentHash = hash,
                 filePath = "Show/S02E04.mkv",
                 fileName = "Show/S02E04.mkv",
@@ -358,7 +359,15 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
         val staleSeason = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, null), EpisodeKey(2, null)))
         files.take(2).forEachIndexed { index, file ->
             episodes.saveFileMapping(staleSeason.first().id, hash, file.path, file.id, 2)
-            progress.savePosition(hash, file.path, file.id, 120, 1000, finished = false, episodeId = staleSeason.first().id)
+            progress.savePosition(
+                hash,
+                file.path,
+                file.id,
+                120,
+                1000,
+                finished = false,
+                episodeId = staleSeason.first().id,
+            )
         }
         episodes.saveFileMapping(staleSeason.last().id, hash, files.last().path, files.last().id, 2)
 

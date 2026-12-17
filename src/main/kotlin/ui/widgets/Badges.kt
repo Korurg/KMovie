@@ -1,5 +1,6 @@
 package com.github.korurg.ui.widgets
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -44,11 +45,7 @@ import java.util.Locale
  * and the full name is in a tooltip because the row truncates it.
  */
 @Composable
-fun TmdbSuggestionRow(
-    title: TmdbTitle,
-    onOpen: () -> Unit,
-    onHover: () -> Unit = {},
-) {
+fun TmdbSuggestionRow(title: TmdbTitle, onOpen: () -> Unit, onHover: () -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     // One interaction source drives both the ripple-less click and the hover tint,
     // so the highlighted area is exactly the clickable one.
@@ -168,7 +165,7 @@ fun GenrePill(name: String) {
     Surface(
         color = Color.Transparent,
         shape = MaterialTheme.shapes.extraLarge,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Text(
             text = name,

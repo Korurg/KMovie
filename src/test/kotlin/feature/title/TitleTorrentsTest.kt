@@ -12,7 +12,6 @@ import com.github.korurg.feature.jackett.di.jackettModule
 import com.github.korurg.feature.library.di.libraryModule
 import com.github.korurg.feature.playback.di.playerModule
 import com.github.korurg.feature.search.di.searchModule
-import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.title.di.titleModule
 import com.github.korurg.feature.tmdb.di.tmdbModule
 import com.github.korurg.feature.torrserver.di.torrServerModule
@@ -22,6 +21,7 @@ import com.github.korurg.shared.video.VideoQuality
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.mp.KoinPlatform
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -63,7 +63,7 @@ class TitleTorrentsTest {
                 libraryModule(),
             )
         }
-        val koin = org.koin.mp.KoinPlatform.getKoin()
+        val koin = KoinPlatform.getKoin()
         val service = koin.get<TitleService>()
         val titles = koin.get<TitleRepository>()
         val releases = koin.get<ReleaseTorrentRepository>()
@@ -127,7 +127,7 @@ class TitleTorrentsTest {
                 libraryModule(),
             )
         }
-        val koin = org.koin.mp.KoinPlatform.getKoin()
+        val koin = KoinPlatform.getKoin()
         val service = koin.get<TitleService>()
         val titles = koin.get<TitleRepository>()
 

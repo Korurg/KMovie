@@ -5,6 +5,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import com.github.korurg.shared.language.Language
 import io.github.oshai.kotlinlogging.KotlinLogging
+import java.util.Locale
 import java.util.ResourceBundle
 
 val LocalLanguage = compositionLocalOf { Language.EN }
@@ -29,11 +30,13 @@ fun localizedText(key: MessageKey): String = rawText(key.key, LocalLanguage.curr
  * [args] are name/value pairs without braces: `localizedText("seasonNumber", "number" to 3)`.
  */
 @Composable
-fun localizedText(key: String, vararg args: Pair<String, Any?>): String = fill(rawText(key, LocalLanguage.current), args)
+fun localizedText(key: String, vararg args: Pair<String, Any?>): String =
+    fill(rawText(key, LocalLanguage.current), args)
 
 /** A typed message key with its placeholders. */
 @Composable
-fun localizedText(key: MessageKey, vararg args: Pair<String, Any?>): String = fill(rawText(key.key, LocalLanguage.current), args)
+fun localizedText(key: MessageKey, vararg args: Pair<String, Any?>): String =
+    fill(rawText(key.key, LocalLanguage.current), args)
 
 /** The bundle lookup without a composition, shared by both overloads. */
 @Composable
@@ -41,7 +44,7 @@ private fun rawText(key: String, language: Language): String {
     val bundle = remember(language) {
         ResourceBundle.getBundle(
             "i18n.messages",
-            java.util.Locale.forLanguageTag(language.localeTag),
+            Locale.forLanguageTag(language.localeTag),
             ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT),
         )
     }

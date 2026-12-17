@@ -17,24 +17,8 @@ import com.github.korurg.feature.tmdb.ui.TmdbSettingsMenu
 import com.github.korurg.feature.torrserver.ui.TorrServerSettingsMenu
 import com.github.korurg.shared.language.Language
 
-/** Settings pages; the side panel highlights the selected one. */
-enum class ActiveSettingsMenu {
-    GENERAL,
-    AI,
-    RECOMMENDATION,
-    JACKETT,
-    TMDB,
-    TORRSERVER,
-    VLC,
-    ABOUT,
-    PROXY,
-}
-
 @Composable
-fun SettingsMenu(
-    language: Language,
-    onLanguageChange: (Language) -> Unit,
-) {
+fun SettingsMenu(language: Language, onLanguageChange: (Language) -> Unit) {
     var activeSettingsMenu by remember { mutableStateOf(ActiveSettingsMenu.GENERAL) }
 
     Row(

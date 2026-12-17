@@ -21,7 +21,8 @@ const val WATCHED_TO_END_FRACTION: Float = 0.95f
  * An unknown duration (VLC reports 0 before it reads the container) answers `false`:
  * nothing is finished on a guess that has no length behind it.
  */
-fun isWatchedToEnd(position: Int, duration: Int): Boolean = duration > 0 && position >= duration * WATCHED_TO_END_FRACTION
+fun isWatchedToEnd(position: Int, duration: Int): Boolean =
+    duration > 0 && position >= duration * WATCHED_TO_END_FRACTION
 
 /**
  * Where playback should start.
@@ -42,7 +43,8 @@ fun resumePosition(progress: WatchProgressRecord?): Int = when {
  * Clicking a watched episode is an explicit replay and starts from zero; ordinary
  * playback resumes the stored playhead.
  */
-fun startPosition(progress: WatchProgressRecord?, restartFromBeginning: Boolean): Int = if (restartFromBeginning) 0 else resumePosition(progress)
+fun startPosition(progress: WatchProgressRecord?, restartFromBeginning: Boolean): Int =
+    if (restartFromBeginning) 0 else resumePosition(progress)
 
 /**
  * Folds one VLC status into the session's playhead.

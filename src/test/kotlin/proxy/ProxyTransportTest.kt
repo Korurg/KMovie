@@ -5,10 +5,12 @@ import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.ProxyConfig
 import com.github.korurg.configuration.model.ProxyMode
 import com.github.korurg.configuration.model.ProxyServer
+import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import okhttp3.Dns
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.nio.file.Files
@@ -45,7 +47,7 @@ class ProxyTransportTest {
         directory.toFile().deleteRecursively()
     }
 
-    private fun client(mode: ProxyMode, server: ProxyServer = server()): io.ktor.client.HttpClient {
+    private fun client(mode: ProxyMode, server: ProxyServer = server()): HttpClient {
         val path = directory.resolve("config.json")
         Files.writeString(
             path,
@@ -65,7 +67,7 @@ class ProxyTransportTest {
         )
         val factory = HttpClientFactory(
             router = ProxyRouter(configuration, learning),
-            dns = okhttp3.Dns { listOf(InetAddress.getLoopbackAddress()) },
+            dns = Dns { listOf(InetAddress.getLoopbackAddress()) },
         )
         return factory.routed()
     }

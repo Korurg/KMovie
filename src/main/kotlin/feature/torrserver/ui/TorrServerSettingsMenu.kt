@@ -378,12 +378,7 @@ private fun NumberField(
 }
 
 @Composable
-private fun PathField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    isError: Boolean,
-    resolve: (String) -> String,
-) {
+private fun PathField(value: String, onValueChange: (String) -> Unit, isError: Boolean, resolve: (String) -> String) {
     Column {
         OutlinedTextField(
             value = value,

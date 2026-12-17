@@ -1,5 +1,6 @@
 package com.github.korurg.ui
 
+import java.io.File
 import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,7 +40,7 @@ class MessagesBundleTest {
 
     /** Keys passed to `localizedText` and keys stored for the UI to localize later. */
     private fun usedKeys(): Set<String> {
-        val root = java.io.File("src/main/kotlin")
+        val root = File("src/main/kotlin")
         val localizedCall = Regex("""localizedText\(\s*"([^"$]+)"""")
         val messageProperty = Regex(
             """(?:error|notice|messageKey|Error)\s*=\s*"([a-z][A-Za-z0-9]*)"""",

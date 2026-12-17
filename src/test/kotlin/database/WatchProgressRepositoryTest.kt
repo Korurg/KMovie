@@ -1,6 +1,5 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.WatchProgressRepository
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import liquibase.Contexts

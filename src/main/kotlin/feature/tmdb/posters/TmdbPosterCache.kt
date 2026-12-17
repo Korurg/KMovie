@@ -30,10 +30,7 @@ private val logger = KotlinLogging.logger {}
  * least-recently-used files are deleted. All file work happens on the IO dispatcher,
  * because posters are requested from composition.
  */
-class TmdbPosterCache(
-    private val client: HttpClient,
-    private val configuration: ConfigurationService,
-) {
+class TmdbPosterCache(private val client: HttpClient, private val configuration: ConfigurationService) {
     private val root: Path
         get() = Path.of(configuration.paths.resolve(configuration.appConfig.tmdbConfig.posterCachePath))
 

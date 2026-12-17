@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -341,7 +342,7 @@ private fun SourceChip(label: String, selected: Boolean, onClick: () -> Unit) {
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
-        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+        colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.primary,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
         ),
@@ -350,11 +351,7 @@ private fun SourceChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 /** Suggestion list of the TMDB source. */
 @Composable
-private fun ColumnScope.TmdbResults(
-    state: SearchState,
-    tmdb: TmdbState,
-    onOpen: (TmdbTitle) -> Unit,
-) {
+private fun ColumnScope.TmdbResults(state: SearchState, tmdb: TmdbState, onOpen: (TmdbTitle) -> Unit) {
     tmdb.searchError?.let {
         Text(localizedText(it), color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(8.dp))

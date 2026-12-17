@@ -7,10 +7,6 @@ package com.github.korurg.feature.episodes.domain
  * range such as `S02E01-E02.mkv`. The reference is what a play request carries, so the
  * right file of a pack is picked before playback starts.
  */
-data class EpisodeRef(
-    val season: Int,
-    val episode: Int?,
-    val episodeEnd: Int? = null,
-) {
+data class EpisodeRef(val season: Int, val episode: Int?, val episodeEnd: Int? = null) {
     val isSeasonPack: Boolean get() = episode == null
 }

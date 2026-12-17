@@ -6,19 +6,19 @@ import com.github.korurg.feature.torrserver.api.response.TorrServerSettings
 
 /** Settings kmovie applies to the server. */
 fun desiredServerSettings(cfg: TorrServerConfig): TorrServerSettings = TorrServerSettings(
-    CacheSize = cfg.cachePerTorrentBytes,
-    UseDisk = true,
-    TorrentsSavePath = TorrServerService.CACHE_IN_CONTAINER,
-    RemoveCacheOnDrop = false,
-    TorrentDisconnectTimeout = cfg.torrentLifetimeSeconds.coerceIn(
+    cacheSize = cfg.cachePerTorrentBytes,
+    useDisk = true,
+    torrentsSavePath = TorrServerService.CACHE_IN_CONTAINER,
+    removeCacheOnDrop = false,
+    torrentDisconnectTimeout = cfg.torrentLifetimeSeconds.coerceIn(
         TorrServerConfig.MIN_TORRENT_LIFETIME_SECONDS,
         TorrServerConfig.MAX_TORRENT_LIFETIME_SECONDS,
     ),
-    DisableUpload = !cfg.seedingEnabled,
-    ResponsiveMode = true,
-    TrackTimecode = true,
-    PreloadCache = 50,
-    ReaderReadAHead = 95,
+    disableUpload = !cfg.seedingEnabled,
+    responsiveMode = true,
+    trackTimecode = true,
+    preloadCache = 50,
+    readerReadAHead = 95,
 )
 
 /**
@@ -26,8 +26,9 @@ fun desiredServerSettings(cfg: TorrServerConfig): TorrServerSettings = TorrServe
  * in `docker run` and mounts, so they cannot be applied live; cache, lifetime and
  * seeding go through `POST /settings`.
  */
-fun torrServerRequiresContainerRecreate(before: TorrServerConfig, after: TorrServerConfig): Boolean = after.image != before.image ||
-    after.port != before.port ||
-    after.cachePath != before.cachePath ||
-    after.configPath != before.configPath ||
-    after.manageContainer != before.manageContainer
+fun torrServerRequiresContainerRecreate(before: TorrServerConfig, after: TorrServerConfig): Boolean =
+    after.image != before.image ||
+        after.port != before.port ||
+        after.cachePath != before.cachePath ||
+        after.configPath != before.configPath ||
+        after.manageContainer != before.manageContainer

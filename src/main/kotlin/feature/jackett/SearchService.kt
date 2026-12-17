@@ -42,6 +42,7 @@ class SearchService(
                     }
                     PreparedJackett(connection.url.trimEnd('/'), connection.apiKey)
                 }
+
                 is DockerJackettConnection -> docker.prepare(connection)
             }
         },
@@ -150,10 +151,19 @@ private fun categoryGroup(value: String): String {
     return if (number / 1000 in 1..8) ((number / 1000) * 1000).toString() else value
 }
 
-private fun filter(response: SearchResults, filters: SearchFilters, sort: SortOption, descending: Boolean): SearchResponse {
+private fun filter(
+    response: SearchResults,
+    filters: SearchFilters,
+    sort: SortOption,
+    descending: Boolean,
+): SearchResponse {
     val results = response.items
-    val byCategory = results.filter { filters.category == null || it.categories.any { value -> categoryGroup(value) == filters.category } }
-    val byVoice = byCategory.filter { filters.voice == null || it.audio.any { value -> value.equals(filters.voice, true) } }
+    val byCategory =
+        results.filter {
+            filters.category == null || it.categories.any { value -> categoryGroup(value) == filters.category }
+        }
+    val byVoice =
+        byCategory.filter { filters.voice == null || it.audio.any { value -> value.equals(filters.voice, true) } }
     val byQuality = byVoice.filter { filters.quality == null || it.quality == filters.quality }
     val availableVoices = byCategory.flatMap { it.audio }
     val availableQualities = byVoice.map { it.quality }.toSet()

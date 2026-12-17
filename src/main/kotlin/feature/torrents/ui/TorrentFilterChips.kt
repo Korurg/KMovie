@@ -16,11 +16,7 @@ import com.github.korurg.ui.localizedText
 
 /** One chip per filter, with the number of matching torrents. */
 @Composable
-fun TorrentFilterChips(
-    torrents: List<TorrentStatus>,
-    selected: TorrentFilter,
-    onSelect: (TorrentFilter) -> Unit,
-) {
+fun TorrentFilterChips(torrents: List<TorrentStatus>, selected: TorrentFilter, onSelect: (TorrentFilter) -> Unit) {
     val counts = remember(torrents) {
         TorrentFilter.entries.associateWith { filter -> torrents.count { filter.matches(it) } }
     }

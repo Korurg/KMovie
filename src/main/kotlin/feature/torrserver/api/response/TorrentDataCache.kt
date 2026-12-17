@@ -13,6 +13,4 @@ import kotlinx.serialization.Serializable
  * @see TorrentStatus.cachedFiles
  */
 @Serializable
-internal data class TorrentDataCache(
-    @SerialName("TorrServer") val torrServer: TorrentDataFiles = TorrentDataFiles(),
-)
+internal data class TorrentDataCache(@SerialName("TorrServer") val torrServer: TorrentDataFiles = TorrentDataFiles())

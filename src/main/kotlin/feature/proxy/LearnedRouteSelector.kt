@@ -1,6 +1,7 @@
 package com.github.korurg.feature.proxy
 
 import com.github.korurg.feature.proxy.domain.Route
+import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
@@ -17,9 +18,7 @@ import java.net.URI
  * Returning our own selector also means the JVM-wide `ProxySelector` is never consulted, so
  * "direct" is genuinely direct even when the user started the app with `-Dhttps.proxyHost`.
  */
-class LearnedRouteSelector(
-    private val router: ProxyRouter,
-) : ProxySelector() {
+class LearnedRouteSelector(private val router: ProxyRouter) : ProxySelector() {
 
     override fun select(uri: URI?): MutableList<Proxy> {
         val host = uri?.host ?: return mutableListOf(Proxy.NO_PROXY)
@@ -28,7 +27,7 @@ class LearnedRouteSelector(
         return routes.map { it.proxy?.toJavaProxy() ?: Proxy.NO_PROXY }.toMutableList()
     }
 
-    override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: java.io.IOException?) {
+    override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {
         // The outcome is recorded from the OkHttp event listener, which knows which proxy
         // was in use; this callback reports only the address.
     }

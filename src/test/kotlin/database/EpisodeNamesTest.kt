@@ -1,8 +1,5 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.EpisodeRepository
-import com.github.korurg.database.TitleRepository
-import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.EpisodeKey
 import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.feature.episodes.EpisodeFileMapper

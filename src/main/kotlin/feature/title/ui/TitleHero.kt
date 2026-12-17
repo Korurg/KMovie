@@ -158,6 +158,7 @@ fun TitleHero(
                                     )
 
                                     it.season != null -> localizedText("watchSeason", "season" to it.season)
+
                                     else -> localizedText(it.labelKey)
                                 },
                             )

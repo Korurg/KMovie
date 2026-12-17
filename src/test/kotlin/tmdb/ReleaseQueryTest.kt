@@ -1,8 +1,7 @@
 package com.github.korurg.feature.tmdb
 
-import com.github.korurg.feature.tmdb.ReleaseQuery
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
-import com.github.korurg.feature.tmdb.releaseQueryFor
+import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.media.MediaType
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +19,7 @@ class ReleaseQueryTest {
         originalTitle: String? = "Dune: Part Two",
         year: Int? = 2024,
     ) = TmdbTitleDetails(
-        id = com.github.korurg.shared.id.TmdbId.of(693134),
+        id = TmdbId.of(693134),
         type = MediaType.MOVIE,
         title = title,
         originalTitle = originalTitle,

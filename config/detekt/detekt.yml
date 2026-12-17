@@ -1,0 +1,17 @@
+# Detekt overrides on top of the default rule set (`buildUponDefaultConfig = true`).
+style:
+  UnnecessaryFullyQualifiedName:
+    active: true
+  ReturnCount:
+    # Guard clauses are the project style; still limit how many exits a function has.
+    excludeGuardClauses: true
+    max: 3
+
+naming:
+  # Sources live directly under `src/*/kotlin`, while packages start with the project root.
+  InvalidPackageDeclaration:
+    rootPackage: com.github.korurg
+  # Compose components are PascalCase; the rest must follow the standard pattern.
+  FunctionNaming:
+    ignoreAnnotated:
+      - Composable

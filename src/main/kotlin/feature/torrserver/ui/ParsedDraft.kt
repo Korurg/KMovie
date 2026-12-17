@@ -63,6 +63,7 @@ internal data class ParsedDraft(
         }
 
         /** Docker mounts accept only an absolute path or one starting with `~/`. */
-        private fun isUsablePath(path: String): Boolean = path.startsWith("/") || path.startsWith("~/") || (path.length > 2 && path[1] == ':')
+        private fun isUsablePath(path: String): Boolean =
+            path.startsWith("/") || path.startsWith("~/") || (path.length > 2 && path[1] == ':')
     }
 }

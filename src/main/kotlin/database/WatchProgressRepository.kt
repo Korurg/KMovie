@@ -74,7 +74,9 @@ class WatchProgressRepository(private val sql: KSqlClient) {
                 firstWatchedAt = existing?.firstWatchedAt ?: now
                 lastWatchedAt = now
             }
-            checkNotNull(sql.save(draft).modifiedEntity.let { saved -> findByHashAndPath(saved.torrentHash, saved.filePath) })
+            checkNotNull(
+                sql.save(draft).modifiedEntity.let { saved -> findByHashAndPath(saved.torrentHash, saved.filePath) },
+            )
         }
     }
 
@@ -101,7 +103,9 @@ class WatchProgressRepository(private val sql: KSqlClient) {
             where(table.episodeId valueIn episodeIds)
             orderBy(table.lastWatchedAt.desc())
             select(table)
-        }.execute().map { it.toRecord() }.groupBy { checkNotNull(it.episodeId) { "episodeId must not be null for a row selected by episode" } }
+        }.execute().map {
+            it.toRecord()
+        }.groupBy { checkNotNull(it.episodeId) { "episodeId must not be null for a row selected by episode" } }
     }
 
     /**
@@ -140,7 +144,9 @@ class WatchProgressRepository(private val sql: KSqlClient) {
             firstWatchedAt = existing?.firstWatchedAt ?: now
             lastWatchedAt = now
         }
-        checkNotNull(sql.save(draft).modifiedEntity.let { saved -> findByHashAndPath(saved.torrentHash, saved.filePath) })
+        checkNotNull(
+            sql.save(draft).modifiedEntity.let { saved -> findByHashAndPath(saved.torrentHash, saved.filePath) },
+        )
     }
 
     /**
@@ -173,14 +179,17 @@ class WatchProgressRepository(private val sql: KSqlClient) {
                 firstWatchedAt = existing.firstWatchedAt
                 lastWatchedAt = System.currentTimeMillis()
             }
-            checkNotNull(sql.save(draft).modifiedEntity.let { saved -> findByHashAndPath(saved.torrentHash, saved.filePath) })
+            checkNotNull(
+                sql.save(draft).modifiedEntity.let { saved -> findByHashAndPath(saved.torrentHash, saved.filePath) },
+            )
         }
     }
 
     /** Whole row after a write: `save` answers an id-only draft. */
-    private fun findByHashAndPath(hash: String, filePath: String): WatchProgressRecord? = sql.createQuery(WatchProgress::class) {
-        where(table.torrentHash eq hash.lowercase())
-        where(table.filePath eq filePath)
-        select(table)
-    }.fetchOneOrNull()?.toRecord()
+    private fun findByHashAndPath(hash: String, filePath: String): WatchProgressRecord? =
+        sql.createQuery(WatchProgress::class) {
+            where(table.torrentHash eq hash.lowercase())
+            where(table.filePath eq filePath)
+            select(table)
+        }.fetchOneOrNull()?.toRecord()
 }
