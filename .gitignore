@@ -290,7 +290,6 @@ gradle-app.setting
 .aiforopenide
 .opencode
 /docs/*
-!/docs/review/
 /.kotlin/sessions/
 /AGENTS.md
 /docker-compose.local.yaml

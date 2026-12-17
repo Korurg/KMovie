@@ -58,6 +58,7 @@ class DiGraphTest {
     fun `tmdb services resolve from the application modules`() {
         startKoin {
             modules(
+                loggingModule(),
                 databaseModule(
                     databasePath = {
                         directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME)
@@ -99,6 +100,7 @@ class DiGraphTest {
         Files.writeString(configPath, """{"generalConfig":{"language":"ru"}}""")
         startKoin {
             modules(
+                loggingModule(),
                 databaseModule(
                     databasePath = {
                         directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME)
@@ -132,6 +134,7 @@ class DiGraphTest {
     fun `the proxy layer resolves and is wired into the http client`() {
         startKoin {
             modules(
+                loggingModule(),
                 databaseModule(
                     databasePath = {
                         directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME)

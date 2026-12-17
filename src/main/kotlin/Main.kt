@@ -1,9 +1,12 @@
 package com.github.korurg
 
 import androidx.compose.ui.window.application
+import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.configuration.model.LogLevel
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
+import com.github.korurg.di.loggingModule
 import com.github.korurg.di.serializationModule
 import com.github.korurg.feature.audio.di.audioModule
 import com.github.korurg.feature.home.di.homeModule
@@ -21,16 +24,23 @@ import com.github.korurg.feature.tmdb.di.tmdbModule
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.TorrentCleanupService
 import com.github.korurg.feature.torrserver.di.torrServerModule
+import com.github.korurg.logging.LoggingService
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.ui.MainWindow
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.mp.KoinPlatform.getKoin
 
+private val logger = KotlinLogging.logger {}
+
 fun main(args: Array<String>) {
+    val logging = LoggingService(LoggingService.logsDirFor(ConfigurationService.defaultConfigPath()))
+    logging.configure(LogLevel.INFO)
     startKoin {
         modules(
+            loggingModule(logging),
             databaseModule(),
             configurationModule(),
             serializationModule(),
@@ -48,6 +58,9 @@ fun main(args: Array<String>) {
             libraryModule(),
         )
     }
+    val configuration = getKoin().get<ConfigurationService>()
+    logging.setLevel(configuration.appConfig.generalConfig.logLevel)
+    logger.info { "app: starting" }
     val torrServer = getKoin().get<TorrServerService>()
     val jackettDocker = getKoin().get<JackettDockerService>()
     val cleanup = getKoin().get<TorrentCleanupService>()
@@ -78,5 +91,7 @@ fun main(args: Array<String>) {
         torrServer.shutdown()
         runBlocking { runCatchingCancellable { jackettDocker.stopAll() } }
         stopKoin()
+        logger.info { "app: stopped" }
+        logging.stop()
     }
 }
