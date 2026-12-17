@@ -28,34 +28,31 @@ class ReleaseScorerTest {
         quality: VideoQuality = VideoQuality.P1080,
         audio: List<String> = emptyList(),
         seeders: Long? = 10,
-        seconds: Long = 600,
-        seasons: List<Int> = emptyList(),
     ): SearchResult {
-        val sizeBytes = (bitrateMbps.toDouble() * 1_000_000.0 / 8.0 * seconds).toLong()
+        val sizeBytes = (bitrateMbps.toDouble() * 1_000_000.0 / 8.0 * DEFAULT_SECONDS).toLong()
         return SearchResult(
             title = title,
             size = sizeBytes,
             quality = quality,
             categories = listOf("5000"),
             audio = audio,
-            seasons = seasons,
+            seasons = emptyList(),
             seeders = seeders,
             peers = 1,
             episodeCount = 1,
-            avgEpisodeSeconds = seconds,
-            totalSeconds = seconds,
+            avgEpisodeSeconds = DEFAULT_SECONDS,
+            totalSeconds = DEFAULT_SECONDS,
         )
     }
 
     private fun profile(
-        limit: Int = 70,
         studios: List<StudioPriority> = emptyList(),
         preferred: Long? = null,
         monitor: MonitorSize? = null,
         season: Int? = null,
         quality: VideoQuality? = null,
     ) = RecommendationProfile(
-        downloadSpeedMbps = limit,
+        downloadSpeedMbps = DEFAULT_SPEED_LIMIT,
         studios = studios,
         preferredStudioId = preferred,
         monitorSize = monitor,
@@ -113,7 +110,7 @@ class ReleaseScorerTest {
 
     @Test
     fun `speed thresholds follow the configured limit`() {
-        val p = profile(limit = 100)
+        val p = profile().copy(downloadSpeedMbps = 100)
         val fits = scorer.evaluate(result("fits", 50), p)
         val tight = scorer.evaluate(result("tight", 75), p)
         val exceeds = scorer.evaluate(result("exceeds", 95), p)
@@ -277,12 +274,17 @@ class ReleaseScorerTest {
     @Test
     fun `the target season wins within the same speed and voice`() {
         val p = profile(season = 2)
-        val seasonTwo = scorer.evaluate(result("s2", 15, seasons = listOf(2)), p)
-        val seasonOne = scorer.evaluate(result("s1", 15, seasons = listOf(1)), p)
+        val seasonTwo = scorer.evaluate(result("s2", 15).copy(seasons = listOf(2)), p)
+        val seasonOne = scorer.evaluate(result("s1", 15).copy(seasons = listOf(1)), p)
 
         assertEquals(true, seasonTwo.seasonMatches)
         assertEquals(false, seasonOne.seasonMatches)
         assertNotNull(seasonTwo.seasonMatches)
         assertTrue(seasonTwo.score > seasonOne.score)
+    }
+
+    private companion object {
+        const val DEFAULT_SECONDS = 600L
+        const val DEFAULT_SPEED_LIMIT = 70
     }
 }

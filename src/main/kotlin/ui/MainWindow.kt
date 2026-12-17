@@ -11,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Window
@@ -27,7 +26,6 @@ import com.github.korurg.feature.title.ui.SearchSource
 import com.github.korurg.feature.title.ui.TitlePageState
 import com.github.korurg.feature.title.ui.TmdbState
 import com.github.korurg.feature.tmdb.TmdbGenreLoader
-import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.feature.torrents.ui.TorrentsPage
 import com.github.korurg.feature.torrserver.TorrServerService
@@ -38,6 +36,29 @@ import com.github.korurg.ui.sidepanel.SidePanel
 import com.github.korurg.ui.theme.AppColorScheme
 import org.koin.compose.koinInject
 
+private fun changeLanguage(configurationService: ConfigurationService, languageState: LanguageState, next: Language) {
+    languageState.language = next
+    configurationService.save(
+        appConfig = configurationService.appConfig.copy(
+            generalConfig = configurationService.appConfig.generalConfig.copy(language = next),
+        ),
+    )
+}
+
+private fun openTmdbTitle(title: TmdbTitle, tmdbState: TmdbState, titlePage: TitlePageState, onOpened: () -> Unit) {
+    tmdbState.source = SearchSource.TMDB
+    titlePage.open(
+        TitleTarget.Tmdb(
+            id = title.id,
+            type = title.type,
+            title = title.title,
+            originalTitle = title.originalTitle,
+            releaseYear = title.releaseYear,
+        ),
+    )
+    onOpened()
+}
+
 @Composable
 fun MainWindow(onCloseRequest: () -> Unit) {
     // Hoisted out of the screens so their state survives switching: query, filters,
@@ -46,25 +67,12 @@ fun MainWindow(onCloseRequest: () -> Unit) {
     var currentScreen by remember { mutableStateOf(Screen.HOME) }
     val searchState: SearchState = koinInject()
     val tmdbState: TmdbState = koinInject()
-    val tmdbService: TmdbService = koinInject()
     val titlePage: TitlePageState = koinInject()
     val genreLoader: TmdbGenreLoader = koinInject()
     val languageState: LanguageState = koinInject()
     val torrServer: TorrServerService = koinInject()
     val torrServerState by torrServer.state.collectAsState()
-    val scope = rememberCoroutineScope()
     val windowState = rememberWindowState(placement = WindowPlacement.Maximized)
-
-    // A change is written to the config, so the next start opens in the same
-    // language; the non-composable services read it from `LanguageState`.
-    fun changeLanguage(next: Language) {
-        languageState.language = next
-        configurationService.save(
-            appConfig = configurationService.appConfig.copy(
-                generalConfig = configurationService.appConfig.generalConfig.copy(language = next),
-            ),
-        )
-    }
 
     // A fresh key needs its genre catalog; an already loaded one is kept.
     LaunchedEffect(Unit) {
@@ -86,28 +94,19 @@ fun MainWindow(onCloseRequest: () -> Unit) {
                     Row(modifier = Modifier.fillMaxSize()) {
                         SidePanel(
                             selected = currentScreen.panelKey,
-                            onSettingsClick = { currentScreen = Screen.SETTINGS },
-                            onHomeClick = { currentScreen = Screen.HOME },
-                            onSearchClick = { currentScreen = Screen.SEARCH },
-                            onTorrentsClick = { currentScreen = Screen.TORRENTS },
+                            onNavigate = { key ->
+                                currentScreen = Screen.entries.first { it.panelKey == key }
+                            },
                             torrServerRunning = torrServerState is TorrServerState.Running,
                         )
                         Row(Modifier.weight(1f)) {
                             when (currentScreen) {
                                 Screen.HOME -> HomePage(
                                     onOpenContinue = { currentScreen = Screen.SEARCH },
-                                    onOpenTmdbTitle = { title: TmdbTitle ->
-                                        tmdbState.source = SearchSource.TMDB
-                                        titlePage.open(
-                                            TitleTarget.Tmdb(
-                                                id = title.id,
-                                                type = title.type,
-                                                title = title.title,
-                                                originalTitle = title.originalTitle,
-                                                releaseYear = title.releaseYear,
-                                            ),
-                                        )
-                                        currentScreen = Screen.SEARCH
+                                    onOpenTmdbTitle = { title ->
+                                        openTmdbTitle(title, tmdbState, titlePage) {
+                                            currentScreen = Screen.SEARCH
+                                        }
                                     },
                                 )
 
@@ -117,7 +116,9 @@ fun MainWindow(onCloseRequest: () -> Unit) {
 
                                 Screen.SETTINGS -> SettingsMenu(
                                     language = language,
-                                    onLanguageChange = ::changeLanguage,
+                                    onLanguageChange = { next ->
+                                        changeLanguage(configurationService, languageState, next)
+                                    },
                                 )
                             }
                         }

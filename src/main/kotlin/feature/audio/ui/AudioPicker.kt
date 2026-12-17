@@ -17,6 +17,7 @@ import kotlinx.coroutines.CompletableDeferred
  * that navigates away mid-choice cannot leave one behind.
  */
 class AudioPicker {
+    /** Pending. */
     var pending: PendingAudio? by mutableStateOf(null)
         private set
 

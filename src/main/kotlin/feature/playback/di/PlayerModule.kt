@@ -5,6 +5,7 @@ import com.github.korurg.database.EpisodeRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.feature.audio.AudioService
 import com.github.korurg.feature.playback.AudioSelectionPort
+import com.github.korurg.feature.playback.PlaybackHooks
 import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.playback.ResumePoints
 import com.github.korurg.feature.playback.VlcLocator
@@ -33,18 +34,20 @@ fun playerModule() = module {
             client = get(),
             progress = get(),
             scope = get(),
-            executableProvider = { get<ConfigurationService>().appConfig.vlcConfig.executablePath },
-            // The mapping is written by the title card before playback starts; the
-            // player only reads it back, and an unmapped file writes no episode.
-            episodeResolver = { request ->
-                runCatching { get<EpisodeRepository>().fileMapping(request.torrentHash, request.filePath) }
-                    .getOrNull()?.episodeId
-            },
-            audio = AudioSelectionPortAdapter(get()),
-            titleResolver = { request ->
-                runCatching { get<EpisodeRepository>().fileMapping(request.torrentHash, request.filePath) }
-                    .getOrNull()?.episodeId?.let { id -> null }
-            },
+            hooks = PlaybackHooks(
+                executableProvider = { get<ConfigurationService>().appConfig.vlcConfig.executablePath },
+                // The mapping is written by the title card before playback starts; the
+                // player only reads it back, and an unmapped file writes no episode.
+                episodeResolver = { request ->
+                    runCatching { get<EpisodeRepository>().fileMapping(request.torrentHash, request.filePath) }
+                        .getOrNull()?.episodeId
+                },
+                audio = AudioSelectionPortAdapter(get()),
+                titleResolver = { request ->
+                    runCatching { get<EpisodeRepository>().fileMapping(request.torrentHash, request.filePath) }
+                        .getOrNull()?.episodeId?.let { id -> null }
+                },
+            ),
         )
     }
 }

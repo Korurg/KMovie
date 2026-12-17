@@ -13,7 +13,10 @@ sealed interface TmdbStatus {
      * The network could not reach TMDB: DNS, timeout, TLS or a non-TMDB answer.
      * This is the "is it blocked" case the settings screen reports.
      */
-    data class Unreachable(val detail: String?) : TmdbStatus
+    data class Unreachable(
+        /** Detail message. */
+        val detail: String?,
+    ) : TmdbStatus
 
     /** TMDB answered and rejected the key. */
     data object Unauthorized : TmdbStatus

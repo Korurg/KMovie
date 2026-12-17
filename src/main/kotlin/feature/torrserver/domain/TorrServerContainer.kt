@@ -11,6 +11,8 @@ import com.github.korurg.feature.docker.domain.ContainerSnapshot
 object TorrServerContainer {
     const val NAME = "kmovie-torrserver"
     const val MANAGED_LABEL = "kmovie.managed"
+
+    /** Managed label value. */
     const val MANAGED_LABEL_VALUE = "torrserver"
 
     /** Whether [snapshot] is the container this app created. */

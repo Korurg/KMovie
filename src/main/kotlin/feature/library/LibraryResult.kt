@@ -6,7 +6,17 @@ package com.github.korurg.feature.library
  * [Failed.messageKey] is an i18n key, not text: the screen localizes it at its edge.
  */
 sealed interface LibraryResult {
-    data class Added(val torrentHash: String, val filePath: String, val fileId: Int) : LibraryResult
+    data class Added(
+        /** Torrent hash. */
+        val torrentHash: String,
+        /** File path. */
+        val filePath: String,
+        /** File ID. */
+        val fileId: Int,
+    ) : LibraryResult
 
-    data class Failed(val messageKey: String) : LibraryResult
+    data class Failed(
+        /** Message key. */
+        val messageKey: String,
+    ) : LibraryResult
 }

@@ -1,5 +1,6 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.feature.episodes.EpisodeFileMapper
 import com.github.korurg.feature.episodes.SeriesBlockBuilder
@@ -27,7 +28,7 @@ import kotlin.test.AfterTest
  * changelog against a temporary SQLite file, the three repositories and the service
  * wired as in the app.
  */
-abstract class EpisodeDatabaseFixture {
+open class EpisodeDatabaseFixture {
 
     protected val directory = Files.createTempDirectory("kmovie-episodes")
     private val databasePath = directory.resolve("kmovie.db")
@@ -71,13 +72,15 @@ abstract class EpisodeDatabaseFixture {
     }
 
     protected fun createSeries(): Long = titles.saveTitle(
-        mediaType = MediaType.TV,
-        tmdbId = 95396,
-        translation = TitleTranslation(Language.RU, "Разделение", "Severance", null),
-        posterPath = null,
-        backdropPath = null,
-        releaseYear = 2022,
-        voteAverage = 8.7,
+        TitleSaveRequest(
+            mediaType = MediaType.TV,
+            tmdbId = 95396,
+            translation = TitleTranslation(Language.RU, "Разделение", "Severance", null),
+            posterPath = null,
+            backdropPath = null,
+            releaseYear = 2022,
+            voteAverage = 8.7,
+        ),
     ).id
 
     protected fun torrent(vararg paths: String): List<TorrentFile> =

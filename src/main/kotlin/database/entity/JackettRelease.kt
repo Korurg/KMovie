@@ -20,6 +20,7 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "jackett_release")
 interface JackettRelease {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
@@ -27,18 +28,25 @@ interface JackettRelease {
     @Key
     val releaseKey: String
 
+    /** Title. */
     val title: String
 
+    /** Tracker. */
     val tracker: String?
 
+    /** Category. */
     val category: String?
 
+    /** Size bytes. */
     val sizeBytes: Long?
 
+    /** Quality. */
     val quality: VideoQuality?
 
+    /** Seeders. */
     val seeders: Int?
 
+    /** Peers. */
     val peers: Int?
 
     /** Publication date as reported by the tracker, kept as text: formats differ. */
@@ -47,5 +55,6 @@ interface JackettRelease {
     /** Magnet or .torrent URL the release was added from. */
     val releaseLink: String?
 
+    /** Created at. */
     val createdAt: Long
 }

@@ -1,6 +1,7 @@
 package com.github.korurg.database
 
-import com.github.korurg.feature.jackett.domain.SearchResult
+import com.github.korurg.database.domain.ReleaseSaveRequest
+import com.github.korurg.database.domain.TorrentSaveRequest
 import com.github.korurg.shared.video.VideoQuality
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -64,22 +65,6 @@ class ReleaseTorrentRepositoryTest {
         directory.toFile().deleteRecursively()
     }
 
-    private fun result(title: String, magnet: String) = SearchResult(
-        title = title,
-        size = 1024L,
-        quality = VideoQuality.P1080,
-        categories = listOf("2000"),
-        audio = emptyList(),
-        seasons = emptyList(),
-        seeders = 10,
-        peers = 2,
-        episodeCount = 0,
-        avgEpisodeSeconds = null,
-        totalSeconds = null,
-        magnetUri = magnet,
-        tracker = "rutracker",
-    )
-
     @Test
     fun `changelog creates the tables`() {
         val tables = dataSource.connection.use { connection ->
@@ -107,28 +92,32 @@ class ReleaseTorrentRepositoryTest {
         val magnet = "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10&dn=Dune"
 
         val first = repository.saveRelease(
-            releaseKey = magnet,
-            title = "Dune",
-            tracker = "rutracker",
-            category = "movie",
-            sizeBytes = 100,
-            quality = VideoQuality.P1080,
-            seeders = 5,
-            peers = 1,
-            publishedAt = null,
-            releaseLink = magnet,
+            ReleaseSaveRequest(
+                releaseKey = magnet,
+                title = "Dune",
+                tracker = "rutracker",
+                category = "movie",
+                sizeBytes = 100,
+                quality = VideoQuality.P1080,
+                seeders = 5,
+                peers = 1,
+                publishedAt = null,
+                releaseLink = magnet,
+            ),
         )
         val second = repository.saveRelease(
-            releaseKey = magnet,
-            title = "Dune: Part Two",
-            tracker = "rutracker",
-            category = "movie",
-            sizeBytes = 200,
-            quality = VideoQuality.P2160,
-            seeders = 9,
-            peers = 3,
-            publishedAt = null,
-            releaseLink = magnet,
+            ReleaseSaveRequest(
+                releaseKey = magnet,
+                title = "Dune: Part Two",
+                tracker = "rutracker",
+                category = "movie",
+                sizeBytes = 200,
+                quality = VideoQuality.P2160,
+                seeders = 9,
+                peers = 3,
+                publishedAt = null,
+                releaseLink = magnet,
+            ),
         )
 
         assertEquals(first.id, second.id)
@@ -142,14 +131,18 @@ class ReleaseTorrentRepositoryTest {
     @Test
     fun `different releases get different rows`() {
         val first = repository.saveRelease(
-            releaseKey = "magnet:first", title = "First", tracker = null, category = null,
-            sizeBytes = null, quality = null, seeders = null, peers = null,
-            publishedAt = null, releaseLink = null,
+            ReleaseSaveRequest(
+                releaseKey = "magnet:first", title = "First", tracker = null, category = null,
+                sizeBytes = null, quality = null, seeders = null, peers = null,
+                publishedAt = null, releaseLink = null,
+            ),
         )
         val second = repository.saveRelease(
-            releaseKey = "magnet:second", title = "Second", tracker = null, category = null,
-            sizeBytes = null, quality = null, seeders = null, peers = null,
-            publishedAt = null, releaseLink = null,
+            ReleaseSaveRequest(
+                releaseKey = "magnet:second", title = "Second", tracker = null, category = null,
+                sizeBytes = null, quality = null, seeders = null, peers = null,
+                publishedAt = null, releaseLink = null,
+            ),
         )
 
         assertNotEquals(first.id, second.id)
@@ -159,8 +152,8 @@ class ReleaseTorrentRepositoryTest {
 
     @Test
     fun `different torrents get different rows`() {
-        val first = repository.saveTorrent(hash = "aaa1", title = "A")
-        val second = repository.saveTorrent(hash = "bbb2", title = "B")
+        val first = repository.saveTorrent(TorrentSaveRequest(hash = "aaa1", title = "A"))
+        val second = repository.saveTorrent(TorrentSaveRequest(hash = "bbb2", title = "B"))
 
         assertNotEquals(first.id, second.id)
         assertEquals("B", assertNotNull(repository.byHash("bbb2")).title)
@@ -169,20 +162,24 @@ class ReleaseTorrentRepositoryTest {
     @Test
     fun `same torrent hash is not duplicated and can back several releases`() {
         val hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
-        val first = repository.saveTorrent(hash = hash, title = "Dune")
-        val second = repository.saveTorrent(hash = hash.uppercase(), title = "Dune (server title)")
+        val first = repository.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune"))
+        val second = repository.saveTorrent(TorrentSaveRequest(hash = hash.uppercase(), title = "Dune (server title)"))
 
         assertEquals(first.id, second.id)
 
         val releaseA = repository.saveRelease(
-            releaseKey = "magnet:a", title = "A", tracker = "t", category = null,
-            sizeBytes = null, quality = null, seeders = null, peers = null,
-            publishedAt = null, releaseLink = "magnet:a",
+            ReleaseSaveRequest(
+                releaseKey = "magnet:a", title = "A", tracker = "t", category = null,
+                sizeBytes = null, quality = null, seeders = null, peers = null,
+                publishedAt = null, releaseLink = "magnet:a",
+            ),
         )
         val releaseB = repository.saveRelease(
-            releaseKey = "magnet:b", title = "B", tracker = "t", category = null,
-            sizeBytes = null, quality = null, seeders = null, peers = null,
-            publishedAt = null, releaseLink = "magnet:b",
+            ReleaseSaveRequest(
+                releaseKey = "magnet:b", title = "B", tracker = "t", category = null,
+                sizeBytes = null, quality = null, seeders = null, peers = null,
+                publishedAt = null, releaseLink = "magnet:b",
+            ),
         )
         repository.link(releaseA, first)
         repository.link(releaseB, first)
@@ -208,16 +205,20 @@ class ReleaseTorrentRepositoryTest {
     @Test
     fun `releaseIdsByHashes returns every release behind a torrent`() {
         val hash = "08ada5a7a6183aae1e09d831df6748d566095a10"
-        val torrent = repository.saveTorrent(hash = hash, title = "Dune")
+        val torrent = repository.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune"))
         val releaseA = repository.saveRelease(
-            releaseKey = "magnet:ra", title = "A", tracker = "t", category = null,
-            sizeBytes = null, quality = null, seeders = null, peers = null,
-            publishedAt = null, releaseLink = "magnet:ra",
+            ReleaseSaveRequest(
+                releaseKey = "magnet:ra", title = "A", tracker = "t", category = null,
+                sizeBytes = null, quality = null, seeders = null, peers = null,
+                publishedAt = null, releaseLink = "magnet:ra",
+            ),
         )
         val releaseB = repository.saveRelease(
-            releaseKey = "magnet:rb", title = "B", tracker = "t", category = null,
-            sizeBytes = null, quality = null, seeders = null, peers = null,
-            publishedAt = null, releaseLink = "magnet:rb",
+            ReleaseSaveRequest(
+                releaseKey = "magnet:rb", title = "B", tracker = "t", category = null,
+                sizeBytes = null, quality = null, seeders = null, peers = null,
+                publishedAt = null, releaseLink = "magnet:rb",
+            ),
         )
         repository.link(releaseA, torrent)
         repository.link(releaseB, torrent)

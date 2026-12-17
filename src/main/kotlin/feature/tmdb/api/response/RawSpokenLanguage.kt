@@ -5,4 +5,9 @@ import kotlinx.serialization.Serializable
 
 /** One entry of a title's `spoken_languages`. */
 @Serializable
-data class RawSpokenLanguage(@SerialName("iso_639_1") val iso: String = "", val name: String = "")
+data class RawSpokenLanguage(
+    /** Iso. */
+    @SerialName("iso_639_1") val iso: String = "",
+    /** Name. */
+    val name: String = "",
+)

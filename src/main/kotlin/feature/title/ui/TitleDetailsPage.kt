@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.material.icons.Icons
@@ -72,227 +71,26 @@ fun TitleDetailsPage(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    val card = model.card
-    val episodes = model.episodes
-    val response = model.response
-    val releaseQuery = model.releaseQuery
-    val filters = model.filters
-
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconButton(onClick = actions.onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizedText("back"))
-            }
-            Text(
-                card.title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = actions.onRefresh) {
-                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(localizedText("refresh"))
-            }
-        }
-
+        TitleDetailsHeader(model.card, actions)
         Box(Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(CardBlockSpacing),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                item(key = "hero") {
-                    // The hero continues what the user stopped at: the resume note
-                    // the card was opened from, else the next episode of the series
-                    // (even a season not downloaded yet, then it starts the best
-                    // release of that season), else the best found release. A title
-                    // with none of the three has no button at all.
-                    val resumeFile = card.resumeFile
-                    val resumeRef = resumeFile?.stoppedRef()
-                    // A card opened from the Continue Watching rail keeps its resume note
-                    // as long as that episode is unfinished; once it is watched, the
-                    // hero must follow upNext (including the next season).
-                    val resumeRow = resumeFile?.let { file ->
-                        episodes.seasons.asSequence()
-                            .flatMap { it.episodes.asSequence() }
-                            .firstOrNull { row ->
-                                (resumeRef != null && row.ref == resumeRef) ||
-                                    row.filePath == file.filePath ||
-                                    row.fileName == file.fileName
-                            }
-                    }
-                    val activeResume = resumeFile?.takeIf { resumeRow?.progress?.watchedToEnd != true }
-                    val next = episodes.upNext
-                    val seriesRow = next ?: episodes.continueWatching
-                    val targetSeason = next?.ref?.season
-                    val seasonFilterMatches = targetSeason == null ||
-                        model.filters.season == null ||
-                        model.filters.season == targetSeason
-                    val releasesReady = !model.loading &&
-                        seasonFilterMatches &&
-                        (targetSeason == null || model.responseSeason == targetSeason)
-                    val bestRelease = if (releasesReady) {
-                        val candidates = if (targetSeason != null) {
-                            response.items.filter { it.seasons.isEmpty() || targetSeason in it.seasons }
-                        } else {
-                            response.items
-                        }
-                        pickBestRelease(candidates, model.bestKey, model.evaluations)
-                    } else {
-                        null
-                    }
-                    val action: HeroAction?
-                    val onHeroWatch: () -> Unit
-                    when {
-                        activeResume != null -> {
-                            action = if (card.isSeries && resumeRef != null) {
-                                HeroAction("watchSeasonEpisode", resumeRef.season, resumeRef.episode)
-                            } else {
-                                HeroAction("continueWatching")
-                            }
-                            onHeroWatch = actions.onResumeFile
-                        }
-
-                        seriesRow != null -> {
-                            val ref = seriesRow.ref
-                            action = if (seriesRow.available || bestRelease != null) {
-                                if (card.isSeries) {
-                                    HeroAction("watchSeasonEpisode", ref.season, ref.episode)
-                                } else {
-                                    HeroAction("continueWatching")
-                                }
-                            } else {
-                                null
-                            }
-                            onHeroWatch = if (seriesRow.available) {
-                                { actions.onPlayEpisode(seriesRow) }
-                            } else {
-                                { bestRelease?.let(actions.onWatch) }
-                            }
-                        }
-
-                        bestRelease != null -> {
-                            action = HeroAction("watch")
-                            onHeroWatch = { actions.onWatch(bestRelease) }
-                        }
-
-                        else -> {
-                            action = null
-                            onHeroWatch = {}
-                        }
-                    }
-                    TitleHero(
-                        card = card,
-                        action = action,
-                        onWatch = onHeroWatch,
-                        watching = adding.isNotEmpty(),
-                        stopped = (if (activeResume != null) resumeRef else null) ?: seriesRow?.ref,
-                    )
-                }
-
-                if (episodes.isSeries) {
-                    item(key = "episodes") {
-                        SeasonEpisodes(
-                            episodes = episodes,
-                            selectedSeason = model.selectedSeason,
-                            onSeasonSelected = actions.onSeasonSelected,
-                            onPlay = actions.onPlayEpisode,
-                        )
-                    }
-                }
-
+                heroItem(model, actions, adding)
+                episodesItem(model, actions)
                 // The torrent the library already holds: above the releases, because
                 // it answers "do I have to add anything here?" before the list asks
                 // the user to pick one. Collapsed to a single row by default.
                 item(key = "torrent") {
                     TitleTorrentBlock(model.torrents, currentHash = model.currentTorrentHash)
                 }
-
-                if (model.facts.isNotEmpty() || model.people.isNotEmpty()) {
-                    item(key = "reference") {
-                        Column {
-                            ReferenceRow(
-                                facts = model.facts,
-                                factsTitle = localizedText("titleAbout"),
-                                people = model.people,
-                                peopleTitle = localizedText("titleCast"),
-                                peopleFooter = card.referenceFooter(),
-                            )
-                            if (!card.hasMetadata) {
-                                Spacer(Modifier.size(6.dp))
-                                CardHint(localizedText("titleNoMetadata"))
-                            }
-                        }
-                    }
-                }
-
-                item(key = "releases-header") {
-                    Column {
-                        ReleaseSectionHeader(
-                            title = localizedText("titleReleases"),
-                            count = localizedText("titleReleasesCount", "count" to response.items.size),
-                        )
-                        Spacer(Modifier.size(8.dp))
-                        ReleaseFiltersRow(
-                            response = response,
-                            hasSeasons = card.isSeries,
-                            filters = filters,
-                            onFilterChange = actions.onFilterChange,
-                        )
-                        Spacer(Modifier.size(6.dp))
-                        Text(
-                            text = localizedText("tmdbJackettQuery") + " " + releaseQuery.text,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
-
-                when {
-                    model.loading -> item(key = "loading") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Text(localizedText("searching"), color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-
-                    model.error != null -> item(key = "error") {
-                        Text(localizedText(model.error), color = MaterialTheme.colorScheme.error)
-                    }
-
-                    response.items.isEmpty() -> item(key = "empty") {
-                        Text(
-                            localizedText("tmdbNoReleases"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    else -> items(response.items, key = { it.key }) { result ->
-                        ReleaseRow(
-                            result = result,
-                            evaluation = model.evaluations[result.key],
-                            isBest = result.key == model.bestKey,
-                            adding = result.torrentLink?.let { adding.contains(it) } == true,
-                            onWatch = { actions.onWatch(result) },
-                        )
-                    }
-                }
-
-                model.notice?.let { key ->
-                    item(key = "notice") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = localizedText(key),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = actions.onNoticeDismiss) { Text(localizedText("close")) }
-                        }
-                    }
-                }
+                referenceItem(model)
+                releasesHeaderItem(model, actions)
+                releaseListItems(model, actions, adding)
+                noticeItem(model, actions)
             }
             VerticalScrollbar(
                 adapter = rememberScrollbarAdapter(listState),
@@ -302,14 +100,35 @@ fun TitleDetailsPage(
     }
 }
 
+@Composable
+private fun TitleDetailsHeader(card: TitleCard, actions: TitleDetailsActions) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        IconButton(onClick = actions.onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizedText("back"))
+        }
+        Text(
+            card.title,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = actions.onRefresh) {
+            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(localizedText("refresh"))
+        }
+    }
+}
+
 /** The director and IMDb lines under the cast, as the mockup shows them. */
-private fun TitleCard.referenceFooter(): List<CardFact> = buildList {
+internal fun TitleCard.referenceFooter(): List<CardFact> = buildList {
     directors.firstOrNull()?.let { add(CardFact("director", it)) }
     imdbId?.let { add(CardFact("imdb", it)) }
 }
 
 /** The season/episode the resume note stopped at, when it named one. */
-private fun TitleCard.ResumeFile.stoppedRef(): EpisodeRef? = season?.let { EpisodeRef(it, episode) }
+internal fun TitleCard.ResumeFile.stoppedRef(): EpisodeRef? = season?.let { EpisodeRef(it, episode) }
 
 /**
  * Filters of the release list.
@@ -318,7 +137,7 @@ private fun TitleCard.ResumeFile.stoppedRef(): EpisodeRef? = season?.let { Episo
  * present empty filter row was what made the film version look unfinished.
  */
 @Composable
-private fun ReleaseFiltersRow(
+internal fun ReleaseFiltersRow(
     response: SearchResponse,
     hasSeasons: Boolean,
     filters: ReleaseFilters,
@@ -368,7 +187,7 @@ private fun ReleaseFiltersRow(
 }
 
 /** One release: its name on a full-width line, size and peers on the right. */
-private fun pickBestRelease(
+internal fun pickBestRelease(
     items: List<SearchResult>,
     bestKey: String?,
     evaluations: Map<String, ReleaseEvaluation>,
@@ -383,7 +202,7 @@ private fun pickBestRelease(
 }
 
 @Composable
-private fun ReleaseRow(
+internal fun ReleaseRow(
     result: SearchResult,
     adding: Boolean,
     onWatch: () -> Unit,

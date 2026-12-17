@@ -9,6 +9,9 @@ package com.github.korurg.database.entity
  * is shown without posters and overview until, and if, TMDB answers for it.
  */
 enum class TitleOrigin {
+    /** TMDB. */
     TMDB,
+
+    /** Release. */
     RELEASE,
 }

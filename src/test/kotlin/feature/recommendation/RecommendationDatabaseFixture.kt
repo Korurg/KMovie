@@ -21,7 +21,7 @@ import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 
 /** Temporary SQLite + config for recommendation service tests. */
-abstract class RecommendationDatabaseFixture {
+open class RecommendationDatabaseFixture {
 
     protected val directory = Files.createTempDirectory("kmovie-recommendation")
     private val databasePath = directory.resolve("kmovie.db")

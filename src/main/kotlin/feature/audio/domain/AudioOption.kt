@@ -12,7 +12,9 @@ package com.github.korurg.feature.audio.domain
  */
 data class AudioOption(
     val studioId: Long?,
+    /** Display name. */
     val displayName: String,
+    /** Rating. */
     val rating: Int,
     val audioTrackIndex: Int?,
     val matchedName: String,

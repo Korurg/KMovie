@@ -12,6 +12,9 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
+private const val MIN_SUCCESS_STATUS = 200
+private const val MAX_SUCCESS_STATUS = 399
+
 /**
  * Jackett's JSON search endpoint.
  *
@@ -79,7 +82,7 @@ class JackettNativeClient(private val client: HttpClient, private val json: Json
      */
     suspend fun reachable(baseUrl: String): Boolean = try {
         val response = client.get("${baseUrl.trimEnd('/')}/health")
-        response.status.value in 200..399 && response.bodyAsText().isNotEmpty()
+        response.status.value in MIN_SUCCESS_STATUS..MAX_SUCCESS_STATUS && response.bodyAsText().isNotEmpty()
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -89,6 +92,8 @@ class JackettNativeClient(private val client: HttpClient, private val json: Json
     companion object {
         /** Jackett's "all indexers" search may wait on slow trackers for minutes. */
         const val SEARCH_REQUEST_TIMEOUT_MILLIS = 300_000L
+
+        /** Indexers request timeout millis. */
         const val INDEXERS_REQUEST_TIMEOUT_MILLIS = 30_000L
     }
 }

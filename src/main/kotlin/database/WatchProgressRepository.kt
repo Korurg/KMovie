@@ -1,6 +1,8 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.WatchPositionUpdate
 import com.github.korurg.database.domain.WatchProgressRecord
+import com.github.korurg.database.domain.WatchStartRequest
 import com.github.korurg.database.entity.WatchProgress
 import com.github.korurg.database.entity.episodeId
 import com.github.korurg.database.entity.filePath
@@ -47,29 +49,22 @@ class WatchProgressRepository(private val sql: KSqlClient) {
      * Records the start of a session: bumps the counter and the timestamps without
      * touching the resume point, which only real playback reports can change.
      */
-    fun markWatched(
-        torrentHash: String,
-        filePath: String,
-        fileIndex: Int,
-        episodeId: Long? = null,
-        audioStudioId: Long? = null,
-        audioTrackIndex: Int? = null,
-    ): WatchProgressRecord {
+    fun markWatched(request: WatchStartRequest): WatchProgressRecord {
         // Read-modify-write in one transaction: a parallel "playhead" write that reads
         // the same row would otherwise be overwritten by this copy.
         return sql.transaction {
             val now = System.currentTimeMillis()
-            val existing = find(torrentHash, filePath)
+            val existing = find(request.torrentHash, request.filePath)
             val draft = WatchProgress {
-                this.torrentHash = torrentHash.lowercase()
-                this.filePath = filePath
-                this.fileIndex = fileIndex
-                this.audioStudioId = audioStudioId ?: existing?.audioStudioId
-                this.audioTrackIndex = audioTrackIndex ?: existing?.audioTrackIndex
+                torrentHash = request.torrentHash.lowercase()
+                filePath = request.filePath
+                fileIndex = request.fileIndex
+                audioStudioId = request.audioStudioId ?: existing?.audioStudioId
+                audioTrackIndex = request.audioTrackIndex ?: existing?.audioTrackIndex
                 positionSeconds = existing?.positionSeconds ?: 0
                 durationSeconds = existing?.durationSeconds ?: 0
                 finished = existing?.finished ?: false
-                this.episodeId = episodeId ?: existing?.episodeId
+                episodeId = request.episodeId ?: existing?.episodeId
                 watchCount = (existing?.watchCount ?: 0) + 1
                 firstWatchedAt = existing?.firstWatchedAt ?: now
                 lastWatchedAt = now
@@ -116,30 +111,20 @@ class WatchProgressRepository(private val sql: KSqlClient) {
      * lets the user get back to them. Watching a finished file again does not clear
      * the flag, and neither does a later partial re-watch.
      */
-    fun savePosition(
-        torrentHash: String,
-        filePath: String,
-        fileIndex: Int,
-        positionSeconds: Int,
-        durationSeconds: Int,
-        finished: Boolean,
-        episodeId: Long? = null,
-        audioStudioId: Long? = null,
-        audioTrackIndex: Int? = null,
-    ): WatchProgressRecord = sql.transaction {
+    fun savePosition(update: WatchPositionUpdate): WatchProgressRecord = sql.transaction {
         val now = System.currentTimeMillis()
-        val existing = find(torrentHash, filePath)
-        val watchedToEnd = finished || existing?.finished == true
+        val existing = find(update.torrentHash, update.filePath)
+        val watchedToEnd = update.finished || existing?.finished == true
         val draft = WatchProgress {
-            this.torrentHash = torrentHash.lowercase()
-            this.filePath = filePath
-            this.fileIndex = if (fileIndex > 0) fileIndex else existing?.fileIndex ?: 0
-            this.audioStudioId = audioStudioId ?: existing?.audioStudioId
-            this.audioTrackIndex = audioTrackIndex ?: existing?.audioTrackIndex
-            this.positionSeconds = positionSeconds.coerceAtLeast(0)
-            this.durationSeconds = if (durationSeconds > 0) durationSeconds else existing?.durationSeconds ?: 0
-            this.finished = watchedToEnd
-            this.episodeId = episodeId ?: existing?.episodeId
+            torrentHash = update.torrentHash.lowercase()
+            filePath = update.filePath
+            fileIndex = if (update.fileIndex > 0) update.fileIndex else existing?.fileIndex ?: 0
+            audioStudioId = update.audioStudioId ?: existing?.audioStudioId
+            audioTrackIndex = update.audioTrackIndex ?: existing?.audioTrackIndex
+            positionSeconds = update.positionSeconds.coerceAtLeast(0)
+            durationSeconds = if (update.durationSeconds > 0) update.durationSeconds else existing?.durationSeconds ?: 0
+            finished = watchedToEnd
+            episodeId = update.episodeId ?: existing?.episodeId
             watchCount = existing?.watchCount ?: 0
             firstWatchedAt = existing?.firstWatchedAt ?: now
             lastWatchedAt = now

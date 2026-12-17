@@ -19,6 +19,7 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "watch_progress")
 interface WatchProgress {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
@@ -65,21 +66,26 @@ interface WatchProgress {
     @Column(name = "audio_track_index")
     val audioTrackIndex: Int?
 
+    /** Position seconds. */
     @Column(name = "position_seconds")
     val positionSeconds: Int
 
+    /** Duration seconds. */
     @Column(name = "duration_seconds")
     val durationSeconds: Int
 
     /** Watched to the end: pressing Watch starts from the beginning again. */
     val finished: Boolean
 
+    /** Watch count. */
     @Column(name = "watch_count")
     val watchCount: Int
 
+    /** First watched at. */
     @Column(name = "first_watched_at")
     val firstWatchedAt: Long
 
+    /** Last watched at. */
     @Column(name = "last_watched_at")
     val lastWatchedAt: Long
 }

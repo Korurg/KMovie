@@ -14,8 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.github.korurg.ui.theme.CardColor
 
@@ -26,10 +24,9 @@ fun StatTile(
     value: String,
     modifier: Modifier = Modifier,
     hint: String? = null,
-    icon: ImageVector? = null,
-    tint: Color = MaterialTheme.colorScheme.primary,
-    isWarning: Boolean = false,
+    style: StatTileStyle = StatTileStyle(),
 ) {
+    val tint = style.tint ?: MaterialTheme.colorScheme.primary
     Surface(color = CardColor, shape = RoundedCornerShape(10.dp), modifier = modifier) {
         // Every tile reserves the hint line, so a tile with a hint is not taller
         // than the others in the same row.
@@ -43,8 +40,8 @@ fun StatTile(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (icon != null) {
-                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+                if (style.icon != null) {
+                    Icon(style.icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
                 }
                 Text(
                     text = label,
@@ -58,7 +55,7 @@ fun StatTile(
                     text = value,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
-                    color = if (isWarning) {
+                    color = if (style.isWarning) {
                         MaterialTheme.colorScheme.error
                     } else {
                         MaterialTheme.colorScheme.onSurface
@@ -67,7 +64,7 @@ fun StatTile(
                 Text(
                     text = hint ?: " ",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isWarning) {
+                    color = if (style.isWarning) {
                         MaterialTheme.colorScheme.error
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant

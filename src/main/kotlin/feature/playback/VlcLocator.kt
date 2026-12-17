@@ -1,6 +1,7 @@
 package com.github.korurg.feature.playback
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -21,10 +22,11 @@ class VlcLocator(
     private val osName: String = System.getProperty("os.name").orEmpty(),
     /** Extra places to probe before [PATH]; a test may replace them entirely. */
     private val knownLocations: () -> List<String> = { defaultLocations(environment, osName) },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
     /** Absolute path of a working VLC, or `null` when nothing was found. */
-    suspend fun detect(): String? = withContext(Dispatchers.IO) {
+    suspend fun detect(): String? = withContext(ioDispatcher) {
         val candidates = (knownLocations() + pathCandidates()).distinct()
         candidates.firstOrNull(::isExecutable)?.also {
             logger.info { "vlc: detected at $it" }
@@ -32,7 +34,7 @@ class VlcLocator(
     }
 
     /** Checks a user-supplied path: it must exist and be executable. */
-    suspend fun isValid(path: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun isValid(path: String): Boolean = withContext(ioDispatcher) {
         isExecutable(path.trim())
     }
 
@@ -50,7 +52,7 @@ class VlcLocator(
     }
 
     /** `PATH` entries, in order, so a locally installed VLC is found too. */
-    private fun pathCandidates(): List<String> = (environment["PATH"] ?: "").split(File.pathSeparatorChar)
+    private fun pathCandidates(): List<String> = environment["PATH"].orEmpty().split(File.pathSeparatorChar)
         .filter { it.isNotBlank() }
         .map { "$it${File.separator}${if (isWindows()) "vlc.exe" else "vlc"}" }
 
@@ -60,9 +62,9 @@ class VlcLocator(
 /** The platform's usual install locations, most likely first. */
 internal fun defaultLocations(environment: Map<String, String>, osName: String): List<String> = when {
     osName.startsWith("Windows", ignoreCase = true) -> buildList {
-        environment["ProgramFiles"]?.let { add("$it\\VideoLAN\\VLC\\vlc.exe") }
-        environment["ProgramFiles(x86)"]?.let { add("$it\\VideoLAN\\VLC\\vlc.exe") }
-        environment["LOCALAPPDATA"]?.let { add("$it\\Programs\\VideoLAN\\VLC\\vlc.exe") }
+        environment["ProgramFiles"]?.let { add("""$it\VideoLAN\VLC\vlc.exe""") }
+        environment["ProgramFiles(x86)"]?.let { add("""$it\VideoLAN\VLC\vlc.exe""") }
+        environment["LOCALAPPDATA"]?.let { add("""$it\Programs\VideoLAN\VLC\vlc.exe""") }
     }
 
     osName.startsWith("Mac", ignoreCase = true) -> listOfNotNull(

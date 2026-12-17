@@ -5,7 +5,6 @@ import com.github.korurg.database.domain.TitleRecord
 import com.github.korurg.database.domain.WatchProgressRecord
 import com.github.korurg.feature.episodes.EpisodeNameParser
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
-import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 
 /**
@@ -24,7 +23,6 @@ internal object ContinueWatchingMapper {
         release: ReleaseRecord?,
         title: TitleRecord?,
         titleText: String?,
-        language: Language,
     ): ContinueWatchingItem {
         val fileTitle = filePath.substringAfterLast('/').substringBeforeLast('.')
         val parsed = EpisodeNameParser.parse(filePath)

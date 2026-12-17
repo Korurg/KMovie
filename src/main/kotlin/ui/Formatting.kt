@@ -3,14 +3,15 @@ package com.github.korurg.ui
 import java.util.Locale
 
 private val SIZE_UNITS = listOf("B", "KiB", "MiB", "GiB", "TiB", "PiB")
+private const val BYTES_PER_KIB = 1024.0
 
 /** `1.5 GiB`, `840 MiB` — binary units, same as TorrServer. */
 fun formatSize(bytes: Long): String {
     if (bytes <= 0) return "0 B"
     var size = bytes.toDouble()
     var unit = 0
-    while (size >= 1024 && unit < SIZE_UNITS.lastIndex) {
-        size /= 1024
+    while (size >= BYTES_PER_KIB && unit < SIZE_UNITS.lastIndex) {
+        size /= BYTES_PER_KIB
         unit++
     }
     return String.format(Locale.ROOT, "%.1f %s", size, SIZE_UNITS[unit])

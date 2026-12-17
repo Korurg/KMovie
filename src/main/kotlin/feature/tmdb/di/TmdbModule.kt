@@ -32,5 +32,5 @@ fun tmdbModule() = module {
             json = get(),
         )
     }
-    single { TmdbGenreLoader(get(), get(), get(), get()) }
+    single { TmdbGenreLoader(get(), get(), get()) }
 }

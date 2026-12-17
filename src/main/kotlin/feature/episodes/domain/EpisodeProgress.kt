@@ -9,9 +9,12 @@ package com.github.korurg.feature.episodes.domain
  * while [started] is what tells a half-watched episode from an untouched one.
  */
 data class EpisodeProgress(
+    /** Position seconds. */
     val positionSeconds: Int,
+    /** Duration seconds. */
     val durationSeconds: Int,
     val watchedToEnd: Boolean,
+    /** Last watched at. */
     val lastWatchedAt: Long,
 ) {
     val fraction: Float

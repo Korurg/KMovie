@@ -9,7 +9,13 @@ import kotlinx.serialization.Serializable
  * paths as strings (раздел «Ожидание метаданных и выбор файла» в docs/torrserver.md), so it must never be guessed.
  */
 @Serializable
-data class TorrentFile(val id: Int = 0, val path: String = "", val length: Long = 0)
+data class TorrentFile(
+    val id: Int = 0,
+    /** Path. */
+    val path: String = "",
+    /** Length. */
+    val length: Long = 0,
+)
 
 private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "avi", "ts", "m4v", "mov", "webm", "wmv", "mpg", "mpeg")
 

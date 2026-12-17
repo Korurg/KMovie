@@ -1,18 +1,14 @@
 package com.github.korurg.feature.library
 
-import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.feature.audio.AudioService
 import com.github.korurg.feature.audio.domain.AudioOption
-import com.github.korurg.feature.episodes.EpisodeCatalog
 import com.github.korurg.feature.episodes.domain.EpisodeRef
 import com.github.korurg.feature.episodes.pickStart
 import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.playback.domain.PlaybackRequest
-import com.github.korurg.feature.title.TitleService
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.pickVideo
 import com.github.korurg.ui.MessageKey
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -28,12 +24,8 @@ import kotlinx.coroutines.withContext
  * Returns a i18n key describing what happened; the screen shows it and localizes it.
  */
 class WatchRelease(
-    private val library: LibraryService,
-    private val titleService: TitleService,
-    private val catalog: EpisodeCatalog,
-    private val progress: WatchProgressRepository,
-    private val audio: AudioService,
-    private val player: PlaybackService,
+    private val services: WatchReleaseServices,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /**
      * Watches [result].
@@ -50,15 +42,15 @@ class WatchRelease(
         continued: EpisodeRef? = null,
         pickAudio: suspend (List<AudioOption>) -> AudioOption?,
     ): MessageKey {
-        val title = titleId?.let { id -> withContext(Dispatchers.IO) { titleService.titleById(id) } }
-        val outcome = library.add(
+        val title = titleId?.let { id -> services.titleService.titleById(id) }
+        val outcome = services.library.add(
             result = result,
             title = title,
             pick = { status, files ->
                 // The card knows its title, so the episode mapping decides; the search
                 // screen has none, and a season pack there starts at its earliest
                 // episode rather than at whichever file is largest.
-                val episodeFile = titleId?.let { id -> catalog.startFile(id, status.hash, files, continued) }
+                val episodeFile = titleId?.let { id -> services.catalog.startFile(id, status.hash, files, continued) }
                 episodeFile ?: if (titleId == null) files.pickStart() else files.pickVideo()
             },
         )
@@ -78,66 +70,75 @@ class WatchRelease(
         titleId: Long?,
         pickAudio: suspend (List<AudioOption>) -> AudioOption?,
     ) {
-        fun start(studioId: Long?, trackIndex: Int?) {
-            player.play(
-                PlaybackRequest(
-                    torrentHash = added.torrentHash,
-                    filePath = added.filePath,
-                    fileIndex = added.fileId,
-                    fallbackFile = TorrentFile(added.fileId, added.filePath),
-                    titleId = titleId,
-                    audioStudioId = studioId,
-                    audioTrackIndex = trackIndex,
-                ),
-            )
+        when (val decision = loadDecision(added, result, titleId)) {
+            is AudioStart.Remembered -> start(added, titleId, decision.studioId, decision.trackIndex)
+            is AudioStart.TitleWide -> start(added, titleId, decision.studioId, null)
+            is AudioStart.Options -> startOptions(added, titleId, decision.options, pickAudio)
         }
+    }
 
-        suspend fun startPicked(option: AudioOption?) {
-            if (option == null) {
-                start(null, null)
-                return
-            }
-            val studio = withContext(Dispatchers.IO) {
-                runCatching { audio.ensureStudio(option.matchedName) }.getOrNull()
-            }
-            start(studio?.id ?: option.studioId, option.audioTrackIndex)
-        }
-
+    private suspend fun loadDecision(added: LibraryResult.Added, result: SearchResult, titleId: Long?): AudioStart {
         // Remembered for this file first, then for the title, then a fresh choice.
-        val remembered = withContext(Dispatchers.IO) {
-            runCatching { progress.find(added.torrentHash, added.filePath) }.getOrNull()
+        val remembered = withContext(ioDispatcher) {
+            runCatching { services.progress.find(added.torrentHash, added.filePath) }.getOrNull()
         }
         val preferred = if (remembered?.audioStudioId == null && titleId != null) {
-            withContext(Dispatchers.IO) {
-                runCatching { audio.preferredForTitle(titleId) }.getOrNull()
+            withContext(ioDispatcher) {
+                runCatching { services.audio.preferredForTitle(titleId) }.getOrNull()
             }
         } else {
             null
         }
         val options = if (remembered?.audioStudioId == null && preferred == null) {
-            withContext(Dispatchers.IO) {
-                runCatching { audio.optionsFor(result) }.getOrDefault(emptyList())
+            withContext(ioDispatcher) {
+                runCatching { services.audio.optionsFor(result) }.getOrDefault(emptyList())
             }
         } else {
             emptyList()
         }
-        when (
-            val decision = AudioStart.decide(
-                rememberedStudioId = remembered?.audioStudioId,
-                rememberedTrackIndex = remembered?.audioTrackIndex,
-                titleStudioId = preferred?.id,
-                options = options,
-            )
-        ) {
-            is AudioStart.Remembered -> start(decision.studioId, decision.trackIndex)
+        return AudioStart.decide(
+            rememberedStudioId = remembered?.audioStudioId,
+            rememberedTrackIndex = remembered?.audioTrackIndex,
+            titleStudioId = preferred?.id,
+            options = options,
+        )
+    }
 
-            is AudioStart.TitleWide -> start(decision.studioId, null)
-
-            is AudioStart.Options -> when {
-                decision.options.isEmpty() -> start(null, null)
-                decision.options.size == 1 -> startPicked(decision.options.single())
-                else -> startPicked(pickAudio(decision.options))
-            }
+    private suspend fun startOptions(
+        added: LibraryResult.Added,
+        titleId: Long?,
+        options: List<AudioOption>,
+        pickAudio: suspend (List<AudioOption>) -> AudioOption?,
+    ) {
+        when {
+            options.isEmpty() -> start(added, titleId, null, null)
+            options.size == 1 -> startPicked(added, titleId, options.single())
+            else -> startPicked(added, titleId, pickAudio(options))
         }
+    }
+
+    private fun start(added: LibraryResult.Added, titleId: Long?, studioId: Long?, trackIndex: Int?) {
+        services.player.play(
+            PlaybackRequest(
+                torrentHash = added.torrentHash,
+                filePath = added.filePath,
+                fileIndex = added.fileId,
+                fallbackFile = TorrentFile(added.fileId, added.filePath),
+                titleId = titleId,
+                audioStudioId = studioId,
+                audioTrackIndex = trackIndex,
+            ),
+        )
+    }
+
+    private suspend fun startPicked(added: LibraryResult.Added, titleId: Long?, option: AudioOption?) {
+        if (option == null) {
+            start(added, titleId, null, null)
+            return
+        }
+        val studio = withContext(ioDispatcher) {
+            runCatching { services.audio.ensureStudio(option.matchedName) }.getOrNull()
+        }
+        start(added, titleId, studio?.id ?: option.studioId, option.audioTrackIndex)
     }
 }

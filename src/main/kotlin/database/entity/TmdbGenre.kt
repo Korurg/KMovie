@@ -21,6 +21,7 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "tmdb_genre")
 interface TmdbGenre {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
@@ -35,5 +36,6 @@ interface TmdbGenre {
     @Column(name = "genre_id")
     val genreId: Int
 
+    /** Name. */
     val name: String
 }

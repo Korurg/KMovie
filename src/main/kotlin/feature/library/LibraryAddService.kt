@@ -2,7 +2,9 @@ package com.github.korurg.feature.library
 
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.domain.ReleaseRecord
+import com.github.korurg.database.domain.ReleaseSaveRequest
 import com.github.korurg.database.domain.TitleRecord
+import com.github.korurg.database.domain.TorrentSaveRequest
 import com.github.korurg.feature.jackett.categoryKey
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.torrserver.api.response.TorrentStatus
@@ -10,11 +12,12 @@ import com.github.korurg.feature.torrserver.client.TorrServerClient
 import com.github.korurg.feature.torrserver.domain.AddTorrentResult
 import com.github.korurg.feature.torrserver.domain.InProgress
 import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.pickVideo
 import com.github.korurg.shared.video.VideoQuality
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -37,6 +40,7 @@ class LibraryAddService(
     private val repository: ReleaseTorrentRepository,
     /** Links a just-added release to the title it was picked for. */
     private val linkTitle: suspend (TitleRecord, ReleaseRecord) -> Unit = { _, _ -> },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val pending = InProgress()
 
@@ -71,43 +75,33 @@ class LibraryAddService(
             ?: return AddTorrentResult.Failed("noTorrentLink")
         if (isAdding(link)) return AddTorrentResult.Failed("torrServerAddInProgress")
         pending.add(link)
-        try {
+        return try {
             // Written first: the release is what the user chose, and it survives a
             // failed add so the history is not lost.
             val release = storeRelease(result, link)
             // The card passes its stored title, so the release is linked to it when
             // the add succeeds; a plain search result passes none.
             if (release != null && title != null) {
-                runCatching { linkTitle(title, release) }
+                runCatchingCancellable { linkTitle(title, release) }
                     .onFailure { logger.warn(it) { "database: cannot link release to title" } }
             }
-
-            val added = try {
-                client.add(link, result.title, result.categoryKey(), saveToDb = true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: TorrServerUnavailableException) {
-                logger.warn(e) { "torrserver: unavailable while adding" }
-                return AddTorrentResult.Failed("torrServerUnavailable")
-            } catch (e: Exception) {
-                logger.warn(e) { "torrserver: add failed" }
-                return AddTorrentResult.Failed("torrServerAddFailed")
-            }
-            storeTorrent(release, added)
-
-            val files = try {
-                client.awaitFiles(added.hash)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.warn(e) { "torrserver: metadata wait failed" }
-                null
-            } ?: return AddTorrentResult.NoVideo(added)
-            val video = pick(added, files) ?: return AddTorrentResult.NoVideo(added)
-            return AddTorrentResult.Ready(added, video, client.playUrl(added.hash, video.id))
+            resolveAdded(link, result, release, pick)
         } finally {
             pending.remove(link)
         }
+    }
+
+    private suspend fun resolveAdded(
+        link: String,
+        result: SearchResult,
+        release: ReleaseRecord?,
+        pick: suspend (TorrentStatus, List<TorrentFile>) -> TorrentFile?,
+    ): AddTorrentResult {
+        val added = addTorrent(link, result.title, result.categoryKey()).getOrElse { error ->
+            return failureFor("torrserver: add failed", error)
+        }
+        storeTorrent(release, added)
+        return finish(added, pick)
     }
 
     /**
@@ -123,62 +117,76 @@ class LibraryAddService(
     ): AddTorrentResult {
         if (isAdding(link)) return AddTorrentResult.Failed("torrServerAddInProgress")
         pending.add(link)
-        try {
-            val added = try {
-                client.add(link, title, category = null, saveToDb = true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: TorrServerUnavailableException) {
-                logger.warn(e) { "torrserver: unavailable while adding" }
-                return AddTorrentResult.Failed("torrServerUnavailable")
-            } catch (e: Exception) {
-                logger.warn(e) { "torrserver: add failed" }
-                return AddTorrentResult.Failed("torrServerAddFailed")
+        return try {
+            val added = addTorrent(link, title, null).getOrElse { error ->
+                return failureFor("torrserver: add failed", error)
             }
             storeTorrent(release = null, status = added)
-            val files = try {
-                client.awaitFiles(added.hash)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.warn(e) { "torrserver: metadata wait failed" }
-                null
-            } ?: return AddTorrentResult.NoVideo(added)
-            val video = pick(added, files) ?: return AddTorrentResult.NoVideo(added)
-            return AddTorrentResult.Ready(added, video, client.playUrl(added.hash, video.id))
+            finish(added, pick)
         } finally {
             pending.remove(link)
         }
     }
 
-    private suspend fun storeRelease(result: SearchResult, link: String): ReleaseRecord? = withContext(Dispatchers.IO) {
+    private suspend fun addTorrent(link: String, title: String?, category: String?): Result<TorrentStatus> =
+        runCatchingCancellable { client.add(link, title, category, saveToDb = true) }
+
+    private suspend fun finish(
+        added: TorrentStatus,
+        pick: suspend (TorrentStatus, List<TorrentFile>) -> TorrentFile?,
+    ): AddTorrentResult {
+        val files = runCatchingCancellable { client.awaitFiles(added.hash) }
+            .onFailure { logger.warn(it) { "torrserver: metadata wait failed" } }
+            .getOrNull()
+        val video = files?.let { pick(added, it) }
+        return if (video == null) {
+            AddTorrentResult.NoVideo(added)
+        } else {
+            AddTorrentResult.Ready(added, video, client.playUrl(added.hash, video.id))
+        }
+    }
+
+    private fun failureFor(message: String, error: Throwable): AddTorrentResult =
+        if (error is TorrServerUnavailableException) {
+            logger.warn(error) { "torrserver: unavailable while adding" }
+            AddTorrentResult.Failed("torrServerUnavailable")
+        } else {
+            logger.warn(error) { message }
+            AddTorrentResult.Failed("torrServerAddFailed")
+        }
+
+    private suspend fun storeRelease(result: SearchResult, link: String): ReleaseRecord? = withContext(ioDispatcher) {
         runCatching {
             repository.saveRelease(
-                releaseKey = link,
-                title = result.title.orEmpty(),
-                tracker = result.tracker,
-                category = result.categoryKey(),
-                sizeBytes = result.size,
-                quality = result.quality.takeIf { it != VideoQuality.UNKNOWN },
-                seeders = result.seeders?.toInt(),
-                peers = result.peers?.toInt(),
-                publishedAt = result.publishDate,
-                releaseLink = link,
+                ReleaseSaveRequest(
+                    releaseKey = link,
+                    title = result.title.orEmpty(),
+                    tracker = result.tracker,
+                    category = result.categoryKey(),
+                    sizeBytes = result.size,
+                    quality = result.quality.takeIf { it != VideoQuality.UNKNOWN },
+                    seeders = result.seeders?.toInt(),
+                    peers = result.peers?.toInt(),
+                    publishedAt = result.publishDate,
+                    releaseLink = link,
+                ),
             )
         }
             .onFailure { logger.warn(it) { "database: cannot store release" } }
             .getOrNull()
     }
 
-    private suspend fun storeTorrent(release: ReleaseRecord?, status: TorrentStatus) = withContext(Dispatchers.IO) {
+    private suspend fun storeTorrent(release: ReleaseRecord?, status: TorrentStatus) = withContext(ioDispatcher) {
         runCatching {
             val torrent = repository.saveTorrent(
-                hash = status.hash,
-                title = status.displayTitle,
-                category = status.category.takeIf { it.isNotBlank() },
-                sizeBytes = status.torrentSize.takeIf { it > 0 },
-                poster = status.poster.takeIf { it.isNotBlank() },
-                addedAt = status.timestamp.takeIf { it > 0 },
+                TorrentSaveRequest(
+                    hash = status.hash,
+                    title = status.displayTitle,
+                    category = status.category.takeIf { it.isNotBlank() },
+                    sizeBytes = status.torrentSize.takeIf { it > 0 },
+                    poster = status.poster.takeIf { it.isNotBlank() },
+                    addedAt = status.timestamp.takeIf { it > 0 },
+                ),
             )
             if (release != null) repository.link(release, torrent)
         }.onFailure { logger.warn(it) { "database: cannot store torrent" } }

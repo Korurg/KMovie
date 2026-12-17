@@ -8,24 +8,43 @@ import kotlinx.serialization.Serializable
 /** Torrent status from `POST /torrents` (`state.TorrentStatus` on the server). */
 @Serializable
 data class TorrentStatus(
+    /** Title. */
     val title: String = "",
+    /** Name. */
     val name: String = "",
+    /** Category. */
     val category: String = "",
+    /** Poster. */
     val poster: String = "",
+    /** Hash. */
     val hash: String = "",
+    /** Stat. */
     val stat: Int = 0,
+    /** Stat string. */
     @SerialName("stat_string") val statString: String = "",
+    /** Timestamp. */
     val timestamp: Long = 0,
+    /** Torrent size. */
     @SerialName("torrent_size") val torrentSize: Long = 0,
+    /** Loaded size. */
     @SerialName("loaded_size") val loadedSize: Long = 0,
+    /** Preloaded bytes. */
     @SerialName("preloaded_bytes") val preloadedBytes: Long = 0,
+    /** Preload size. */
     @SerialName("preload_size") val preloadSize: Long = 0,
+    /** Download speed. */
     @SerialName("download_speed") val downloadSpeed: Double = 0.0,
+    /** Upload speed. */
     @SerialName("upload_speed") val uploadSpeed: Double = 0.0,
+    /** Total peers. */
     @SerialName("total_peers") val totalPeers: Int = 0,
+    /** Active peers. */
     @SerialName("active_peers") val activePeers: Int = 0,
+    /** Connected seeders. */
     @SerialName("connected_seeders") val connectedSeeders: Int = 0,
+    /** Bytes written data. */
     @SerialName("bytes_written_data") val bytesWrittenData: Long = 0,
+    /** Bytes read data. */
     @SerialName("bytes_read_data") val bytesReadData: Long = 0,
     /**
      * Free-form field the server uses to keep the file list across an unload.
@@ -33,10 +52,13 @@ data class TorrentStatus(
      * but this holds `{"TorrServer":{"Files":[...]}}` written by `AddTorrentDB`.
      */
     val data: String = "",
+    /** Files. */
     @SerialName("file_stats") val files: List<TorrentFile> = emptyList(),
 ) {
+    /** State. */
     val state: TorrentState get() = TorrentState.of(stat)
 
+    /** Display title. */
     val displayTitle: String get() = title.ifBlank { name }.ifBlank { hash }
 
     /**

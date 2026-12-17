@@ -8,8 +8,14 @@ package com.github.korurg.shared.media
  * and from this enum at the API boundary, and the raw string never travels further
  * than the mapping function.
  */
-enum class MediaType(val apiValue: String) {
+enum class MediaType(
+    /** API value. */
+    val apiValue: String,
+) {
+    /** Movie. */
     MOVIE("movie"),
+
+    /** TV. */
     TV("tv"),
     ;
 

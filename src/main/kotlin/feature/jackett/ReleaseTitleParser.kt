@@ -74,5 +74,7 @@ object ReleaseTitleParser {
         .replace(Regex("""\s{2,}"""), " ")
         .trim()
 
-    private fun isYearOnly(value: String): Boolean = value.length == 4 && value.all { it.isDigit() }
+    private const val YEAR_LENGTH = 4
+
+    private fun isYearOnly(value: String): Boolean = value.length == YEAR_LENGTH && value.all { it.isDigit() }
 }

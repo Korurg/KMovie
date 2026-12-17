@@ -63,76 +63,31 @@ fun VlcSettingsMenu(configurationService: ConfigurationService = koinInject(), l
                 title = localizedText("vlcPath"),
                 description = localizedText("vlcPathDescription"),
             ) {
-                OutlinedTextField(
-                    value = path,
-                    onValueChange = {
+                VlcPathEditor(
+                    state = VlcPathUiState(path, detecting, messageKey, messageDetail),
+                    onPathChange = {
                         path = it
                         messageKey = null
                         messageDetail = null
                         persist(it)
                     },
-                    placeholder = { Text("/usr/bin/vlc") },
-                    singleLine = true,
-                    isError = messageKey == "vlcPathInvalid",
-                    supportingText = if (messageKey == "vlcPathInvalid") {
-                        { Text(localizedText("vlcPathInvalid")) }
-                    } else {
-                        null
+                    onDetect = {
+                        scope.launch {
+                            detecting = true
+                            messageKey = null
+                            messageDetail = null
+                            val found = locator.detect()
+                            detecting = false
+                            if (found != null) {
+                                path = found
+                                persist(found)
+                                messageKey = "vlcPathDetected"
+                            } else {
+                                messageKey = "vlcPathNotFound"
+                            }
+                        }
                     },
-                    modifier = Modifier.fillMaxWidth(),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                detecting = true
-                                messageKey = null
-                                messageDetail = null
-                                val found = locator.detect()
-                                detecting = false
-                                if (found != null) {
-                                    path = found
-                                    persist(found)
-                                    messageKey = "vlcPathDetected"
-                                } else {
-                                    messageKey = "vlcPathNotFound"
-                                }
-                            }
-                        },
-                        enabled = !detecting,
-                    ) {
-                        if (detecting) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            Text(localizedText("vlcDetect"))
-                        }
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    messageKey?.let { key ->
-                        Column {
-                            Text(
-                                text = localizedText(key),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (key == "vlcPathDetected") {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.error
-                                },
-                            )
-                            messageDetail?.let {
-                                Text(
-                                    text = it,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
             }
             SettingsDivider()
             SettingsItem(
@@ -145,6 +100,65 @@ fun VlcSettingsMenu(configurationService: ConfigurationService = koinInject(), l
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun VlcPathEditor(state: VlcPathUiState, onPathChange: (String) -> Unit, onDetect: () -> Unit) {
+    OutlinedTextField(
+        value = state.path,
+        onValueChange = onPathChange,
+        placeholder = { Text("/usr/bin/vlc") },
+        singleLine = true,
+        isError = state.messageKey == "vlcPathInvalid",
+        supportingText = if (state.messageKey == "vlcPathInvalid") {
+            { Text(localizedText("vlcPathInvalid")) }
+        } else {
+            null
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        VlcDetectButton(state.detecting, onDetect)
+        Spacer(Modifier.width(4.dp))
+        state.messageKey?.let { key -> VlcMessage(key, state.messageDetail) }
+    }
+}
+
+@Composable
+private fun VlcDetectButton(detecting: Boolean, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = !detecting) {
+        if (detecting) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        } else {
+            Text(localizedText("vlcDetect"))
+        }
+    }
+}
+
+@Composable
+private fun VlcMessage(key: String, detail: String?) {
+    Column {
+        Text(
+            text = localizedText(key),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (key == "vlcPathDetected") {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.error
+            },
+        )
+        detail?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

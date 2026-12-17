@@ -14,9 +14,10 @@ import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.jackett.domain.SortOption
 import com.github.korurg.feature.jackett.exception.JackettAllUnavailableException
 import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.video.VideoQuality
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +28,7 @@ class SearchService(
     private val connectionsProvider: () -> List<JackettConnection>,
     private val prepare: suspend (JackettConnection) -> PreparedJackett,
     private val fetch: suspend (PreparedJackett, String, List<String>?) -> SearchResults,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     constructor(
         configuration: ConfigurationService,
@@ -37,8 +39,8 @@ class SearchService(
         prepare = { connection ->
             when (connection) {
                 is RemoteJackettInstance -> {
-                    if (connection.url.isBlank() || connection.apiKey.isBlank()) {
-                        throw IllegalStateException("remote Jackett is incomplete")
+                    check(connection.url.isNotBlank() && connection.apiKey.isNotBlank()) {
+                        "remote Jackett is incomplete"
                     }
                     PreparedJackett(connection.url.trimEnd('/'), connection.apiKey)
                 }
@@ -60,7 +62,7 @@ class SearchService(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, Cached>?) = size > 10
     }
     private val pending = mutableMapOf<CacheKey, CompletableDeferred<SearchResults>>()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     suspend fun search(
         query: String,
@@ -80,21 +82,22 @@ class SearchService(
             pending[key] ?: CompletableDeferred<SearchResults>().also { request ->
                 pending[key] = request
                 scope.launch {
-                    try {
-                        val response = fetchWithPriority(connections, key.query)
-                        synchronized(lock) {
-                            if (pending[key] === request) {
-                                pending.remove(key)
-                                cache[key] = Cached(generation, response)
+                    runCatchingCancellable { fetchWithPriority(connections, key.query) }
+                        .onSuccess { response ->
+                            synchronized(lock) {
+                                if (pending[key] === request) {
+                                    pending.remove(key)
+                                    cache[key] = Cached(generation, response)
+                                }
                             }
+                            request.complete(response)
                         }
-                        request.complete(response)
-                    } catch (error: Throwable) {
-                        synchronized(lock) {
-                            if (pending[key] === request) pending.remove(key)
+                        .onFailure { error ->
+                            synchronized(lock) {
+                                if (pending[key] === request) pending.remove(key)
+                            }
+                            request.completeExceptionally(error)
                         }
-                        request.completeExceptionally(error)
-                    }
                 }
             }
         }
@@ -106,14 +109,12 @@ class SearchService(
         var attempted = false
         for (connection in connections) {
             attempted = true
-            try {
+            val outcome = runCatchingCancellable {
                 val prepared = prepare(connection)
-                return fetchWithIndexerPriority(connection, prepared, query)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                lastError = e
+                fetchWithIndexerPriority(connection, prepared, query)
             }
+            if (outcome.isSuccess) return outcome.getOrThrow()
+            lastError = outcome.exceptionOrNull()
         }
         if (!attempted) throw JackettNotConfiguredException()
         throw JackettAllUnavailableException(lastError?.message)
@@ -146,9 +147,16 @@ class SearchService(
     }
 }
 
+private const val CATEGORY_GROUP_DIVISOR = 1000
+private const val CATEGORY_MIN = 1
+private const val CATEGORY_MAX = 8
+private const val QUALITY_RANK_1440 = 3
+private const val QUALITY_RANK_2160 = 4
+
 private fun categoryGroup(value: String): String {
     val number = value.toIntOrNull() ?: return value
-    return if (number / 1000 in 1..8) ((number / 1000) * 1000).toString() else value
+    val group = number / CATEGORY_GROUP_DIVISOR
+    return if (group in CATEGORY_MIN..CATEGORY_MAX) (group * CATEGORY_GROUP_DIVISOR).toString() else value
 }
 
 private fun filter(
@@ -195,6 +203,6 @@ private fun qualityRank(quality: VideoQuality): Int = when (quality) {
     VideoQuality.UNKNOWN -> 0
     VideoQuality.P720 -> 1
     VideoQuality.P1080 -> 2
-    VideoQuality.P1440 -> 3
-    VideoQuality.P2160 -> 4
+    VideoQuality.P1440 -> QUALITY_RANK_1440
+    VideoQuality.P2160 -> QUALITY_RANK_2160
 }

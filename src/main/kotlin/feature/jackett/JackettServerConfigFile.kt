@@ -91,8 +91,13 @@ class JackettServerConfigFile(private val json: Json) {
     }
 
     companion object {
+        /** Default max timeout ms. */
         const val DEFAULT_MAX_TIMEOUT_MS = 55_000
+
+        /** Server config relative path. */
         const val SERVER_CONFIG_RELATIVE_PATH = "Jackett/ServerConfig.json"
+
+        /** Proxy HTTP. */
         const val PROXY_HTTP = JackettProxyConfig.TYPE_HTTP
     }
 }

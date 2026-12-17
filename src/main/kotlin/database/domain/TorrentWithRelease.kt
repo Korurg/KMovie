@@ -7,4 +7,9 @@ package com.github.korurg.database.domain
  * the tracker and quality TorrServer itself does not know. Both sides are records, so
  * neither the link nor the join is repeated per screen and no entity leaks out.
  */
-data class TorrentWithRelease(val torrent: TorrentRecord, val release: ReleaseRecord)
+data class TorrentWithRelease(
+    /** Torrent. */
+    val torrent: TorrentRecord,
+    /** Release. */
+    val release: ReleaseRecord,
+)

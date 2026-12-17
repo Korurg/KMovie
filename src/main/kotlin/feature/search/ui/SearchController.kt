@@ -16,6 +16,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
+internal const val MIN_QUERY_LENGTH = 3
+
 /**
  * The search screen's three pipelines, apart from its layout.
  *
@@ -50,7 +52,7 @@ class SearchController(
         state.resetFilters()
         state.loading = false
         val searchQuery = state.query.trim()
-        if (searchQuery.length < 3) {
+        if (searchQuery.length < MIN_QUERY_LENGTH) {
             onReady("")
             return
         }
@@ -115,7 +117,7 @@ class SearchController(
     suspend fun loadSuggestions() {
         if (!tmdbAvailable || tmdbState.source != SearchSource.TMDB) return
         val query = state.query.trim()
-        if (query.length < 3) {
+        if (query.length < MIN_QUERY_LENGTH) {
             tmdbState.suggestions = emptyList()
             tmdbState.searching = false
             tmdbState.searchError = null

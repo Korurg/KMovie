@@ -31,20 +31,46 @@ class SearchState {
     /** Query the current [response] belongs to. */
     var appliedQuery by mutableStateOf("")
 
+    /** Category. */
     var category by mutableStateOf<String?>(null)
+
+    /** Quality. */
     var quality by mutableStateOf<VideoQuality?>(null)
+
+    /** Voice. */
     var voice by mutableStateOf<String?>(null)
+
+    /** Season. */
     var season by mutableStateOf<Int?>(null)
+
+    /** Sort. */
     var sort by mutableStateOf(SortOption.RECOMMENDED)
+
+    /** Descending. */
     var descending by mutableStateOf(SortOption.RECOMMENDED.defaultDescending)
 
+    /** Response. */
     var response by mutableStateOf(SearchResponse())
+
+    /** Evaluations. */
     var evaluations by mutableStateOf<Map<String, ReleaseEvaluation>>(emptyMap())
+
+    /** Best key. */
     var bestKey by mutableStateOf<String?>(null)
+
+    /** Last profile. */
     var lastProfile by mutableStateOf<RecommendationProfile?>(null)
+
+    /** Whether searched. */
     var searched by mutableStateOf(false)
+
+    /** Whether loading. */
     var loading by mutableStateOf(false)
+
+    /** Error. */
     var error by mutableStateOf<MessageKey?>(null)
+
+    /** Notice. */
     var notice by mutableStateOf<MessageKey?>(null)
 
     /** Scroll position of the result list, kept across screen switches. */
@@ -59,6 +85,7 @@ class SearchState {
     /** Identifies the last executed search; `null` means nothing ran yet. */
     var lastRunKey by mutableStateOf<RunKey?>(null)
 
+    /** Whether any filter differs from its default. */
     val hasFilters: Boolean
         get() = category != null ||
             quality != null ||

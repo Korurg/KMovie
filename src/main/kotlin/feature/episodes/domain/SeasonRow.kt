@@ -8,12 +8,17 @@ package com.github.korurg.feature.episodes.domain
  * Without TMDB the two are equal and the count is simply the number of files found.
  */
 data class SeasonRow(
+    /** Season. */
     val season: Int,
+    /** Name. */
     val name: String?,
+    /** Air year. */
     val airYear: Int?,
+    /** Episodes. */
     val episodes: List<EpisodeRow>,
     val knownEpisodes: Int,
     val availableEpisodes: Int,
 ) {
+    /** Watched episodes. */
     val watchedEpisodes: Int get() = episodes.count { it.progress?.watchedToEnd == true }
 }

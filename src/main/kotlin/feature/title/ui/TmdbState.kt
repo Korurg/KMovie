@@ -26,8 +26,13 @@ class TmdbState {
     /** Query the current [suggestions] belong to. */
     var appliedQuery by mutableStateOf("")
 
+    /** Suggestions. */
     var suggestions by mutableStateOf<List<TmdbTitle>>(emptyList())
+
+    /** Whether searching. */
     var searching by mutableStateOf(false)
+
+    /** Search error. */
     var searchError by mutableStateOf<MessageKey?>(null)
 
     /** Suggestion under the cursor, shown by the preview panel; `null` before any. */
@@ -38,8 +43,14 @@ class TmdbState {
 
     /** Home screen: popular films and series, loaded once per session. */
     var popularMovies by mutableStateOf<List<TmdbTitle>>(emptyList())
+
+    /** Popular series. */
     var popularSeries by mutableStateOf<List<TmdbTitle>>(emptyList())
+
+    /** Popular loading. */
     var popularLoading by mutableStateOf(false)
+
+    /** Popular error. */
     var popularError by mutableStateOf<MessageKey?>(null)
 
     /** Language the loaded popular rails belong to; `null` before the first load. */
@@ -47,7 +58,11 @@ class TmdbState {
 
     /** Scroll position of the popular rails, kept across navigation. */
     val moviesListState = LazyListState()
+
+    /** Series list state. */
     val seriesListState = LazyListState()
+
+    /** Suggestions list state. */
     val suggestionsListState = LazyListState()
 }
 

@@ -14,11 +14,16 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class ProxyServer(
+    /** Identifier. */
     val id: String,
+    /** Label. */
     val label: String = "",
     val type: String = TYPE_HTTP,
+    /** Host. */
     val host: String,
+    /** Port. */
     val port: Int,
+    /** Username. */
     val username: String = "",
     val password: String = "",
     /** Switched off keeps the entry and its settings but takes it out of rotation. */
@@ -32,7 +37,10 @@ data class ProxyServer(
         get() = label.takeIf { it.isNotBlank() } ?: "$host:$port"
 
     companion object {
+        /** Type HTTP. */
         const val TYPE_HTTP = "HTTP"
+
+        /** Type socks5. */
         const val TYPE_SOCKS5 = "SOCKS5"
 
         /** Proxy schemes the client engine can actually use. */

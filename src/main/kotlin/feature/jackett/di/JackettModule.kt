@@ -3,6 +3,7 @@ package com.github.korurg.feature.jackett.di
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.feature.docker.DockerCli
 import com.github.korurg.feature.jackett.FlareSolverrClient
+import com.github.korurg.feature.jackett.JackettDockerClients
 import com.github.korurg.feature.jackett.JackettDockerService
 import com.github.korurg.feature.jackett.JackettNativeClient
 import com.github.korurg.feature.jackett.JackettServerConfigFile
@@ -17,9 +18,11 @@ fun jackettModule() = module {
         JackettDockerService(
             docker = get<DockerCli>(),
             configuration = get<ConfigurationService>(),
-            nativeClient = get(),
-            flareSolverrClient = get(),
-            serverConfigFile = get(),
+            clients = JackettDockerClients(
+                nativeClient = get(),
+                flareSolverrClient = get(),
+                serverConfigFile = get(),
+            ),
             scope = get(),
         )
     }

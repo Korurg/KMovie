@@ -19,9 +19,16 @@ data class RecommendationConfig(
     val preferredQuality: VideoQuality? = null,
 ) {
     companion object {
+        /** Default download speed mbps. */
         const val DEFAULT_DOWNLOAD_SPEED_MBPS = 70
+
+        /** Min download speed mbps. */
         const val MIN_DOWNLOAD_SPEED_MBPS = 1
+
+        /** Max download speed mbps. */
         const val MAX_DOWNLOAD_SPEED_MBPS = 10_000
+
+        /** Default speed test URL. */
         const val DEFAULT_SPEED_TEST_URL = "https://speed.cloudflare.com/__down?bytes=50000000"
     }
 }

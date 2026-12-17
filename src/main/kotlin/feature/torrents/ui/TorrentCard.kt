@@ -50,7 +50,12 @@ import com.github.korurg.ui.formatSize
 import com.github.korurg.ui.formatSpeed
 import com.github.korurg.ui.localizedText
 import com.github.korurg.ui.theme.CardColor
+import com.github.korurg.ui.theme.PosterPlaceholderEnd
+import com.github.korurg.ui.theme.PosterPlaceholderStart
 import com.github.korurg.ui.theme.SuccessColor
+
+private const val HASH_PREFIX_LENGTH = 8
+private const val HASH_SUFFIX_LENGTH = 4
 
 /**
  * One torrent in the list, laid out like the mockup: a poster badge, title and
@@ -63,31 +68,20 @@ import com.github.korurg.ui.theme.SuccessColor
  * [tracker] and [quality] come from the database: TorrServer does not report them.
  */
 @Composable
-fun TorrentCard(
-    torrent: TorrentStatus,
-    expanded: Boolean,
-    tracker: String? = null,
-    quality: String? = null,
-    addedAgo: String? = null,
-    onToggle: () -> Unit,
-    onRemove: () -> Unit,
-    onDrop: () -> Unit,
-    progressByPath: Map<String, Int> = emptyMap(),
-    onPlay: (TorrentFile) -> Unit = {},
-) {
+fun TorrentCard(torrent: TorrentStatus, state: TorrentCardUiState, actions: TorrentCardActions) {
     Surface(
         color = CardColor,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = actions.onToggle),
     ) {
         Column(
             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            TorrentCardHeader(torrent, quality, tracker, addedAgo)
+            TorrentCardHeader(torrent, state.quality, state.tracker, state.addedAgo)
             TorrentProgress(torrent)
-            TorrentCardActions(torrent, expanded, onToggle, onRemove, onDrop)
-            if (expanded) QueuedFiles(torrent, progressByPath, onPlay)
+            TorrentCardActionsRow(torrent, state.expanded, actions.onToggle, actions.onRemove, actions.onDrop)
+            if (state.expanded) QueuedFiles(torrent, state.progressByPath, actions.onPlay)
         }
     }
 }
@@ -109,7 +103,9 @@ private fun TorrentCardHeader(torrent: TorrentStatus, quality: String?, tracker:
                     append(" · ")
                     append(formatSize(torrent.torrentSize))
                     append(" · ")
-                    append(torrent.hash.take(8)).append('…').append(torrent.hash.takeLast(4))
+                    append(torrent.hash.take(HASH_PREFIX_LENGTH))
+                        .append('…')
+                        .append(torrent.hash.takeLast(HASH_SUFFIX_LENGTH))
                     if (addedAgo != null) {
                         append(" · ")
                         append(addedAgo)
@@ -146,7 +142,7 @@ private fun PosterBadge(quality: String?) {
         modifier = Modifier
             .size(width = 32.dp, height = 42.dp)
             .background(
-                brush = Brush.linearGradient(listOf(Color(0xFF33536A), Color(0xFF1E3040))),
+                brush = Brush.linearGradient(listOf(PosterPlaceholderStart, PosterPlaceholderEnd)),
                 shape = RoundedCornerShape(5.dp),
             ),
         contentAlignment = Alignment.BottomCenter,
@@ -209,7 +205,7 @@ private fun progressCaption(torrent: TorrentStatus, progress: Float): String {
 }
 
 @Composable
-private fun TorrentCardActions(
+private fun TorrentCardActionsRow(
     torrent: TorrentStatus,
     expanded: Boolean,
     onToggle: () -> Unit,

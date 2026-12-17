@@ -1,6 +1,8 @@
 package com.github.korurg.database
 
 import com.github.korurg.database.domain.EpisodeKey
+import com.github.korurg.database.domain.EpisodeTextUpdate
+import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.feature.episodes.EpisodeFileMapper
 import com.github.korurg.feature.episodes.SeriesBlockBuilder
@@ -74,21 +76,27 @@ class EpisodeNamesTest {
     }
 
     private fun createSeries(): Long = titles.saveTitle(
-        mediaType = MediaType.TV,
-        tmdbId = 95396,
-        translation = TitleTranslation(Language.RU, "Разделение", "Severance", null),
-        posterPath = null,
-        backdropPath = null,
-        releaseYear = 2022,
-        voteAverage = 8.7,
+        TitleSaveRequest(
+            mediaType = MediaType.TV,
+            tmdbId = 95396,
+            translation = TitleTranslation(Language.RU, "Разделение", "Severance", null),
+            posterPath = null,
+            backdropPath = null,
+            releaseYear = 2022,
+            voteAverage = 8.7,
+        ),
     ).id
 
     @Test
     fun `a stored name is shown for an episode no file holds`() = runBlocking {
         val titleId = createSeries()
         val rows = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1), EpisodeKey(1, 2)))
-        episodes.saveText(rows[0].id, Language.RU, "Доброе утро, мисс Кобел", null, "2022-02-18", 57)
-        episodes.saveText(rows[1].id, Language.RU, "Половина времени", null, "2022-02-25", 53)
+        episodes.saveText(
+            EpisodeTextUpdate(rows[0].id, Language.RU, "Доброе утро, мисс Кобел", null, "2022-02-18", 57),
+        )
+        episodes.saveText(
+            EpisodeTextUpdate(rows[1].id, Language.RU, "Половина времени", null, "2022-02-25", 53),
+        )
 
         val block = service.seriesBlock(
             titleId = titleId,
@@ -111,8 +119,12 @@ class EpisodeNamesTest {
         val titleId = createSeries()
         val row = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1))).single()
 
-        episodes.saveText(row.id, Language.RU, "Доброе утро, мисс Кобел", null, null, 57)
-        episodes.saveText(row.id, Language.EN, "Good News About Hell", null, null, 57)
+        episodes.saveText(
+            EpisodeTextUpdate(row.id, Language.RU, "Доброе утро, мисс Кобел", null, null, 57),
+        )
+        episodes.saveText(
+            EpisodeTextUpdate(row.id, Language.EN, "Good News About Hell", null, null, 57),
+        )
 
         assertEquals("Доброе утро, мисс Кобел", episodes.texts(listOf(row.id), Language.RU)[row.id]?.name)
         assertEquals("Good News About Hell", episodes.texts(listOf(row.id), Language.EN)[row.id]?.name)

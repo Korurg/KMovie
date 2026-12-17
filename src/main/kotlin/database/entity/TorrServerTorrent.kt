@@ -21,6 +21,7 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "torrserver_torrent")
 interface TorrServerTorrent {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
@@ -31,14 +32,18 @@ interface TorrServerTorrent {
 
     val title: String
 
+    /** Category. */
     val category: String?
 
+    /** Size bytes. */
     val sizeBytes: Long?
 
+    /** Poster. */
     val poster: String?
 
     /** `timestamp` the server reports for the torrent. */
     val addedAt: Long?
 
+    /** Created at. */
     val createdAt: Long
 }

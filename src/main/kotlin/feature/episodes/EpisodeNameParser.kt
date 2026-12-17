@@ -72,55 +72,59 @@ object EpisodeNameParser {
     fun parse(path: String, fallbackSeason: Int? = null): ParsedEpisode {
         val name = path.substringAfterLast('/').substringBeforeLast('.')
         val seasonFromPath = seasonFromFolder(path)
-
-        seasonEpisode.find(name)?.let { match ->
-            val season = match.groupValues[1].toIntOrNull().orNullIfValidSeason()
-            if (season == null) {
-                // `S99E03` is a marker, but 99 is not a season: fall through to the
-                // folder-derived season instead of trusting the marker.
-                return ParsedEpisode(seasonFromPath ?: fallbackSeason, null, null)
-            }
-            // An episode number that is out of range is not an episode: the file is
-            // left unmapped instead of being folded into the season pack.
-            val episode = match.groupValues[2].toIntOrNull().orNullIfValidEpisode()
-                ?: return ParsedEpisode(null, null, null)
-            val end = match.groupValues[3].toIntOrNull().orNullIfValidEpisode()
-            return ParsedEpisode(
-                season = season,
-                episode = episode,
-                episodeEnd = end?.takeIf { it > episode && it - episode <= MAX_RANGE },
-            )
-        }
-
-        crossEpisode.find(name)?.let { match ->
-            val season = match.groupValues[1].toIntOrNull()
-            val episode = match.groupValues[2].toIntOrNull()
-            // `1920x1080` cannot reach here with a valid season: the first group is
-            // capped at two digits, so the resolution is filtered by the guards.
-            if (season != null && episode != null && season.isValidSeason() && episode.isValidEpisode()) {
-                return ParsedEpisode(season = season, episode = episode, episodeEnd = null)
-            }
-        }
-
-        releaseIndex.find(name)?.let { match ->
-            val season = match.groupValues[1].toIntOrNull()
-            val episode = match.groupValues[2].toIntOrNull()
-            if (season != null && episode != null && season.isValidSeason() && episode.isValidEpisode()) {
-                return ParsedEpisode(season = season, episode = episode, episodeEnd = null)
-            }
-        }
-
-        bareNumber.matchEntire(name)?.let { match ->
-            val episode = match.groupValues[1].toIntOrNull()
-            val season = fallbackSeason ?: seasonFromPath
-            if (episode != null && episode.isValidEpisode() && season != null) {
-                return ParsedEpisode(season = season, episode = episode, episodeEnd = null)
-            }
-        }
-
+        val seasonEpisode = parseSeasonEpisode(name, seasonFromPath, fallbackSeason)
+        if (seasonEpisode != null) return seasonEpisode
+        val numbered = parseNumbered(name, fallbackSeason ?: seasonFromPath)
+        if (numbered != null) return numbered
         // A season with no episode number: the file (or the folder) covers the season.
         val season = seasonFromPath ?: seasonToken.find(name)?.groupValues?.get(1)?.toIntOrNull()
         return ParsedEpisode(season = season.orNullIfValidSeason(), episode = null, episodeEnd = null)
+    }
+
+    private fun parseSeasonEpisode(name: String, seasonFromPath: Int?, fallbackSeason: Int?): ParsedEpisode? {
+        val match = seasonEpisode.find(name) ?: return null
+        val season = match.groupValues[1].toIntOrNull().orNullIfValidSeason()
+        return if (season == null) {
+            // `S99E03` is a marker, but 99 is not a season: fall through to the
+            // folder-derived season instead of trusting the marker.
+            ParsedEpisode(seasonFromPath ?: fallbackSeason, null, null)
+        } else {
+            // An episode number that is out of range is not an episode: the file is
+            // left unmapped instead of being folded into the season pack.
+            val episode = match.groupValues[2].toIntOrNull().orNullIfValidEpisode()
+            if (episode == null) {
+                ParsedEpisode(null, null, null)
+            } else {
+                val end = match.groupValues[3].toIntOrNull().orNullIfValidEpisode()
+                ParsedEpisode(
+                    season = season,
+                    episode = episode,
+                    episodeEnd = end?.takeIf { it > episode && it - episode <= MAX_RANGE },
+                )
+            }
+        }
+    }
+
+    private fun parseNumbered(name: String, knownSeason: Int?): ParsedEpisode? {
+        // `1920x1080` cannot reach here with a valid season: the first group is
+        // capped at two digits, so the resolution is filtered by the guards.
+        val pair = crossEpisode.find(name)?.let(::validPair)
+            ?: releaseIndex.find(name)?.let(::validPair)
+        if (pair != null) {
+            return ParsedEpisode(season = pair.first, episode = pair.second, episodeEnd = null)
+        }
+        val episode = bareNumber.matchEntire(name)?.groupValues?.get(1)?.toIntOrNull()
+        return if (episode != null && episode.isValidEpisode() && knownSeason != null) {
+            ParsedEpisode(season = knownSeason, episode = episode, episodeEnd = null)
+        } else {
+            null
+        }
+    }
+
+    private fun validPair(match: MatchResult): Pair<Int, Int>? {
+        val season = match.groupValues[1].toIntOrNull()?.takeIf { it.isValidSeason() }
+        val episode = match.groupValues[2].toIntOrNull()?.takeIf { it.isValidEpisode() }
+        return if (season != null && episode != null) season to episode else null
     }
 
     /**

@@ -149,6 +149,7 @@ class RouteLearningStore(
         /** How long a learned route is trusted; long enough to pay off, short enough to notice a change. */
         const val TTL_MILLIS = 15L * 60 * 1000
 
+        /** State file name. */
         const val STATE_FILE_NAME = "proxy-route.json"
     }
 }

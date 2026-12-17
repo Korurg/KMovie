@@ -2,6 +2,7 @@ package com.github.korurg.feature.episodes
 
 import com.github.korurg.database.EpisodeRepository
 import com.github.korurg.database.domain.EpisodeKey
+import com.github.korurg.database.domain.EpisodeTextUpdate
 import com.github.korurg.feature.episodes.domain.EpisodeRef
 import com.github.korurg.feature.episodes.domain.TitleCard
 import com.github.korurg.feature.episodes.domain.TitleEpisodes
@@ -12,6 +13,7 @@ import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.torrent.TorrentFile
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -29,6 +31,7 @@ class EpisodeCatalog(
     private val episodes: EpisodeRepository,
     private val torrentEpisodes: TorrentEpisodeService,
     private val tmdb: TmdbService,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val language: () -> Language,
 ) {
     /** The file the Watch button of a series starts, or `null` when the parser cannot tell. */
@@ -37,7 +40,7 @@ class EpisodeCatalog(
         torrentHash: String,
         files: List<TorrentFile>,
         continued: EpisodeRef?,
-    ): TorrentFile? = withContext(Dispatchers.IO) {
+    ): TorrentFile? = withContext(ioDispatcher) {
         runCatchingCancellable { torrentEpisodes.startFile(titleId, torrentHash, files, continued) }.getOrNull()
     }
 
@@ -53,7 +56,7 @@ class EpisodeCatalog(
         details: TmdbTitleDetails?,
         filesByHash: Map<String, List<TorrentFile>>,
         resumeFile: TitleCard.ResumeFile? = null,
-    ): TitleEpisodes = withContext(Dispatchers.IO) {
+    ): TitleEpisodes = withContext(ioDispatcher) {
         filesByHash.forEach { (hash, files) ->
             runCatchingCancellable { torrentEpisodes.mapFiles(titleId, hash, files) }
         }
@@ -74,7 +77,7 @@ class EpisodeCatalog(
      * the translations are read once for the whole title: reading them per season and
      * per episode id was a query per episode.
      */
-    suspend fun fillNames(titleId: Long, details: TmdbTitleDetails?): Unit = withContext(Dispatchers.IO) {
+    suspend fun fillNames(titleId: Long, details: TmdbTitleDetails?): Unit = withContext(ioDispatcher) {
         val type = details?.type ?: return@withContext
         if (type != MediaType.TV) return@withContext
         val tmdbId = details.id
@@ -109,13 +112,15 @@ class EpisodeCatalog(
             fetched.forEach { episode ->
                 val row = saved[episode.episodeNumber] ?: return@forEach
                 episodes.saveText(
-                    episodeId = row.id,
-                    language = language,
-                    name = episode.name,
-                    overview = episode.overview,
-                    airDate = episode.airDate,
-                    runtimeMinutes = episode.runtimeMinutes,
-                    stillPath = episode.stillPath,
+                    EpisodeTextUpdate(
+                        episodeId = row.id,
+                        language = language,
+                        name = episode.name,
+                        overview = episode.overview,
+                        airDate = episode.airDate,
+                        runtimeMinutes = episode.runtimeMinutes,
+                        stillPath = episode.stillPath,
+                    ),
                 )
             }
         }

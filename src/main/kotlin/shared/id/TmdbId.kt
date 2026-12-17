@@ -11,7 +11,10 @@ import kotlinx.serialization.Serializable
  */
 @JvmInline
 @Serializable
-value class TmdbId(val value: Long) {
+value class TmdbId(
+    /** Value. */
+    val value: Long,
+) {
     companion object {
         fun of(value: Long): TmdbId = TmdbId(value)
     }

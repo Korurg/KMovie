@@ -27,17 +27,17 @@ fun databaseModule(
 ) = module {
     single(createdAtStart = true) {
         // The database lives under the configured data root, next to the caches.
-        val databasePath = databasePath(get())
-        databasePath.toAbsolutePath().parent?.let(Files::createDirectories)
+        val resolvedPath = databasePath(get())
+        resolvedPath.toAbsolutePath().parent?.let(Files::createDirectories)
         val dataSource = HikariDataSource(
             HikariConfig().apply {
-                jdbcUrl = "jdbc:sqlite:${databasePath.toAbsolutePath()}"
+                jdbcUrl = "jdbc:sqlite:${resolvedPath.toAbsolutePath()}"
                 maximumPoolSize = 1
                 connectionInitSql = "PRAGMA foreign_keys = ON"
                 addDataSourceProperty("busy_timeout", "5000")
             },
         )
-        try {
+        runCatching {
             dataSource.connection.use { connection ->
                 val database = DatabaseFactory.getInstance()
                     .findCorrectDatabaseImplementation(JdbcConnection(connection))
@@ -46,10 +46,7 @@ fun databaseModule(
                 }
             }
             dataSource
-        } catch (error: Throwable) {
-            dataSource.close()
-            throw error
-        }
+        }.onFailure { dataSource.close() }.getOrThrow()
     } onClose { it?.close() }
 
     single<KSqlClient> {

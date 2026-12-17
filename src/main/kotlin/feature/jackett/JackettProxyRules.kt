@@ -5,6 +5,7 @@ import com.github.korurg.feature.jackett.domain.JackettProxyConfig
 
 /** Maps a configured proxy to what a Jackett container can actually reach. */
 object JackettProxyRules {
+    /** Host gateway. */
     const val HOST_GATEWAY = "host.docker.internal"
 
     /** On Linux the host namespace lets the container reach a proxy bound to host loopback. */

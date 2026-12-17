@@ -2,7 +2,6 @@ package com.github.korurg.feature.jackett.ui
 
 import com.github.korurg.configuration.model.DockerJackettConnection
 import com.github.korurg.configuration.model.FlareSolverrConfig
-import com.github.korurg.configuration.model.IndexerPriorityConfig
 import com.github.korurg.configuration.model.JackettConfig
 import com.github.korurg.configuration.model.JackettConnection
 import com.github.korurg.configuration.model.RemoteJackettInstance
@@ -81,50 +80,5 @@ object JackettConnections {
         return previous.useProxy != next.useProxy ||
             previous.proxyServerId != next.proxyServerId ||
             previous.flareSolverr != next.flareSolverr
-    }
-
-    fun withIndexerPriority(connection: JackettConnection, priority: IndexerPriorityConfig): JackettConnection =
-        when (connection) {
-            is RemoteJackettInstance -> connection.copy(indexerPriority = priority)
-            is DockerJackettConnection -> connection.copy(indexerPriority = priority)
-        }
-
-    /** Keeps the user's saved order and appends newly discovered indexers at the end. */
-    fun mergeIndexerOrder(existing: List<String>, availableIds: List<String>): List<String> {
-        val available = availableIds.distinct()
-        val kept = existing.filter { it in available }.distinct()
-        return kept + available.filterNot { it in kept }
-    }
-
-    fun moveIndexerUp(order: List<String>, id: String): List<String> {
-        val index = order.indexOf(id)
-        if (index <= 0) return order
-        return order.toMutableList().apply { add(index - 1, removeAt(index)) }
-    }
-
-    fun moveIndexerDown(order: List<String>, id: String): List<String> {
-        val index = order.indexOf(id)
-        if (index < 0 || index >= order.lastIndex) return order
-        return order.toMutableList().apply { add(index + 1, removeAt(index)) }
-    }
-
-    fun moveIndexerToFirst(order: List<String>, id: String): List<String> = moveIndexerTo(order, id, 0)
-
-    fun moveIndexerToLast(order: List<String>, id: String): List<String> = moveIndexerTo(order, id, order.lastIndex)
-
-    fun moveIndexerTo(order: List<String>, id: String, targetIndex: Int): List<String> {
-        val index = order.indexOf(id)
-        if (index < 0 || order.isEmpty()) return order
-        val target = targetIndex.coerceIn(0, order.lastIndex)
-        if (index == target) return order
-        return order.toMutableList().apply { add(target, removeAt(index)) }
-    }
-
-    fun moveTo(connections: List<JackettConnection>, id: String, targetIndex: Int): List<JackettConnection> {
-        val index = connections.indexOfFirst { it.id == id }
-        if (index < 0 || connections.isEmpty()) return connections
-        val target = targetIndex.coerceIn(0, connections.lastIndex)
-        if (index == target) return connections
-        return connections.toMutableList().apply { add(target, removeAt(index)) }
     }
 }

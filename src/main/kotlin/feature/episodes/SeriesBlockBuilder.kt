@@ -14,6 +14,7 @@ import com.github.korurg.feature.episodes.domain.TitleEpisodes
 import com.github.korurg.feature.tmdb.domain.TmdbSeason
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.torrent.TorrentFile
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -25,7 +26,11 @@ import kotlinx.coroutines.withContext
  * [filesByHash] maps every torrent of the title to its video files, which is how a file
  * is found for an episode before anything was ever played.
  */
-class SeriesBlockBuilder(private val episodes: EpisodeRepository, private val progress: WatchProgressRepository) {
+class SeriesBlockBuilder(
+    private val episodes: EpisodeRepository,
+    private val progress: WatchProgressRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
 
     suspend fun build(
         titleId: Long,
@@ -33,7 +38,28 @@ class SeriesBlockBuilder(private val episodes: EpisodeRepository, private val pr
         filesByHash: Map<String, List<TorrentFile>>,
         language: Language,
         resumeFile: TitleCard.ResumeFile? = null,
-    ): TitleEpisodes = withContext(Dispatchers.IO) {
+    ): TitleEpisodes = withContext(ioDispatcher) {
+        val data = loadData(titleId, catalog, filesByHash, language)
+        // The file the card was opened from: the episode it names is listed even when
+        // no torrent holds it yet, so a season is never empty just because the release
+        // was not downloaded.
+        val resumeEpisode = resumeFile?.let { resumeRow(it, data.rows, data.progressByEpisode) }
+        val withResume = addResumeSeason(buildFileSeasons(data), resumeEpisode, catalog)
+        val merged = mergeCatalog(withResume, data)
+        val ordered = merged.sortedBy { it.season }
+        TitleEpisodes(
+            seasons = ordered,
+            continueWatching = continueRow(ordered),
+            upNext = nextRow(ordered),
+        )
+    }
+
+    private fun loadData(
+        titleId: Long,
+        catalog: List<TmdbSeason>,
+        filesByHash: Map<String, List<TorrentFile>>,
+        language: Language,
+    ): SeriesBlockData {
         val rows = runCatching { episodes.episodesOf(titleId) }.getOrDefault(emptyList())
         val mappings = runCatching { episodes.fileMappings(filesByHash.keys) }.getOrDefault(emptyMap())
         val progressByEpisode = runCatching {
@@ -41,26 +67,18 @@ class SeriesBlockBuilder(private val episodes: EpisodeRepository, private val pr
         }.getOrDefault(emptyMap())
         val texts = runCatching { episodes.texts(rows.map { it.id }, language) }
             .getOrDefault(emptyMap())
-        // A catalog episode the mapping has not reached yet can still be described:
-        // the name lives on its own row, and the block finds it by season and number.
-        val textByRef = rows.mapNotNull { row ->
-            texts[row.id]?.let { text -> (row.seasonNumber to row.episodeNumber) to text }
-        }.toMap()
+        return SeriesBlockData(rows, catalog, mappings, filesByHash, progressByEpisode, texts)
+    }
 
+    private fun buildFileSeasons(data: SeriesBlockData): List<SeasonRow> {
         // File per episode: the largest video of the tournament wins, and a file that
         // was watched already is preferred over a file that was not.
-        val fileByEpisode = bestFiles(mappings, filesByHash, progressByEpisode)
-
-        // The file the card was opened from: the episode it names is listed even when
-        // no torrent holds it yet, so a season is never empty just because the release
-        // was not downloaded.
-        val resumeEpisode = resumeFile?.let { resumeRow(it, rows, progressByEpisode) }
-
-        val fromFiles = rows.groupBy { it.seasonNumber }.map { (season, seasonRows) ->
+        val fileByEpisode = bestFiles(data.mappings, data.filesByHash, data.progressByEpisode)
+        return data.rows.groupBy { it.seasonNumber }.map { (season, seasonRows) ->
             val episodes = seasonRows.map { row ->
                 val ref = EpisodeRef(row.seasonNumber, row.episodeNumber, row.episodeEndNumber)
                 val file = fileByEpisode[row.id]
-                val text = texts[row.id]
+                val text = data.texts[row.id]
                 EpisodeRow(
                     ref = ref,
                     name = text?.name,
@@ -69,62 +87,67 @@ class SeriesBlockBuilder(private val episodes: EpisodeRepository, private val pr
                     stillPath = text?.stillPath,
                     filePath = file?.path,
                     fileIndex = file?.id ?: 0,
-                    torrentHash = file?.let { hashByFilePath(file, mappings) },
-                    progress = progressByEpisode[row.id]?.firstOrNull()?.toEpisodeProgress(),
+                    torrentHash = file?.let { hashByFilePath(it, data.mappings) },
+                    progress = data.progressByEpisode[row.id]?.firstOrNull()?.toEpisodeProgress(),
                 )
             }
+            val catalogSeason = data.catalog.firstOrNull { it.seasonNumber == season }
             SeasonRow(
                 season = season,
-                name = catalog.firstOrNull { it.seasonNumber == season }?.name,
-                airYear = catalog.firstOrNull { it.seasonNumber == season }?.airYear,
+                name = catalogSeason?.name,
+                airYear = catalogSeason?.airYear,
                 episodes = episodes,
-                knownEpisodes = catalog.firstOrNull { it.seasonNumber == season }?.episodeCount
-                    ?: episodes.count { it.ref.episode != null },
+                knownEpisodes = catalogSeason?.episodeCount ?: episodes.count { it.ref.episode != null },
                 availableEpisodes = episodes.count { it.available },
             )
         }
+    }
 
+    private fun addResumeSeason(
+        seasons: List<SeasonRow>,
+        resumeEpisode: EpisodeRow?,
+        catalog: List<TmdbSeason>,
+    ): List<SeasonRow> {
+        if (resumeEpisode == null) return seasons
+        val withResume = seasons.toMutableList()
+        val seasonRows = withResume.firstOrNull { it.season == resumeEpisode.ref.season }
+        val updated = if (seasonRows != null) {
+            seasonRows.copy(
+                episodes = (seasonRows.episodes + resumeEpisode)
+                    .distinctBy { it.ref }
+                    .sortedBy { it.ref.episode ?: 0 },
+            )
+        } else {
+            val catalogSeason = catalog.firstOrNull { it.seasonNumber == resumeEpisode.ref.season }
+            SeasonRow(
+                season = resumeEpisode.ref.season,
+                name = catalogSeason?.name,
+                airYear = catalogSeason?.airYear,
+                episodes = listOf(resumeEpisode),
+                knownEpisodes = 1,
+                availableEpisodes = 0,
+            )
+        }
+        withResume.removeAll { it.season == resumeEpisode.ref.season }
+        withResume += updated
+        return withResume
+    }
+
+    private fun mergeCatalog(withResume: List<SeasonRow>, data: SeriesBlockData): List<SeasonRow> {
+        // A catalog episode the mapping has not reached yet can still be described:
+        // the name lives on its own row, and the block finds it by season and number.
+        val textByRef = data.rows.mapNotNull { row ->
+            data.texts[row.id]?.let { text -> (row.seasonNumber to row.episodeNumber) to text }
+        }.toMap()
+        val fileSeasons = withResume.associateBy { it.season }
         // A catalog season with no files is still a season: it says what is missing, and
         // every episode the catalog knows is listed without a play button.
-        val withResume = fromFiles.toMutableList()
-        if (resumeEpisode != null) {
-            val seasonRows = withResume.firstOrNull { it.season == resumeEpisode.ref.season }
-            val updated = if (seasonRows != null) {
-                seasonRows.copy(
-                    episodes = (seasonRows.episodes + resumeEpisode)
-                        .distinctBy { it.ref }
-                        .sortedBy { it.ref.episode ?: 0 },
-                )
-            } else {
-                SeasonRow(
-                    season = resumeEpisode.ref.season,
-                    name = catalog.firstOrNull { it.seasonNumber == resumeEpisode.ref.season }?.name,
-                    airYear = catalog.firstOrNull { it.seasonNumber == resumeEpisode.ref.season }?.airYear,
-                    episodes = listOf(resumeEpisode),
-                    knownEpisodes = 1,
-                    availableEpisodes = 0,
-                )
-            }
-            withResume.removeAll { it.season == resumeEpisode.ref.season }
-            withResume += updated
-        }
-        val fileSeasons = withResume.associateBy { it.season }
-        val merged = catalog.filter { it.episodeCount > 0 }.map { season ->
+        val catalogSeasons = data.catalog.filter { it.episodeCount > 0 }.map { season ->
             val files = fileSeasons[season.seasonNumber]
             val known = (1..season.episodeCount).map { number ->
                 val ref = EpisodeRef(season.seasonNumber, number)
                 files?.episodes?.firstOrNull { it.ref == ref }
-                    ?: EpisodeRow(
-                        ref = ref,
-                        name = textByRef[season.seasonNumber to number]?.name,
-                        airDate = textByRef[season.seasonNumber to number]?.airDate,
-                        runtimeMinutes = textByRef[season.seasonNumber to number]?.runtimeMinutes,
-                        stillPath = textByRef[season.seasonNumber to number]?.stillPath,
-                        filePath = null,
-                        fileIndex = 0,
-                        torrentHash = null,
-                        progress = null,
-                    )
+                    ?: catalogEpisodeRow(season.seasonNumber, number, textByRef)
             }
             // Files the catalog did not name (a special, an extra, a split) are kept
             // after the numbered ones instead of being dropped. EpisodeRecord 0 is one of
@@ -144,14 +167,8 @@ class SeriesBlockBuilder(private val episodes: EpisodeRepository, private val pr
                 knownEpisodes = season.episodeCount,
                 availableEpisodes = episodes.count { it.available },
             )
-        } + withResume.filter { row -> catalog.none { it.seasonNumber == row.season } }
-
-        val ordered = merged.sortedBy { it.season }
-        TitleEpisodes(
-            seasons = ordered,
-            continueWatching = continueRow(ordered),
-            upNext = nextRow(ordered),
-        )
+        }
+        return catalogSeasons + withResume.filter { row -> data.catalog.none { it.seasonNumber == row.season } }
     }
 
     /**

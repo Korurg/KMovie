@@ -7,14 +7,13 @@ import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.TorrentCleanupService
 import com.github.korurg.feature.torrserver.TorrentsController
 import com.github.korurg.feature.torrserver.client.TorrServerClient
+import com.github.korurg.shared.coroutines.AppCoroutineScope
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import org.koin.dsl.module
 
 /** The TorrServer container and the list screen that polls it. */
 fun torrServerModule() = module {
-    single { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    single<CoroutineScope> { AppCoroutineScope() }
     single { DockerCli(get()) }
     single {
         TorrServerClient(

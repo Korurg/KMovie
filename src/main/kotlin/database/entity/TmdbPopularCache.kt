@@ -25,6 +25,7 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "tmdb_popular_cache")
 interface TmdbPopularCache {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
@@ -38,6 +39,7 @@ interface TmdbPopularCache {
     /** Serialized `List<TmdbTitle>` in [language]. */
     val payload: String
 
+    /** Fetched at. */
     @Column(name = "fetched_at")
     val fetchedAt: Long
 }

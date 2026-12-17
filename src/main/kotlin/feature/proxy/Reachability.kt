@@ -15,5 +15,6 @@ sealed interface Reachability {
     /** The check was not run: a disabled integration, a blank URL. */
     data object NotConfigured : Reachability
 
+    /** Whether reachable. */
     val isReachable: Boolean get() = this is Reachable
 }

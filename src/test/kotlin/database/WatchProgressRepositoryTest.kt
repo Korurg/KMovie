@@ -1,5 +1,7 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.WatchPositionUpdate
+import com.github.korurg.database.domain.WatchStartRequest
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import liquibase.Contexts
@@ -71,7 +73,7 @@ class WatchProgressRepositoryTest {
 
     @Test
     fun `marking watched creates the row but keeps the playhead`() {
-        val created = repository.markWatched(hash, "Sintel.mkv", fileIndex = 6)
+        val created = repository.markWatched(WatchStartRequest(hash, "Sintel.mkv", fileIndex = 6))
 
         assertEquals("Sintel.mkv", created.filePath, "the saved row is read back whole, got $created")
         val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
@@ -82,8 +84,10 @@ class WatchProgressRepositoryTest {
 
     @Test
     fun `saving a position stores it for the same file`() {
-        repository.markWatched(hash, "Sintel.mkv", 6)
-        repository.savePosition(hash, "Sintel.mkv", 6, positionSeconds = 754, durationSeconds = 888, finished = false)
+        repository.markWatched(WatchStartRequest(hash, "Sintel.mkv", 6))
+        repository.savePosition(
+            WatchPositionUpdate(hash, "Sintel.mkv", 6, positionSeconds = 754, durationSeconds = 888, finished = false),
+        )
 
         val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
         assertEquals(754, stored.positionSeconds)
@@ -93,9 +97,9 @@ class WatchProgressRepositoryTest {
 
     @Test
     fun `a second session keeps one row and bumps the counter`() {
-        repository.markWatched(hash, "Sintel.mkv", 6)
-        repository.savePosition(hash, "Sintel.mkv", 6, 754, 888, finished = false)
-        repository.markWatched(hash, "Sintel.mkv", 6)
+        repository.markWatched(WatchStartRequest(hash, "Sintel.mkv", 6))
+        repository.savePosition(WatchPositionUpdate(hash, "Sintel.mkv", 6, 754, 888, finished = false))
+        repository.markWatched(WatchStartRequest(hash, "Sintel.mkv", 6))
 
         val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
         assertEquals(2, stored.watchCount)
@@ -104,8 +108,8 @@ class WatchProgressRepositoryTest {
 
     @Test
     fun `a finished file keeps its position and its duration`() {
-        repository.markWatched(hash, "Sintel.mkv", 6)
-        repository.savePosition(hash, "Sintel.mkv", 6, 880, 888, finished = true)
+        repository.markWatched(WatchStartRequest(hash, "Sintel.mkv", 6))
+        repository.savePosition(WatchPositionUpdate(hash, "Sintel.mkv", 6, 880, 888, finished = true))
 
         val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
         assertTrue(stored.finished)
@@ -117,10 +121,10 @@ class WatchProgressRepositoryTest {
 
     @Test
     fun `watching part of a finished film again does not unmark it`() {
-        repository.markWatched(hash, "Sintel.mkv", 6)
-        repository.savePosition(hash, "Sintel.mkv", 6, 880, 888, finished = true)
-        repository.markWatched(hash, "Sintel.mkv", 6)
-        repository.savePosition(hash, "Sintel.mkv", 6, 120, 888, finished = false)
+        repository.markWatched(WatchStartRequest(hash, "Sintel.mkv", 6))
+        repository.savePosition(WatchPositionUpdate(hash, "Sintel.mkv", 6, 880, 888, finished = true))
+        repository.markWatched(WatchStartRequest(hash, "Sintel.mkv", 6))
+        repository.savePosition(WatchPositionUpdate(hash, "Sintel.mkv", 6, 120, 888, finished = false))
 
         val stored = assertNotNull(repository.find(hash, "Sintel.mkv"))
         assertTrue(stored.finished)
@@ -132,9 +136,9 @@ class WatchProgressRepositoryTest {
 
     @Test
     fun `different files of one torrent are separate rows`() {
-        repository.markWatched(hash, "S01E01.mkv", 1)
-        repository.markWatched(hash, "S01E02.mkv", 2)
-        repository.savePosition(hash, "S01E01.mkv", 1, 100, 3000, finished = false)
+        repository.markWatched(WatchStartRequest(hash, "S01E01.mkv", 1))
+        repository.markWatched(WatchStartRequest(hash, "S01E02.mkv", 2))
+        repository.savePosition(WatchPositionUpdate(hash, "S01E01.mkv", 1, 100, 3000, finished = false))
 
         val byHash = repository.byHashes(listOf(hash))
         assertEquals(2, byHash[hash]?.size)
@@ -143,15 +147,15 @@ class WatchProgressRepositoryTest {
 
     @Test
     fun `the hash is matched case-insensitively`() {
-        repository.markWatched(hash, "Sintel.mkv", 6)
+        repository.markWatched(WatchStartRequest(hash, "Sintel.mkv", 6))
 
         assertNotNull(repository.find(hash.uppercase(), "Sintel.mkv"))
     }
 
     @Test
     fun `history is ordered by the last session`() {
-        repository.markWatched(hash, "first.mkv", 1)
-        repository.markWatched(hash, "second.mkv", 2)
+        repository.markWatched(WatchStartRequest(hash, "first.mkv", 1))
+        repository.markWatched(WatchStartRequest(hash, "second.mkv", 2))
 
         val oldest = assertNotNull(repository.find(hash, "first.mkv"))
         val newest = assertNotNull(repository.find(hash, "second.mkv"))

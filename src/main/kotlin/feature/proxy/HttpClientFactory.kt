@@ -145,7 +145,11 @@ class HttpClientFactory(
 
         /** A proxy that answers nothing must fail the settings check, not hang it. */
         const val CONNECT_TIMEOUT_MILLIS = 10_000L
+
+        /** Socket timeout millis. */
         const val SOCKET_TIMEOUT_MILLIS = 30_000L
+
+        /** Request timeout millis. */
         const val REQUEST_TIMEOUT_MILLIS = 60_000L
     }
 }

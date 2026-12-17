@@ -25,8 +25,8 @@ fun parseVlcStatus(xml: String): VlcStatus = VlcStatus(
  * playing, so every entry is kept and the caller decides.
  */
 fun parseAudioStreams(xml: String): List<VlcAudioStream> {
-    val category = Regex("<category name=['\"]Stream (\\d+)['\"]>(.*?)</category>", RegexOption.DOT_MATCHES_ALL)
-    val info = Regex("<info name=['\"]([^'\"]+)['\"]>([^<]*)</info>")
+    val category = Regex("""<category name=['"]Stream (\d+)['"]>(.*?)</category>""", RegexOption.DOT_MATCHES_ALL)
+    val info = Regex("""<info name=['"]([^'"]+)['"]>([^<]*)</info>""")
     return category.findAll(xml).mapNotNull { match ->
         val index = match.groupValues[1].toIntOrNull() ?: return@mapNotNull null
         val values = info.findAll(match.groupValues[2]).associate { it.groupValues[1] to it.groupValues[2].trim() }

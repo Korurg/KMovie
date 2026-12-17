@@ -19,14 +19,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.tmdb.posters.TmdbPosterCache
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.github.korurg.ui.theme.PosterPlaceholderEnd
+import com.github.korurg.ui.theme.PosterPlaceholderStart
 import org.koin.compose.koinInject
+
+private const val FALLBACK_INITIAL_LENGTH = 4
 
 /**
  * A TMDB poster, served from the on-disk cache.
@@ -46,25 +47,24 @@ fun Poster(
 ) {
     var image by remember(posterPath, size) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(posterPath, size) { mutableStateOf(false) }
+    val loader = remember(cache) { PosterImageLoader(cache) }
 
     LaunchedEffect(posterPath, size) {
         if (posterPath.isNullOrBlank()) return@LaunchedEffect
-        val file = cache.file(posterPath, size)
-        if (file == null) {
+        val loaded = loader.load(posterPath, size)
+        if (loaded == null) {
             failed = true
             return@LaunchedEffect
         }
-        image = withContext(Dispatchers.IO) {
-            PosterImages.load(file.toString())?.toComposeImageBitmap()
-        }
-        failed = image == null
+        image = loaded
+        failed = false
     }
 
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
             .background(
-                Brush.linearGradient(listOf(Color(0xFF33536A), Color(0xFF1E3040))),
+                Brush.linearGradient(listOf(PosterPlaceholderStart, PosterPlaceholderEnd)),
             ),
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -78,7 +78,7 @@ fun Poster(
             )
         } else {
             Text(
-                text = fallbackText?.take(4).orEmpty(),
+                text = fallbackText?.take(FALLBACK_INITIAL_LENGTH).orEmpty(),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = if (failed) 0.7f else 0.4f),
                 textAlign = TextAlign.Center,

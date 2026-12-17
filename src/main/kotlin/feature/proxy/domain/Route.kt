@@ -9,4 +9,7 @@ import com.github.korurg.configuration.model.ProxyServer
  * absence of one: [com.github.korurg.feature.proxy.RouteLearningStore] remembers "this host works
  * directly" just as it remembers a working proxy.
  */
-data class Route(val proxy: ProxyServer?)
+data class Route(
+    /** Proxy. */
+    val proxy: ProxyServer?,
+)

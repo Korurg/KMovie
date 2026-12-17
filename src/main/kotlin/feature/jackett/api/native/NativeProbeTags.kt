@@ -5,10 +5,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class NativeProbeTags(
+    /** Language. */
     @SerialName("language")
     val language: String? = null,
+    /** Duration. */
     @SerialName("DURATION")
     val duration: String? = null,
+    /** Title. */
     @SerialName("title")
     val title: String? = null,
 )

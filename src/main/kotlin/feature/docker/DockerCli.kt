@@ -6,9 +6,10 @@ import com.github.korurg.feature.docker.domain.DockerProblem
 import com.github.korurg.feature.docker.domain.ExecResult
 import com.github.korurg.feature.docker.domain.MountPoint
 import com.github.korurg.feature.docker.domain.PortBinding
-import com.github.korurg.feature.docker.exception.DockerCommandException
 import com.github.korurg.feature.docker.exception.DockerUnavailableException
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +22,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -29,6 +31,9 @@ import java.util.concurrent.TimeoutException
 
 private val logger = KotlinLogging.logger {}
 
+/** Seconds a finished docker command is given to exit after its output was read. */
+internal const val PROCESS_EXIT_TIMEOUT_SECONDS = 5L
+
 /**
  * Wrapper over the `docker` CLI. Arguments are passed as a list, never through a
  * shell: cache and config paths come from settings and may contain spaces.
@@ -36,14 +41,18 @@ private val logger = KotlinLogging.logger {}
  * The CLI knows no product: a container is described by [ContainerSpec], and the
  * labels that mark a container as ours are supplied by the caller, never here.
  */
-class DockerCli(private val json: Json, private val dockerBinary: String = "docker") {
+class DockerCli(
+    private val json: Json,
+    internal val dockerBinary: String = "docker",
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
     /** Checks that the CLI exists and the daemon answers. */
-    suspend fun available(): Boolean = runCatching {
+    suspend fun available(): Boolean = runCatchingCancellable {
         exec(listOf(dockerBinary, "version", "--format", "{{.Server.Version}}")).exitCode == 0
     }.getOrDefault(false)
 
     /** Why Docker is unusable, or `null` when it is fine. */
-    suspend fun unavailableReason(): DockerProblem? = runCatching {
+    suspend fun unavailableReason(): DockerProblem? = runCatchingCancellable {
         val result = exec(listOf(dockerBinary, "version", "--format", "{{.Server.Version}}"))
         when {
             result.exitCode == 0 -> null
@@ -62,23 +71,6 @@ class DockerCli(private val json: Json, private val dockerBinary: String = "dock
         exec(listOf(dockerBinary, "image", "inspect", image)).exitCode == 0
 
     /** Creates a user-defined network when it does not exist yet. */
-    suspend fun ensureNetwork(name: String) {
-        val inspect = exec(listOf(dockerBinary, "network", "inspect", name))
-        if (inspect.exitCode == 0) return
-        val args = listOf(dockerBinary, "network", "create", name)
-        val result = exec(args)
-        if (result.exitCode != 0) throw DockerCommandException(args, result.exitCode, result.output)
-    }
-
-    suspend fun removeNetwork(name: String) {
-        val args = listOf(dockerBinary, "network", "rm", name)
-        val result = exec(args)
-        if (result.exitCode != 0 && !result.output.contains("No such network", true)) {
-            throw DockerCommandException(args, result.exitCode, result.output)
-        }
-    }
-
-    /** Runs a one-off container from [image] with [entrypoint] and captures its output. */
     suspend fun runOnce(image: String, entrypoint: List<String>, timeoutSeconds: Long = 60): ExecResult {
         require(entrypoint.isNotEmpty()) { "entrypoint is required" }
         val args =
@@ -103,7 +95,7 @@ class DockerCli(private val json: Json, private val dockerBinary: String = "dock
             close()
         }
         awaitClose { process.destroy() }
-    }.flowOn(Dispatchers.IO)
+    }.flowOn(ioDispatcher)
 
     suspend fun inspect(name: String): ContainerSnapshot? {
         val result = exec(listOf(dockerBinary, "inspect", name))
@@ -155,45 +147,12 @@ class DockerCli(private val json: Json, private val dockerBinary: String = "dock
         )
     }
 
-    suspend fun run(spec: ContainerSpec) {
-        val args = runArguments(dockerBinary, spec)
-        val result = exec(args, timeoutSeconds = 180)
-        if (result.exitCode != 0) throw DockerCommandException(args, result.exitCode, result.output)
-    }
-
-    suspend fun start(name: String) {
-        val args = listOf(dockerBinary, "start", name)
-        val result = exec(args, timeoutSeconds = 60)
-        if (result.exitCode != 0) throw DockerCommandException(args, result.exitCode, result.output)
-    }
-
-    /** `docker stop`: SIGTERM first, then SIGKILL after the grace period. */
-    suspend fun stop(name: String) {
-        val args = listOf(dockerBinary, "stop", "-t", "15", name)
-        val result = exec(args, timeoutSeconds = 40)
-        if (result.exitCode != 0 && !result.output.contains("No such container", true)) {
-            throw DockerCommandException(args, result.exitCode, result.output)
-        }
-    }
-
-    suspend fun remove(name: String) {
-        val args = listOf(dockerBinary, "rm", "-f", name)
-        val result = exec(args, timeoutSeconds = 60)
-        if (result.exitCode != 0 && !result.output.contains("No such container", true)) {
-            throw DockerCommandException(args, result.exitCode, result.output)
-        }
-    }
-
-    /** Container log tail, for diagnosing startup failures. */
-    suspend fun logs(name: String, tail: Int = 60): String =
-        exec(listOf(dockerBinary, "logs", "--tail", tail.toString(), name)).output
-
-    private suspend fun exec(command: List<String>, timeoutSeconds: Long = 60): ExecResult =
-        withContext(Dispatchers.IO) {
+    internal suspend fun exec(command: List<String>, timeoutSeconds: Long = 60): ExecResult =
+        withContext(ioDispatcher) {
             logger.debug { "docker: ${command.joinToString(" ")}" }
             val process = try {
                 ProcessBuilder(command).redirectErrorStream(true).start()
-            } catch (e: Exception) {
+            } catch (e: IOException) {
                 throw DockerUnavailableException("cannot run ${command.firstOrNull() ?: "docker"}", e)
             }
             // The read happens on a worker of its own: `withTimeoutOrNull` around a
@@ -209,11 +168,11 @@ class DockerCli(private val json: Json, private val dockerBinary: String = "dock
                     output.get(timeoutSeconds, TimeUnit.SECONDS)
                 } catch (e: TimeoutException) {
                     process.destroyForcibly()
-                    throw DockerUnavailableException("docker command timed out after ${timeoutSeconds}s")
+                    throw DockerUnavailableException("docker command timed out after ${timeoutSeconds}s", e)
                 } catch (e: ExecutionException) {
-                    throw DockerUnavailableException("cannot read ${command.firstOrNull() ?: "docker"} output", e.cause)
+                    throw DockerUnavailableException("cannot read ${command.firstOrNull() ?: "docker"} output", e)
                 }
-                if (!process.waitFor(5, TimeUnit.SECONDS)) process.destroyForcibly()
+                if (!process.waitFor(PROCESS_EXIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) process.destroyForcibly()
                 ExecResult(process.exitValue(), text)
             } finally {
                 reader.shutdownNow()

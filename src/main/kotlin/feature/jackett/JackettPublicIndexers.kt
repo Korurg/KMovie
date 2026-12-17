@@ -11,7 +11,10 @@ import java.nio.file.Path
  * connection: a marker file prevents re-adding indexers the user deliberately removed.
  */
 object JackettPublicIndexers {
+    /** Indexers relative path. */
     const val INDEXERS_RELATIVE_PATH = "Jackett/Indexers"
+
+    /** Marker file. */
     const val MARKER_FILE = ".kmovie-public-indexers"
 
     private val idPattern = Regex("^[A-Za-z0-9._-]+$")

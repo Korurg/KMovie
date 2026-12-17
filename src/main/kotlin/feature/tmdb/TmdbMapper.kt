@@ -12,6 +12,8 @@ import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.media.MediaType
 
+private const val YEAR_LENGTH = 4
+
 /**
  * Maps TMDB's wire DTOs to the app models.
  *
@@ -31,7 +33,7 @@ internal fun RawTitle.toTitle(fallbackType: MediaType? = null): TmdbTitle? {
         overview = overview,
         posterPath = posterPath,
         backdropPath = backdropPath,
-        releaseYear = releaseDay?.take(4)?.toIntOrNull(),
+        releaseYear = releaseDay?.take(YEAR_LENGTH)?.toIntOrNull(),
         voteAverage = voteAverage,
         voteCount = voteCount,
         genreIds = genreIds,
@@ -39,7 +41,7 @@ internal fun RawTitle.toTitle(fallbackType: MediaType? = null): TmdbTitle? {
 }
 
 internal fun RawTitleDetails.toDetails(type: MediaType): TmdbTitleDetails {
-    val name = displayTitle?.takeIf { it.isNotBlank() } ?: ""
+    val name = displayTitle?.takeIf { it.isNotBlank() }.orEmpty()
     val credits = credits
     return TmdbTitleDetails(
         id = TmdbId.of(id),
@@ -50,7 +52,7 @@ internal fun RawTitleDetails.toDetails(type: MediaType): TmdbTitleDetails {
         tagline = tagline,
         posterPath = posterPath,
         backdropPath = backdropPath,
-        releaseYear = releaseDay?.take(4)?.toIntOrNull(),
+        releaseYear = releaseDay?.take(YEAR_LENGTH)?.toIntOrNull(),
         voteAverage = voteAverage,
         voteCount = voteCount,
         genres = genres.map { TmdbGenre(it.id, it.name) },
@@ -63,7 +65,7 @@ internal fun RawTitleDetails.toDetails(type: MediaType): TmdbTitleDetails {
                     seasonNumber = it.seasonNumber,
                     name = it.name.ifBlank { "Season ${it.seasonNumber}" },
                     episodeCount = it.episodeCount,
-                    airYear = it.airDate?.take(4)?.toIntOrNull(),
+                    airYear = it.airDate?.take(YEAR_LENGTH)?.toIntOrNull(),
                     posterPath = it.posterPath,
                 )
             },

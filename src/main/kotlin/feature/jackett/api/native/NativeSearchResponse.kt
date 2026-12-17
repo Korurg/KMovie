@@ -5,10 +5,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class NativeSearchResponse(
+    /** Results. */
     @SerialName("Results")
     val results: List<NativeRelease>,
+    /** Indexers. */
     @SerialName("Indexers")
     val indexers: List<NativeIndexer>? = null,
+    /** Whether jacred. */
     @SerialName("jacred")
     val jacred: Boolean? = null,
 )

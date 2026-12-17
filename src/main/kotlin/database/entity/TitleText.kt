@@ -24,6 +24,7 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "title_translation")
 interface TitleText {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
@@ -39,11 +40,13 @@ interface TitleText {
     /** Localized title, as TMDB returned it or as it was parsed from a release. */
     val name: String
 
+    /** Original title. */
     @Column(name = "original_title")
     val originalTitle: String?
 
     val overview: String?
 
+    /** Updated at. */
     @Column(name = "updated_at")
     val updatedAt: Long
 }

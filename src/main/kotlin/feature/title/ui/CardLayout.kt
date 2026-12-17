@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 
 /** Width of the poster slot on the card header, so the hero and the skeleton agree. */
 val CardPosterWidth = 106.dp
+
+/** Card poster height. */
 val CardPosterHeight = 159.dp
 
 /** Vertical rhythm of the card blocks. */

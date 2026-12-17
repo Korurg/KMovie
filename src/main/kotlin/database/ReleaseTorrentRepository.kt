@@ -1,7 +1,9 @@
 package com.github.korurg.database
 
 import com.github.korurg.database.domain.ReleaseRecord
+import com.github.korurg.database.domain.ReleaseSaveRequest
 import com.github.korurg.database.domain.TorrentRecord
+import com.github.korurg.database.domain.TorrentSaveRequest
 import com.github.korurg.database.domain.TorrentWithRelease
 import com.github.korurg.database.entity.JackettRelease
 import com.github.korurg.database.entity.ReleaseTorrentLink
@@ -11,7 +13,6 @@ import com.github.korurg.database.entity.id
 import com.github.korurg.database.entity.jackettRelease
 import com.github.korurg.database.entity.releaseKey
 import com.github.korurg.database.entity.torrServerTorrent
-import com.github.korurg.shared.video.VideoQuality
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.eq
 import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
@@ -27,53 +28,41 @@ import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
  */
 class ReleaseTorrentRepository(private val sql: KSqlClient) {
 
-    /** Returns the stored release, creating or updating it by [releaseKey]. */
-    fun saveRelease(
-        releaseKey: String,
-        title: String,
-        tracker: String?,
-        category: String?,
-        sizeBytes: Long?,
-        quality: VideoQuality?,
-        seeders: Int?,
-        peers: Int?,
-        publishedAt: String?,
-        releaseLink: String?,
-    ): ReleaseRecord {
-        val existing = releaseEntityByKey(releaseKey)
+    /** Returns the stored release, creating or updating it by [ReleaseSaveRequest.releaseKey]. */
+    fun saveRelease(request: ReleaseSaveRequest): ReleaseRecord {
+        val existing = sql.createQuery(JackettRelease::class) {
+            where(table.releaseKey eq request.releaseKey)
+            select(table)
+        }.fetchOneOrNull()
         val draft = JackettRelease {
-            this.releaseKey = releaseKey
-            this.title = title
-            this.tracker = tracker
-            this.category = category
-            this.sizeBytes = sizeBytes
-            this.quality = quality
-            this.seeders = seeders
-            this.peers = peers
-            this.publishedAt = publishedAt
-            this.releaseLink = releaseLink
+            releaseKey = request.releaseKey
+            title = request.title
+            tracker = request.tracker
+            category = request.category
+            sizeBytes = request.sizeBytes
+            quality = request.quality
+            seeders = request.seeders
+            peers = request.peers
+            publishedAt = request.publishedAt
+            releaseLink = request.releaseLink
             createdAt = existing?.createdAt ?: System.currentTimeMillis()
         }
         return checkNotNull(releaseEntity(sql.save(draft).modifiedEntity.id)).toRecord()
     }
 
-    /** Returns the stored torrent, creating or updating it by [hash]. */
-    fun saveTorrent(
-        hash: String,
-        title: String,
-        category: String? = null,
-        sizeBytes: Long? = null,
-        poster: String? = null,
-        addedAt: Long? = null,
-    ): TorrentRecord {
-        val existing = torrentEntityByHash(hash)
+    /** Returns the stored torrent, creating or updating it by [TorrentSaveRequest.hash]. */
+    fun saveTorrent(request: TorrentSaveRequest): TorrentRecord {
+        val existing = sql.createQuery(TorrServerTorrent::class) {
+            where(table.hash eq request.hash.lowercase())
+            select(table)
+        }.fetchOneOrNull()
         val draft = TorrServerTorrent {
-            this.hash = hash.lowercase()
-            this.title = title
-            this.category = category ?: existing?.category
-            this.sizeBytes = sizeBytes ?: existing?.sizeBytes
-            this.poster = poster ?: existing?.poster
-            this.addedAt = addedAt ?: existing?.addedAt
+            hash = request.hash.lowercase()
+            title = request.title
+            category = request.category ?: existing?.category
+            sizeBytes = request.sizeBytes ?: existing?.sizeBytes
+            poster = request.poster ?: existing?.poster
+            addedAt = request.addedAt ?: existing?.addedAt
             createdAt = existing?.createdAt ?: System.currentTimeMillis()
         }
         return checkNotNull(torrentEntity(sql.save(draft).modifiedEntity.id)).toRecord()
@@ -180,16 +169,6 @@ class ReleaseTorrentRepository(private val sql: KSqlClient) {
     /** Torrent entity by id, used by the writers. */
     private fun torrentEntity(id: Long): TorrServerTorrent? = sql.createQuery(TorrServerTorrent::class) {
         where(table.id eq id)
-        select(table)
-    }.fetchOneOrNull()
-
-    private fun releaseEntityByKey(releaseKey: String): JackettRelease? = sql.createQuery(JackettRelease::class) {
-        where(table.releaseKey eq releaseKey)
-        select(table)
-    }.fetchOneOrNull()
-
-    private fun torrentEntityByHash(hash: String): TorrServerTorrent? = sql.createQuery(TorrServerTorrent::class) {
-        where(table.hash eq hash.lowercase())
         select(table)
     }.fetchOneOrNull()
 }

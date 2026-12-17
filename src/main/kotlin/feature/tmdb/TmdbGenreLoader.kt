@@ -1,12 +1,13 @@
 package com.github.korurg.feature.tmdb
 
-import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.database.GenreRepository
 import com.github.korurg.database.domain.GenreRow
 import com.github.korurg.feature.tmdb.domain.TmdbGenre
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,16 +33,20 @@ private val logger = KotlinLogging.logger {}
 class TmdbGenreLoader(
     private val service: TmdbService,
     private val repository: GenreRepository,
-    private val configuration: ConfigurationService,
     private val scope: CoroutineScope,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** Guards the background entry point so two screens cannot start two loads. */
     private val refreshStarted = AtomicBoolean(false)
 
     private val _loading = MutableStateFlow(false)
+
+    /** Whether loading. */
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
 
     private val _error = MutableStateFlow<String?>(null)
+
+    /** Current error. */
     val error: StateFlow<String?> = _error.asStateFlow()
 
     /** Languages that already have genres in the database. */
@@ -72,17 +77,18 @@ class TmdbGenreLoader(
      * Fetches every language that is missing (or all of them with [force]) and stores
      * them. Returns `true` when each language ended up stored.
      */
-    suspend fun refresh(force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+    suspend fun refresh(force: Boolean = false): Boolean = withContext(ioDispatcher) {
         if (!service.available) return@withContext false
         _loading.value = true
         _error.value = null
         try {
             for (language in Language.ALL) {
-                if (!force && repository.genreCount(language) > 0) continue
-                val rows = runCatching { service.genreNamesByMedia(language) }
-                    .onFailure { logger.warn(it) { "tmdb: cannot load ${language.storageCode} genres" } }
-                    .getOrNull() ?: continue
-                repository.replaceGenres(language, rows.toGenreRows())
+                if (force || repository.genreCount(language) == 0) {
+                    val rows = runCatchingCancellable { service.genreNamesByMedia(language) }
+                        .onFailure { logger.warn(it) { "tmdb: cannot load ${language.storageCode} genres" } }
+                        .getOrNull()
+                    if (rows != null) repository.replaceGenres(language, rows.toGenreRows())
+                }
             }
             val complete = isComplete()
             if (!complete) _error.value = "tmdbGenresFailed"

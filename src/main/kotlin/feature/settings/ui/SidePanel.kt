@@ -22,8 +22,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.korurg.ui.common.SidePanelItem
+import com.github.korurg.ui.common.SidePanelItemModel
 import com.github.korurg.ui.localizedText
 import com.github.korurg.ui.theme.CardColor
+
+private val navItems = listOf(
+    SettingsNavItem(ActiveSettingsMenu.GENERAL, Icons.Default.Settings, "generalSettings"),
+    SettingsNavItem(ActiveSettingsMenu.AI, Icons.Default.DeveloperBoard, "aiSettings"),
+    SettingsNavItem(ActiveSettingsMenu.RECOMMENDATION, Icons.Default.Speed, "recommendationSettings"),
+    SettingsNavItem(ActiveSettingsMenu.JACKETT, Icons.Default.Dns, "jackettSettings"),
+    SettingsNavItem(ActiveSettingsMenu.TMDB, Icons.Default.LocalMovies, "tmdbSettings"),
+    SettingsNavItem(ActiveSettingsMenu.TORRSERVER, Icons.Default.CloudDownload, "torrServerSettings"),
+    SettingsNavItem(ActiveSettingsMenu.VLC, Icons.Default.PlayCircle, "vlcSettings"),
+    SettingsNavItem(ActiveSettingsMenu.PROXY, Icons.Default.Language, "proxySettings"),
+)
 
 /**
  * Navigation of the settings screen.
@@ -33,18 +45,7 @@ import com.github.korurg.ui.theme.CardColor
  * both places.
  */
 @Composable
-fun SidePanel(
-    selected: ActiveSettingsMenu,
-    onGeneralSettingsClick: () -> Unit,
-    onAiSettingsClick: () -> Unit,
-    onRecommendationSettingsClick: () -> Unit,
-    onJackettSettingsClick: () -> Unit,
-    onTmdbSettingsClick: () -> Unit,
-    onTorrServerSettingsClick: () -> Unit,
-    onVlcSettingsClick: () -> Unit,
-    onProxySettingsClick: () -> Unit,
-    onAboutClick: () -> Unit,
-) {
+fun SidePanel(selected: ActiveSettingsMenu, onSelect: (ActiveSettingsMenu) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -56,65 +57,19 @@ fun SidePanel(
             modifier = Modifier.absolutePadding(16.dp, 16.dp, 16.dp, 16.dp),
             style = MaterialTheme.typography.headlineSmall,
         )
-
-        SidePanelItem(
-            imageVector = Icons.Default.Settings,
-            contentDescription = localizedText("generalSettings"),
-            selected = selected == ActiveSettingsMenu.GENERAL,
-            onClick = onGeneralSettingsClick,
-        )
-        SidePanelItem(
-            imageVector = Icons.Default.DeveloperBoard,
-            contentDescription = localizedText("aiSettings"),
-            selected = selected == ActiveSettingsMenu.AI,
-            onClick = onAiSettingsClick,
-        )
-        SidePanelItem(
-            imageVector = Icons.Default.Speed,
-            contentDescription = localizedText("recommendationSettings"),
-            selected = selected == ActiveSettingsMenu.RECOMMENDATION,
-            onClick = onRecommendationSettingsClick,
-        )
-        SidePanelItem(
-            imageVector = Icons.Default.Dns,
-            contentDescription = localizedText("jackettSettings"),
-            selected = selected == ActiveSettingsMenu.JACKETT,
-            onClick = onJackettSettingsClick,
-        )
-        SidePanelItem(
-            imageVector = Icons.Default.LocalMovies,
-            contentDescription = localizedText("tmdbSettings"),
-            selected = selected == ActiveSettingsMenu.TMDB,
-            onClick = onTmdbSettingsClick,
-        )
-        SidePanelItem(
-            imageVector = Icons.Default.CloudDownload,
-            contentDescription = localizedText("torrServerSettings"),
-            selected = selected == ActiveSettingsMenu.TORRSERVER,
-            onClick = onTorrServerSettingsClick,
-        )
-        SidePanelItem(
-            imageVector = Icons.Default.PlayCircle,
-            contentDescription = localizedText("vlcSettings"),
-            selected = selected == ActiveSettingsMenu.VLC,
-            onClick = onVlcSettingsClick,
-        )
-
-        SidePanelItem(
-            imageVector = Icons.Default.Language,
-            contentDescription = localizedText("proxySettings"),
-            selected = selected == ActiveSettingsMenu.PROXY,
-            onClick = onProxySettingsClick,
-        )
-
+        navItems.forEach { item ->
+            SidePanelItem(
+                model = SidePanelItemModel(item.icon, localizedText(item.labelKey)),
+                selected = selected == item.menu,
+                onClick = { onSelect(item.menu) },
+            )
+        }
         // About sits last: it is reference material, not a setting.
         Spacer(Modifier.weight(1f))
-
         SidePanelItem(
-            imageVector = Icons.Default.Info,
-            contentDescription = localizedText("aboutSettings"),
+            model = SidePanelItemModel(Icons.Default.Info, localizedText("aboutSettings")),
             selected = selected == ActiveSettingsMenu.ABOUT,
-            onClick = onAboutClick,
+            onClick = { onSelect(ActiveSettingsMenu.ABOUT) },
         )
     }
 }

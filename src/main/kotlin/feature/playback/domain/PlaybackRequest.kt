@@ -14,8 +14,11 @@ import com.github.korurg.shared.torrent.TorrentFile
  * end position must not be resumed in that case.
  */
 data class PlaybackRequest(
+    /** Torrent hash. */
     val torrentHash: String,
+    /** File path. */
     val filePath: String,
+    /** File index. */
     val fileIndex: Int = 0,
     /** Fallback when the file list is not available: the first video file. */
     val fallbackFile: TorrentFile? = null,

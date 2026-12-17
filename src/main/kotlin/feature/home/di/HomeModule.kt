@@ -7,6 +7,6 @@ import org.koin.dsl.module
 
 /** The home rail reads the watch history of all titles. */
 fun homeModule() = module {
-    single { ContinueWatchingFeed(get(), get(), get(), { get<LanguageState>().language }) }
+    single { ContinueWatchingFeed(get(), get(), get()) { get<LanguageState>().language } }
     single { HomeController(get(), get(), get(), get(), get()) }
 }

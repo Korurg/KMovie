@@ -12,24 +12,34 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 @Serializable
 data class TorrServerSettings(
+    /** Cache size. */
     @SerialName("CacheSize")
     val cacheSize: Long? = null,
+    /** Preload cache. */
     @SerialName("PreloadCache")
     val preloadCache: Int? = null,
+    /** Reader read a head. */
     @SerialName("ReaderReadAHead")
     val readerReadAHead: Int? = null,
+    /** Whether use disk. */
     @SerialName("UseDisk")
     val useDisk: Boolean? = null,
+    /** Torrents save path. */
     @SerialName("TorrentsSavePath")
     val torrentsSavePath: String? = null,
+    /** Whether remove cache on drop. */
     @SerialName("RemoveCacheOnDrop")
     val removeCacheOnDrop: Boolean? = null,
+    /** Torrent disconnect timeout. */
     @SerialName("TorrentDisconnectTimeout")
     val torrentDisconnectTimeout: Int? = null,
+    /** Whether disable upload. */
     @SerialName("DisableUpload")
     val disableUpload: Boolean? = null,
+    /** Whether responsive mode. */
     @SerialName("ResponsiveMode")
     val responsiveMode: Boolean? = null,
+    /** Whether track timecode. */
     @SerialName("TrackTimecode")
     val trackTimecode: Boolean? = null,
 ) {

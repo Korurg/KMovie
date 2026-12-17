@@ -5,10 +5,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class NativeIndexer(
+    /** Name. */
     @SerialName("Name")
     val name: String? = null,
+    /** Status. */
     @SerialName("Status")
     val status: String? = null,
+    /** Error. */
     @SerialName("Error")
     val error: String? = null,
 )

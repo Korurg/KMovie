@@ -97,4 +97,6 @@ private fun AudioOptionRow(option: AudioOption, onPick: () -> Unit, onRatingChan
     }
 }
 
-private fun stars(rating: Int): String = "\u2605".repeat(rating) + "\u2606".repeat(5 - rating)
+private const val MAX_RATING = 5
+
+private fun stars(rating: Int): String = "\u2605".repeat(rating) + "\u2606".repeat(MAX_RATING - rating)

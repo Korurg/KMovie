@@ -20,19 +20,23 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "title_audio_preference")
 interface TitleAudioPreference {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
 
+    /** Title. */
     @Key
     @ManyToOne
     @JoinColumn(name = "title_id")
     val title: Title
 
+    /** Studio. */
     @ManyToOne
     @JoinColumn(name = "studio_id")
     val studio: AudioStudio
 
+    /** Updated at. */
     @Column(name = "updated_at")
     val updatedAt: Long
 }

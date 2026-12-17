@@ -20,10 +20,14 @@ sealed interface TitleTarget {
 
     /** A TMDB suggestion or popular item: details arrive from the catalog. */
     data class Tmdb(
+        /** Identifier. */
         val id: TmdbId,
         override val type: MediaType,
+        /** Title. */
         val title: String,
+        /** Original title. */
         val originalTitle: String?,
+        /** Release year. */
         val releaseYear: Int?,
     ) : TitleTarget {
         override val name: String get() = title
@@ -33,6 +37,7 @@ sealed interface TitleTarget {
     /** A Jackett release: the name and year come from the release title. */
     data class Release(
         override val name: String,
+        /** Original name. */
         val originalName: String?,
         override val year: Int?,
         override val type: MediaType,
@@ -57,6 +62,7 @@ sealed interface TitleTarget {
         override val type: MediaType,
         /** Episode the card should highlight, when the file name resolved one. */
         val season: Int?,
+        /** Episode. */
         val episode: Int?,
     ) : TitleTarget
 }

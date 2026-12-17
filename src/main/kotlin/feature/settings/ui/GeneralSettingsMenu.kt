@@ -38,11 +38,8 @@ fun GeneralSettingsMenu(
     onLanguageChange: (Language) -> Unit,
     configurationService: ConfigurationService = koinInject(),
 ) {
-    val saved = configurationService.appConfig.paths
-    var root by remember { mutableStateOf(saved.root) }
-    val trimmed = root.trim()
-    val valid = AppPaths.isAbsolute(trimmed)
-    val pending = valid && trimmed != saved.root
+    val savedRoot = configurationService.appConfig.paths.root
+    var root by remember { mutableStateOf(savedRoot) }
 
     SettingsPage(
         title = localizedText("generalSettings"),
@@ -61,52 +58,65 @@ fun GeneralSettingsMenu(
                 title = localizedText("dataRoot"),
                 description = localizedText("dataRootDescription"),
             ) {
-                Column {
-                    OutlinedTextField(
-                        value = root,
-                        onValueChange = { root = it },
-                        singleLine = true,
-                        isError = !valid,
-                        supportingText = if (!valid) {
-                            { Text(localizedText("torrServerPathInvalid")) }
-                        } else {
-                            null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (valid) {
-                        Text(
-                            text = AppPaths(trimmed).rootPath().toString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp),
+                DataRootEditor(
+                    root = root,
+                    savedRoot = savedRoot,
+                    onRootChange = { root = it },
+                    onApply = {
+                        configurationService.save(
+                            appConfig = configurationService.appConfig.copy(
+                                paths = configurationService.appConfig.paths.copy(root = root.trim()),
+                            ),
                         )
-                    }
-                    if (pending) {
-                        Text(
-                            text = localizedText("dataRootRestartRequired"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                    Button(
-                        enabled = pending,
-                        onClick = {
-                            configurationService.save(
-                                appConfig = configurationService.appConfig.copy(
-                                    paths = configurationService.appConfig.paths.copy(root = trimmed),
-                                ),
-                            )
-                        },
-                        modifier = Modifier.padding(top = 8.dp),
-                    ) {
-                        Text(localizedText("apply"))
-                    }
-                }
+                    },
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun DataRootEditor(root: String, savedRoot: String, onRootChange: (String) -> Unit, onApply: () -> Unit) {
+    val trimmed = root.trim()
+    val valid = AppPaths.isAbsolute(trimmed)
+    val pending = valid && trimmed != savedRoot
+    Column {
+        OutlinedTextField(
+            value = root,
+            onValueChange = onRootChange,
+            singleLine = true,
+            isError = !valid,
+            supportingText = if (!valid) {
+                { Text(localizedText("torrServerPathInvalid")) }
+            } else {
+                null
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (valid) {
+            Text(
+                text = AppPaths(trimmed).rootPath().toString(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        if (pending) {
+            Text(
+                text = localizedText("dataRootRestartRequired"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Button(
+            enabled = pending,
+            onClick = onApply,
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            Text(localizedText("apply"))
         }
     }
 }

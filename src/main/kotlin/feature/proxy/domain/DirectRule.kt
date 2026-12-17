@@ -18,6 +18,7 @@ sealed interface DirectRule {
     /** The user's exclusion list matched. [pattern] is the entry that did it. */
     data class Excluded(val pattern: String) : DirectRule
 
+    /** Whether direct. */
     val isDirect: Boolean get() = this != NotDirect
 
     /** Localization key for the settings screen. */

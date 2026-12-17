@@ -20,25 +20,32 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "episode_translation")
 interface EpisodeText {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
 
+    /** Episode. */
     @Key
     @ManyToOne
     @JoinColumn(name = "episode_id")
     val episode: Episode
 
+    /** Language. */
     @Key
     val language: Language
 
+    /** Name. */
     val name: String?
 
+    /** Overview text. */
     val overview: String?
 
+    /** Air date. */
     @Column(name = "air_date")
     val airDate: String?
 
+    /** Runtime minutes. */
     @Column(name = "runtime_minutes")
     val runtimeMinutes: Int?
 
@@ -46,6 +53,7 @@ interface EpisodeText {
     @Column(name = "still_path")
     val stillPath: String?
 
+    /** Updated at. */
     @Column(name = "updated_at")
     val updatedAt: Long
 }

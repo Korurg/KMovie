@@ -3,10 +3,12 @@ package com.github.korurg.configuration
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -39,7 +41,11 @@ private val logger = KotlinLogging.logger {}
  * crash mid-write cannot leave a truncated config behind. Fields this version does
  * not know (written by a newer build) are carried across the rewrite.
  */
-class ConfigurationService(val json: Json, val configPath: Path = defaultConfigPath()) {
+class ConfigurationService(
+    /** JSON serializer. */
+    val json: Json,
+    val configPath: Path = defaultConfigPath(),
+) {
     /** Last config known to be good; replaced only after a successful write. */
     @Volatile
     var appConfig: AppConfig = AppConfig()
@@ -71,13 +77,13 @@ class ConfigurationService(val json: Json, val configPath: Path = defaultConfigP
         }
         val text = try {
             Files.readString(path)
-        } catch (e: Exception) {
+        } catch (e: IOException) {
             logger.error(e) { "configuration: cannot read $path, keeping the current config" }
             return appConfig
         }
         val loaded = try {
             json.decodeFromString<AppConfig>(text)
-        } catch (e: Exception) {
+        } catch (e: SerializationException) {
             logger.error(e) { "configuration: cannot decode $path" }
             logger.error { "configuration: the original was kept at ${brokenCopy(path)}" }
             return persist(path, AppConfig().copy(jackettConfig = AppConfig().jackettConfig.normalized()))
@@ -121,7 +127,7 @@ class ConfigurationService(val json: Json, val configPath: Path = defaultConfigP
             Files.writeString(temp, json.encodeToString(JsonElement.serializer(), merged))
             restrictPermissions(temp)
             Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } catch (e: Exception) {
+        } catch (e: IOException) {
             logger.error(e) { "configuration: cannot write $path" }
             runCatching { Files.deleteIfExists(temp) }
             return this.appConfig
@@ -167,6 +173,7 @@ class ConfigurationService(val json: Json, val configPath: Path = defaultConfigP
         /** `<data root>/config.json`, e.g. `~/.kmovie/config.json`. */
         fun defaultConfigPath(): Path = Path.of(AppPaths.expandHome(AppPaths.DEFAULT_ROOT), CONFIG_FILE_NAME)
 
+        /** Config file name. */
         const val CONFIG_FILE_NAME = "config.json"
 
         /** Default database file name, resolved relative to the data root. */

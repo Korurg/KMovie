@@ -1,5 +1,7 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.WatchPositionUpdate
+import com.github.korurg.database.domain.WatchStartRequest
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.zaxxer.hikari.HikariConfig
@@ -113,8 +115,25 @@ class AudioStudioTest {
     fun `a file remembers its studio and track without touching the playhead`() {
         val studio = studios.createStudio("LostFilm", "lostfilm")
 
-        progress.markWatched("abc123", "Sintel.mkv", 6, audioStudioId = studio.id, audioTrackIndex = 2)
-        progress.savePosition("abc123", "Sintel.mkv", 6, positionSeconds = 754, durationSeconds = 888, finished = false)
+        progress.markWatched(
+            WatchStartRequest(
+                torrentHash = "abc123",
+                filePath = "Sintel.mkv",
+                fileIndex = 6,
+                audioStudioId = studio.id,
+                audioTrackIndex = 2,
+            ),
+        )
+        progress.savePosition(
+            WatchPositionUpdate(
+                torrentHash = "abc123",
+                filePath = "Sintel.mkv",
+                fileIndex = 6,
+                positionSeconds = 754,
+                durationSeconds = 888,
+                finished = false,
+            ),
+        )
 
         val stored = assertNotNull(progress.find("abc123", "Sintel.mkv"))
         assertEquals(studio.id, stored.audioStudioId)

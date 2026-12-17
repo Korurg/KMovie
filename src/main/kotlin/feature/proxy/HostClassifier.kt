@@ -32,15 +32,15 @@ class HostClassifier(private val excludePatterns: List<String> = emptyList()) {
      * decision, and a user whose neighbour is `192.168.1.10` types it as an address.
      */
     private fun isPrivateIpv4(name: String): Boolean {
-        val parts = name.split('.').takeIf { it.size == 4 } ?: return false
-        val octets = parts.map { it.toIntOrNull()?.takeIf { value -> value in 0..255 } }
+        val parts = name.split('.').takeIf { it.size == IPV4_OCTETS } ?: return false
+        val octets = parts.map { it.toIntOrNull()?.takeIf { value -> value in OCTET_MIN..OCTET_MAX } }
         val first = octets[0] ?: return false
         val second = octets[1] ?: return false
-        return first == 127 ||
-            first == 10 ||
-            (first == 172 && second in 16..31) ||
-            (first == 192 && second == 168) ||
-            (first == 169 && second == 254)
+        return first == LOOPBACK_FIRST ||
+            first == PRIVATE_10 ||
+            (first == PRIVATE_172 && second in PRIVATE_172_MIN_SECOND..PRIVATE_172_MAX_SECOND) ||
+            (first == PRIVATE_192 && second == PRIVATE_192_SECOND) ||
+            (first == LINK_LOCAL_169 && second == LINK_LOCAL_SECOND)
     }
 
     /**
@@ -75,5 +75,17 @@ class HostClassifier(private val excludePatterns: List<String> = emptyList()) {
     companion object {
         private val LOCAL_NAMES = setOf("localhost", "::1", "[::1]", "host.docker.internal")
         private const val SPECIAL = ".-_:+()[]{}?^$|\\/"
+        private const val IPV4_OCTETS = 4
+        private const val OCTET_MIN = 0
+        private const val OCTET_MAX = 255
+        private const val LOOPBACK_FIRST = 127
+        private const val PRIVATE_10 = 10
+        private const val PRIVATE_172 = 172
+        private const val PRIVATE_172_MIN_SECOND = 16
+        private const val PRIVATE_172_MAX_SECOND = 31
+        private const val PRIVATE_192 = 192
+        private const val PRIVATE_192_SECOND = 168
+        private const val LINK_LOCAL_169 = 169
+        private const val LINK_LOCAL_SECOND = 254
     }
 }

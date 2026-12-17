@@ -1,9 +1,11 @@
 package com.github.korurg.feature.library.di
 
 import com.github.korurg.database.TitleRepository
+import com.github.korurg.database.linkRelease
 import com.github.korurg.feature.library.LibraryAddService
 import com.github.korurg.feature.library.LibraryService
 import com.github.korurg.feature.library.WatchRelease
+import com.github.korurg.feature.library.WatchReleaseServices
 import com.github.korurg.shared.language.LanguageState
 import org.koin.dsl.module
 
@@ -18,6 +20,6 @@ fun libraryModule() = module {
             linkTitle = { title, release -> get<TitleRepository>().linkRelease(title, release) },
         )
     }
-    single { LibraryService(get(), get(), { get<LanguageState>().language }) }
-    single { WatchRelease(get(), get(), get(), get(), get(), get()) }
+    single { LibraryService(get(), get()) { get<LanguageState>().language } }
+    single { WatchRelease(WatchReleaseServices(get(), get(), get(), get(), get(), get())) }
 }

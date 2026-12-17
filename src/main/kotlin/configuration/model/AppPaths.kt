@@ -27,6 +27,7 @@ data class AppPaths(val root: String = DEFAULT_ROOT) {
     fun rootPath(): Path = Path.of(expandHome(root.trim())).toAbsolutePath().normalize()
 
     companion object {
+        /** Default root. */
         const val DEFAULT_ROOT = "~/.kmovie"
 
         /** `/abs`, `~/home` and `C:/drive` are absolute; anything else is under the root. */

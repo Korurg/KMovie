@@ -1,4 +1,16 @@
 # Detekt overrides on top of the default rule set (`buildUponDefaultConfig = true`).
+comments:
+  UndocumentedPublicProperty:
+    active: true
+
+coroutines:
+  GlobalCoroutineUsage:
+    active: true
+  SuspendFunSwallowedCancellation:
+    active: true
+  SuspendFunWithCoroutineScopeReceiver:
+    active: true
+
 style:
   UnnecessaryFullyQualifiedName:
     active: true
@@ -6,6 +18,10 @@ style:
     # Guard clauses are the project style; still limit how many exits a function has.
     excludeGuardClauses: true
     max: 3
+
+standard-library:
+  UnnecessaryLet:
+    active: true
 
 naming:
   # Sources live directly under `src/*/kotlin`, while packages start with the project root.

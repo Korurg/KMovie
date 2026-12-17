@@ -8,16 +8,17 @@ import kotlinx.serialization.Serializable
  *
  * One enum for config values, TMDB requests, genre rows and title translations, so a
  * language is converted from a locale/API string once and compared as a value
- * afterwards. Storage uses [storageCode] (`ru`), TMDB uses [tmdbCode] (`ru-RU`) and
- * the UI bundle uses [localeTag].
+ * afterwards. Storage uses [storageCode] (`ru`) and the UI bundle uses [localeTag].
  */
 @Serializable
-enum class Language(val storageCode: String, private val tmdbCode: String, val localeTag: String) {
+enum class Language(val storageCode: String, val localeTag: String) {
+    /** English language. */
     @SerialName("en")
-    EN("en", "en-US", "en"),
+    EN("en", "en"),
 
+    /** Russian language. */
     @SerialName("ru")
-    RU("ru", "ru-RU", "ru"),
+    RU("ru", "ru"),
     ;
 
     companion object {

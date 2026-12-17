@@ -50,7 +50,7 @@ private fun hashFromToken(token: String): String? {
 
         value.length == BASE32_LENGTH -> runCatching {
             val bytes = base32Decode(value)
-            if (bytes.size != 20) return null
+            if (bytes.size != HASH_BYTES) return null
             bytes.joinToString("") { "%02x".format(it) }
         }.getOrNull()
 
@@ -63,17 +63,17 @@ private fun Char.isHexDigit(): Boolean = this in '0'..'9' || this in 'a'..'f' ||
 /** RFC 4648 base32 without padding, as used by BitTorrent `btih`. */
 private fun base32Decode(input: String): ByteArray {
     val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
-    val output = ArrayList<Byte>(20)
+    val output = ArrayList<Byte>(HASH_BYTES)
     var buffer = 0
     var bits = 0
     input.uppercase().forEach { char ->
         val value = alphabet.indexOf(char)
         require(value >= 0) { "not a base32 character: $char" }
-        buffer = (buffer shl 5) or value
-        bits += 5
-        if (bits >= 8) {
-            bits -= 8
-            output.add(((buffer shr bits) and 0xFF).toByte())
+        buffer = (buffer shl BASE32_BITS) or value
+        bits += BASE32_BITS
+        if (bits >= BYTE_BITS) {
+            bits -= BYTE_BITS
+            output.add(((buffer shr bits) and BYTE_MASK).toByte())
         }
     }
     return output.toByteArray()
@@ -81,3 +81,7 @@ private fun base32Decode(input: String): ByteArray {
 
 private const val HEX_LENGTH = 40
 private const val BASE32_LENGTH = 32
+private const val HASH_BYTES = 20
+private const val BASE32_BITS = 5
+private const val BYTE_BITS = 8
+private const val BYTE_MASK = 0xFF

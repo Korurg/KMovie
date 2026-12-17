@@ -5,10 +5,11 @@ import com.github.korurg.database.domain.POPULAR_TTL_MILLIS
 import com.github.korurg.database.domain.TmdbPopularCacheRecord
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
@@ -36,6 +37,7 @@ class PopularTmdbService(
     private val fetchPopular: suspend (MediaType, Language) -> List<TmdbTitle>,
     private val repository: TmdbPopularCacheRepository,
     private val json: Json,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val titlesSerializer = ListSerializer(TmdbTitle.serializer())
 
@@ -47,21 +49,17 @@ class PopularTmdbService(
      * the error and retry instead of mistaking the outage for an empty list.
      */
     suspend fun popular(media: MediaType, language: Language, force: Boolean = false): List<TmdbTitle> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val cached = repository.find(media, language)
             if (!force && cached != null && isFresh(cached)) {
                 decode(cached.payload)?.let { return@withContext it }
             }
-            val fetched = try {
-                fetchPopular(media, language)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.warn(e) { "tmdb: cannot refresh the ${media.apiValue} popular list" }
+            val fetched = runCatchingCancellable { fetchPopular(media, language) }.getOrElse { error ->
+                logger.warn(error) { "tmdb: cannot refresh the ${media.apiValue} popular list" }
                 // Stale data beats no data: the rail stays populated while TMDB is down.
                 val stale = cached?.let { decode(it.payload) }
                 if (stale != null) return@withContext stale
-                throw e
+                throw error
             }
             return@withContext persist(media, language, fetched)
         }

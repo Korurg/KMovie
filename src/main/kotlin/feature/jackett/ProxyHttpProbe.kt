@@ -12,11 +12,15 @@ import java.net.Socket
  */
 object ProxyHttpProbe {
 
+    private const val CR_CHAR = 13
+    private const val LF_CHAR = 10
+    private val CRLF = CR_CHAR.toChar().toString() + LF_CHAR.toChar().toString()
+
     fun supportsHttp(host: String, port: Int): Boolean = try {
         Socket().use { socket ->
             socket.connect(InetSocketAddress(host.trim(), port), PROBE_TIMEOUT_MILLIS)
             socket.soTimeout = PROBE_TIMEOUT_MILLIS
-            val request = "CONNECT 127.0.0.1:1 HTTP/1.1\r\nHost: 127.0.0.1:1\r\n\r\n"
+            val request = "CONNECT 127.0.0.1:1 HTTP/1.1" + CRLF + "Host: 127.0.0.1:1" + CRLF + CRLF
             socket.getOutputStream().apply {
                 write(request.toByteArray(Charsets.ISO_8859_1))
                 flush()

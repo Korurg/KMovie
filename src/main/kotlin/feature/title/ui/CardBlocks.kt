@@ -10,19 +10,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.episodes.domain.CardFact
 import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.theme.PersonAvatarInitialColor
+
+private const val FACTS_WEIGHT = 0.75f
+private const val PEOPLE_WEIGHT = 1.25f
 
 /**
  * The reference row of the card: "about" and "cast" side by side.
@@ -38,9 +41,7 @@ import com.github.korurg.ui.localizedText
 @Composable
 fun ReferenceRow(
     facts: List<CardFact>,
-    factsTitle: String,
     people: List<PersonRow>,
-    peopleTitle: String,
     peopleFooter: List<CardFact> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
@@ -50,16 +51,24 @@ fun ReferenceRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (facts.isNotEmpty()) {
-            CardSurface(Modifier.weight(0.75f)) {
-                Text(factsTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            CardSurface(Modifier.weight(FACTS_WEIGHT)) {
+                Text(
+                    localizedText("titleAbout"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     facts.forEach { FactLine(it) }
                 }
             }
         }
         if (people.isNotEmpty()) {
-            CardSurface(Modifier.weight(1.25f)) {
-                Text(peopleTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            CardSurface(Modifier.weight(PEOPLE_WEIGHT)) {
+                Text(
+                    localizedText("titleCast"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     people.forEach { PersonLine(it) }
                 }
@@ -111,7 +120,7 @@ fun PersonLine(person: PersonRow) {
         Box(
             modifier = Modifier
                 .size(26.dp)
-                .clip(RoundedCornerShape(50))
+                .clip(CircleShape)
                 .background(person.color()),
             contentAlignment = Alignment.Center,
         ) {
@@ -119,7 +128,7 @@ fun PersonLine(person: PersonRow) {
                 text = person.initials(),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF16212A),
+                color = PersonAvatarInitialColor,
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {

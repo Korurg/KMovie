@@ -10,10 +10,16 @@ import com.github.korurg.shared.video.VideoQuality
  * separate parameters they made the composable unreadable and easy to mix up.
  */
 data class ReleaseFilters(
+    /** Category. */
     val category: String? = null,
+    /** Voice. */
     val voice: String? = null,
+    /** Quality. */
     val quality: VideoQuality? = null,
+    /** Season. */
     val season: Int? = null,
+    /** Sort. */
     val sort: SortOption = SortOption.RECOMMENDED,
+    /** Whether descending. */
     val descending: Boolean = SortOption.RECOMMENDED.defaultDescending,
 )
