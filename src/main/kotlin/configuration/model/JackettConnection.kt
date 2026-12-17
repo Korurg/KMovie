@@ -8,7 +8,12 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 sealed interface JackettConnection {
+    /** Identifier. */
     val id: String
+
+    /** Name. */
     val name: String
+
+    /** Indexer priority. */
     val indexerPriority: IndexerPriorityConfig
 }

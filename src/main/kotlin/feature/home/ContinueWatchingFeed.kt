@@ -4,11 +4,14 @@ import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.TitleRecord
+import com.github.korurg.database.titlesByReleaseIds
+import com.github.korurg.database.translations
 import com.github.korurg.feature.home.ContinueWatchingMapper.toItem
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.feature.jackett.ReleaseTitleParser
 import com.github.korurg.shared.language.Language
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -26,9 +29,10 @@ class ContinueWatchingFeed(
     private val progress: WatchProgressRepository,
     private val releases: ReleaseTorrentRepository,
     private val tmdb: TitleRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val language: () -> Language,
 ) {
-    suspend fun load(limit: Int = 8): List<ContinueWatchingItem> = withContext(Dispatchers.IO) {
+    suspend fun load(limit: Int = 8): List<ContinueWatchingItem> = withContext(ioDispatcher) {
         val history = runCatching { progress.history(limit = limit * 3) }
             .onFailure { logger.warn(it) { "database: cannot read watch history" } }
             .getOrDefault(emptyList())
@@ -68,7 +72,7 @@ class ContinueWatchingFeed(
                 val rows = translations[title.id].orEmpty()
                 rows[language]?.name ?: rows[Language.FALLBACK]?.name
             }
-            row.toItem(torrentRelease, poster, titleText, language)
+            row.toItem(torrentRelease, poster, titleText)
         }
         // The hash is not the whole identity of a film: the same title downloaded
         // twice (two trackers, a re-pack) is two torrents and would otherwise take

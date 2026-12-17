@@ -16,8 +16,12 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class PagedResponse<T>(
+    /** Page number. */
     val page: Int = 0,
+    /** Results on this page. */
     val results: List<T> = emptyList(),
+    /** Total pages. */
     @SerialName("total_pages") val totalPages: Int = 0,
+    /** Total results. */
     @SerialName("total_results") val totalResults: Int = 0,
 )

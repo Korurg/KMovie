@@ -43,7 +43,7 @@ class ArchitectureTest {
     /** Package declared by the file itself. */
     private fun packageOf(file: File): String = file.readLines().firstOrNull { it.startsWith("package ") }
         ?.removePrefix("package ")?.trim()
-        ?: ""
+        .orEmpty()
 
     private fun importsOf(file: File): List<String> = file.readLines()
         .filter { it.startsWith("import ") }

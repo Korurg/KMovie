@@ -5,18 +5,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.torrserver.domain.TorrServerState
 import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.theme.StatePreparingColor
 import com.github.korurg.ui.theme.SuccessColor
 
 /** Server state line: a dot, a spinner while preparing, and the reason on failure. */
@@ -47,7 +47,7 @@ fun TorrServerStatusRow(state: TorrServerState) {
 
             is TorrServerState.Failed -> Text(
                 text = localizedText(state.messageKey) +
-                    (state.detail?.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""),
+                    state.detail?.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 maxLines = 2,
@@ -68,7 +68,7 @@ private fun Dot(state: TorrServerState) {
     val color = when (state) {
         is TorrServerState.Running -> SuccessColor
         is TorrServerState.Failed -> MaterialTheme.colorScheme.error
-        else -> Color(0xFFF1C40F)
+        else -> StatePreparingColor
     }
-    Box(Modifier.size(8.dp).background(color, RoundedCornerShape(50)))
+    Box(Modifier.size(8.dp).background(color, CircleShape))
 }

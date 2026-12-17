@@ -8,6 +8,7 @@ package com.github.korurg.feature.playback.domain
  * VLC's own 0..1 fraction, kept for the case where [length] is missing.
  */
 data class VlcStatus(
+    /** State. */
     val state: String,
     val time: Int,
     val length: Int,
@@ -15,7 +16,10 @@ data class VlcStatus(
     /** Audio streams of the playing input, in `Stream N` order. */
     val audioStreams: List<VlcAudioStream> = emptyList(),
 ) {
+    /** Whether playing. */
     val isPlaying: Boolean get() = state == "playing"
+
+    /** Whether stopped. */
     val isStopped: Boolean get() = state == "stopped"
 
     /**

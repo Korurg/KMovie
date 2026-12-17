@@ -19,6 +19,7 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "audio_studio")
 interface AudioStudio {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
@@ -32,9 +33,11 @@ interface AudioStudio {
     @Column(name = "rating")
     val rating: Int
 
+    /** Created at. */
     @Column(name = "created_at")
     val createdAt: Long
 
+    /** Updated at. */
     @Column(name = "updated_at")
     val updatedAt: Long
 }

@@ -2,7 +2,9 @@ package com.github.korurg.database
 
 import com.github.korurg.database.domain.GenreRow
 import com.github.korurg.database.domain.ReleaseRecord
+import com.github.korurg.database.domain.ReleaseSaveRequest
 import com.github.korurg.database.domain.TitleRecord
+import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
@@ -76,18 +78,20 @@ class TitleRepositoryTest {
         title: String = "Дюна: Часть вторая",
         language: Language = Language.RU,
     ) = repository.saveTitle(
-        mediaType = mediaType,
-        tmdbId = tmdbId,
-        translation = TitleTranslation(
-            language = language,
-            title = title,
-            originalTitle = "Dune: Part Two",
-            overview = "overview",
+        TitleSaveRequest(
+            mediaType = mediaType,
+            tmdbId = tmdbId,
+            translation = TitleTranslation(
+                language = language,
+                title = title,
+                originalTitle = "Dune: Part Two",
+                overview = "overview",
+            ),
+            posterPath = "/poster.jpg",
+            backdropPath = "/backdrop.jpg",
+            releaseYear = 2024,
+            voteAverage = 8.1,
         ),
-        posterPath = "/poster.jpg",
-        backdropPath = "/backdrop.jpg",
-        releaseYear = 2024,
-        voteAverage = 8.1,
     )
 
     private fun translatedTitle(title: TitleRecord, language: Language = Language.RU): String? =
@@ -225,16 +229,18 @@ class TitleRepositoryTest {
             },
         )
         return releaseRepository.saveRelease(
-            releaseKey = key,
-            title = "Dune: Part Two 2024",
-            tracker = "rutracker",
-            category = "movie",
-            sizeBytes = 1024,
-            quality = VideoQuality.P2160,
-            seeders = 10,
-            peers = 1,
-            publishedAt = null,
-            releaseLink = key,
+            ReleaseSaveRequest(
+                releaseKey = key,
+                title = "Dune: Part Two 2024",
+                tracker = "rutracker",
+                category = "movie",
+                sizeBytes = 1024,
+                quality = VideoQuality.P2160,
+                seeders = 10,
+                peers = 1,
+                publishedAt = null,
+                releaseLink = key,
+            ),
         )
     }
 }

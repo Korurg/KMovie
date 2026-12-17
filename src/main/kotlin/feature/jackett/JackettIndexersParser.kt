@@ -17,20 +17,21 @@ object JackettIndexersParser {
         val document = runCatching { factory.newDocumentBuilder().parse(InputSource(StringReader(xml))) }.getOrNull()
             ?: return emptyList()
         val nodes = document.getElementsByTagName("indexer")
-        val result = mutableListOf<JackettIndexerInfo>()
-        for (i in 0 until nodes.length) {
-            val element = nodes.item(i) as? Element ?: continue
+        return (0 until nodes.length).mapNotNull { index ->
+            val element = nodes.item(index) as? Element ?: return@mapNotNull null
             val id = element.getAttribute("id").trim()
-            if (id.isBlank()) continue
-            val title = element.childText("title").ifBlank { id }
-            val type = element.childText("type").ifBlank { "unknown" }
-            result += JackettIndexerInfo(id = id, title = title, type = type)
+            if (id.isBlank()) {
+                null
+            } else {
+                val title = element.childText("title").ifBlank { id }
+                val type = element.childText("type").ifBlank { "unknown" }
+                JackettIndexerInfo(id = id, title = title, type = type)
+            }
         }
-        return result
     }
 
     private fun Element.childText(tag: String): String {
         val nodes = getElementsByTagName(tag)
-        return (nodes.item(0)?.textContent ?: "").trim()
+        return nodes.item(0)?.textContent.orEmpty().trim()
     }
 }

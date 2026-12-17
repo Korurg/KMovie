@@ -1,9 +1,11 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.EpisodeFileMappingRequest
 import com.github.korurg.database.domain.EpisodeFileRecord
 import com.github.korurg.database.domain.EpisodeKey
 import com.github.korurg.database.domain.EpisodeRecord
 import com.github.korurg.database.domain.EpisodeTextRecord
+import com.github.korurg.database.domain.EpisodeTextUpdate
 import com.github.korurg.database.entity.Episode
 import com.github.korurg.database.entity.EpisodeFile
 import com.github.korurg.database.entity.EpisodeText
@@ -45,8 +47,10 @@ class EpisodeRepository(private val sql: KSqlClient) {
         now: Long = System.currentTimeMillis(),
     ): List<EpisodeRecord> {
         if (refs.isEmpty()) return emptyList()
-        val existing = episodesEntity(titleId)
-            .associateBy { it.seasonNumber to it.episodeNumber }
+        val existing = sql.createQuery(Episode::class) {
+            where(table.title.id eq titleId)
+            select(table)
+        }.execute().associateBy { it.seasonNumber to it.episodeNumber }
         val drafts = refs.map { ref ->
             val current = existing[ref.season to ref.episode]
             current to Episode {
@@ -75,12 +79,6 @@ class EpisodeRepository(private val sql: KSqlClient) {
             .map { it.toRecord() }
             .sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber ?: Int.MAX_VALUE }))
     }
-
-    /** Episode entities of a title; used by the writers, not exposed. */
-    private fun episodesEntity(titleId: Long): List<Episode> = sql.createQuery(Episode::class) {
-        where(table.title.id eq titleId)
-        select(table)
-    }.execute()
 
     /** Every episode row of a title, ordered as a viewer expects them. */
     fun episodesOf(titleId: Long): List<EpisodeRecord> = sql.createQuery(Episode::class) {
@@ -113,21 +111,17 @@ class EpisodeRepository(private val sql: KSqlClient) {
      * represented by the episode's own [Episode.episodeEndNumber].
      */
     fun saveFileMapping(
-        episodeId: Long,
-        torrentHash: String,
-        filePath: String,
-        fileIndex: Int,
-        resolverVersion: Int,
+        mapping: EpisodeFileMappingRequest,
         now: Long = System.currentTimeMillis(),
     ): EpisodeFileRecord {
-        val existing = fileMappingEntity(torrentHash, filePath)
+        val existing = fileMappingEntity(mapping.torrentHash, mapping.filePath)
         val draft = EpisodeFile {
             existing?.let { id = it.id }
-            episode { id = episodeId }
-            this.torrentHash = torrentHash.lowercase()
-            this.filePath = filePath
-            this.fileIndex = fileIndex
-            this.resolverVersion = resolverVersion
+            episode { id = mapping.episodeId }
+            torrentHash = mapping.torrentHash.lowercase()
+            filePath = mapping.filePath
+            fileIndex = mapping.fileIndex
+            resolverVersion = mapping.resolverVersion
             createdAt = existing?.createdAt ?: now
             updatedAt = now
         }
@@ -214,30 +208,21 @@ class EpisodeRepository(private val sql: KSqlClient) {
     }
 
     /** Stores one language's name and air date for an episode; TMDB is the only writer. */
-    fun saveText(
-        episodeId: Long,
-        language: Language,
-        name: String?,
-        overview: String?,
-        airDate: String?,
-        runtimeMinutes: Int?,
-        stillPath: String? = null,
-        now: Long = System.currentTimeMillis(),
-    ): EpisodeTextRecord {
+    fun saveText(update: EpisodeTextUpdate, now: Long = System.currentTimeMillis()): EpisodeTextRecord {
         val existing = sql.createQuery(EpisodeText::class) {
-            where(table.episode.id eq episodeId)
-            where(table.language eq language)
+            where(table.episode.id eq update.episodeId)
+            where(table.language eq update.language)
             select(table)
         }.fetchOneOrNull()
         val draft = EpisodeText {
             existing?.let { id = it.id }
-            episode { id = episodeId }
-            this.language = language
-            this.name = name
-            this.overview = overview
-            this.airDate = airDate
-            this.runtimeMinutes = runtimeMinutes
-            this.stillPath = stillPath
+            episode { id = update.episodeId }
+            language = update.language
+            name = update.name
+            overview = update.overview
+            airDate = update.airDate
+            runtimeMinutes = update.runtimeMinutes
+            stillPath = update.stillPath
             updatedAt = now
         }
         val saved = sql.saveOrInsert(existing, draft)

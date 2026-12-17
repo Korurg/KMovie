@@ -21,15 +21,18 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "release_torrent")
 interface ReleaseTorrentLink {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
 
+    /** Jackett release. */
     @Key
     @ManyToOne
     @JoinColumn(name = "jackett_release_id")
     val jackettRelease: JackettRelease
 
+    /** Torr server torrent. */
     @Key
     @ManyToOne
     @JoinColumn(name = "torrserver_torrent_id")

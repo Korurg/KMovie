@@ -19,16 +19,12 @@ fun titleModule() = module {
     single { EpisodeFileMapper(get(), get()) }
     single { SeriesBlockBuilder(get(), get()) }
     single { TorrentEpisodeService(get(), get()) }
-    single { EpisodeCatalog(get(), get(), get(), { get<LanguageState>().language }) }
-    single { TmdbTitleMatcher(get(), get(), { get<LanguageState>().language }) }
+    single { EpisodeCatalog(get(), get(), get()) { get<LanguageState>().language } }
+    single { TmdbTitleMatcher(get(), get()) { get<LanguageState>().language } }
     single {
         TitleService(
             titles = get(),
-            episodes = get(),
             releases = get(),
-            progress = get(),
-            episodeCatalog = get(),
-            tmdb = get(),
             matcher = get(),
             language = { get<LanguageState>().language },
         )

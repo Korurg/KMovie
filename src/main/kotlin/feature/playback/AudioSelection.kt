@@ -29,11 +29,9 @@ fun nextAudioSelection(
     if (previousSelected == null) {
         val expected = initialAudioTrackIndex?.let { streams.getOrNull(it) }
         if (expected != null && expected.decoded) return expected
-        val decoded = streams.filter { it.decoded }
-        return decoded.singleOrNull()
+        return streams.singleOrNull { it.decoded }
     }
     val knownDecoded = previousStreams.filter { it.decoded }.map { it.streamIndex }.toSet()
-    val newlyDecoded = streams.filter { it.decoded && it.streamIndex !in knownDecoded }
-    val switch = newlyDecoded.singleOrNull()
+    val switch = streams.singleOrNull { it.decoded && it.streamIndex !in knownDecoded }
     return if (switch != null && switch.streamIndex != previousSelected.streamIndex) switch else previousSelected
 }

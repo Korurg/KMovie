@@ -2,7 +2,9 @@ package com.github.korurg.feature.torrserver
 
 import com.github.korurg.configuration.model.TorrServerConfig
 import com.github.korurg.feature.torrserver.client.TorrServerClient
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,14 +28,15 @@ class TorrentCleanupService(
     private val client: TorrServerClient,
     private val configProvider: () -> TorrServerConfig,
     private val scope: CoroutineScope,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private var job: Job? = null
 
     fun start() {
         if (job?.isActive == true) return
-        job = scope.launch(Dispatchers.IO) {
+        job = scope.launch(ioDispatcher) {
             while (isActive) {
-                runCatching { tick() }
+                runCatchingCancellable { tick() }
                     .onFailure { logger.warn(it) { "torrserver: cleanup tick failed" } }
                 delay(TICK_MS)
             }
@@ -56,7 +59,7 @@ class TorrentCleanupService(
             .filter { it.ageSeconds(nowSeconds) > maxAgeSeconds }
             .forEach { torrent ->
                 logger.info {
-                    "torrserver: deleting ${torrent.hash.take(10)}, " +
+                    "torrserver: deleting ${torrent.hash.take(HASH_PREFIX_LENGTH)}, " +
                         "older than ${cfg.deleteOlderThanDays}d"
                 }
                 client.remove(torrent.hash)
@@ -66,5 +69,6 @@ class TorrentCleanupService(
     private companion object {
         /** Library changes slowly, so an hourly pass is enough. */
         const val TICK_MS = 60L * 60 * 1000
+        const val HASH_PREFIX_LENGTH = 10
     }
 }

@@ -1,20 +1,21 @@
 package com.github.korurg.feature.title
 
-import com.github.korurg.database.EpisodeRepository
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleRepository
-import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.TitleRecord
+import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
-import com.github.korurg.feature.episodes.EpisodeCatalog
+import com.github.korurg.database.releaseIdsOf
+import com.github.korurg.database.titlesByReleaseIds
+import com.github.korurg.database.translation
 import com.github.korurg.feature.episodes.domain.TitleTarget
 import com.github.korurg.feature.title.domain.TitleTorrent
-import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -36,13 +37,10 @@ private val logger = KotlinLogging.logger {}
  */
 class TitleService(
     private val titles: TitleRepository,
-    private val episodes: EpisodeRepository,
     private val releases: ReleaseTorrentRepository,
-    private val progress: WatchProgressRepository,
-    private val episodeCatalog: EpisodeCatalog,
-    private val tmdb: TmdbService,
     private val matcher: TmdbTitleMatcher,
     private val language: () -> Language,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
     /**
@@ -52,22 +50,24 @@ class TitleService(
      * target is stored as it is and gains its TMDB id later through [attachMetadata].
      */
     suspend fun ensureTitle(target: TitleTarget, details: TmdbTitleDetails? = null): TitleRecord? =
-        withContext(Dispatchers.IO) {
-            runCatching {
+        withContext(ioDispatcher) {
+            runCatchingCancellable {
                 when (target) {
                     is TitleTarget.Tmdb -> titles.saveTitle(
-                        mediaType = target.type,
-                        tmdbId = target.id.value,
-                        translation = TitleTranslation(
-                            language = language(),
-                            title = details?.title ?: target.title,
-                            originalTitle = details?.originalTitle ?: target.originalTitle,
-                            overview = details?.overview?.takeIf { it.isNotBlank() },
+                        TitleSaveRequest(
+                            mediaType = target.type,
+                            tmdbId = target.id.value,
+                            translation = TitleTranslation(
+                                language = language(),
+                                title = details?.title ?: target.title,
+                                originalTitle = details?.originalTitle ?: target.originalTitle,
+                                overview = details?.overview?.takeIf { it.isNotBlank() },
+                            ),
+                            posterPath = details?.posterPath,
+                            backdropPath = details?.backdropPath,
+                            releaseYear = details?.releaseYear ?: target.releaseYear,
+                            voteAverage = details?.voteAverage,
                         ),
-                        posterPath = details?.posterPath,
-                        backdropPath = details?.backdropPath,
-                        releaseYear = details?.releaseYear ?: target.releaseYear,
-                        voteAverage = details?.voteAverage,
                     )
 
                     is TitleTarget.Release -> titles.saveReleaseTitle(
@@ -98,11 +98,11 @@ class TitleService(
      * This is the merge of the chosen hybrid policy: a title first known only as a
      * release keeps its row, its releases and its history, and becomes a TMDB title.
      */
-    suspend fun attachMetadata(title: TitleRecord, details: TmdbTitleDetails): TitleRecord =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                titles.attachTmdbId(title, details.id.value)
-                titles.saveTitle(
+    suspend fun attachMetadata(title: TitleRecord, details: TmdbTitleDetails): TitleRecord = withContext(ioDispatcher) {
+        runCatching {
+            titles.attachTmdbId(title, details.id.value)
+            titles.saveTitle(
+                TitleSaveRequest(
                     mediaType = details.type,
                     tmdbId = details.id.value,
                     translation = TitleTranslation(
@@ -115,13 +115,14 @@ class TitleService(
                     backdropPath = details.backdropPath,
                     releaseYear = details.releaseYear,
                     voteAverage = details.voteAverage,
-                )
-            }.onFailure { logger.warn(it) { "database: cannot attach TMDB metadata" } }
-                .getOrDefault(title)
-        }
+                ),
+            )
+        }.onFailure { logger.warn(it) { "database: cannot attach TMDB metadata" } }
+            .getOrDefault(title)
+    }
 
     /** Torrent hashes behind a title, which is how its episode list is found. */
-    suspend fun hashesOf(titleId: Long): List<String> = withContext(Dispatchers.IO) {
+    suspend fun hashesOf(titleId: Long): List<String> = withContext(ioDispatcher) {
         val releaseIds = titles.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
         if (releaseIds.isEmpty()) return@withContext emptyList()
         runCatchingCancellable { releases.hashesForReleases(releaseIds) }.getOrDefault(emptyList())
@@ -135,7 +136,7 @@ class TitleService(
      * supplies the server's own name and size. A torrent with no release behind it
      * (added by hand) belongs to no title and is not listed.
      */
-    suspend fun torrentsOf(titleId: Long): List<TitleTorrent> = withContext(Dispatchers.IO) {
+    suspend fun torrentsOf(titleId: Long): List<TitleTorrent> = withContext(ioDispatcher) {
         runCatching {
             val releaseIds = titles.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
             if (releaseIds.isEmpty()) return@runCatching emptyList()
@@ -163,7 +164,7 @@ class TitleService(
      * The release link is per torrent, not per file: every file of a torrent belongs
      * to the same title, so a file path says nothing extra here.
      */
-    suspend fun titleOfResume(torrentHash: String): TitleRecord? = withContext(Dispatchers.IO) {
+    suspend fun titleOfResume(torrentHash: String): TitleRecord? = withContext(ioDispatcher) {
         runCatching {
             val releases = releases.releasesByHashes(listOf(torrentHash))[torrentHash.lowercase()].orEmpty()
             if (releases.isEmpty()) return@runCatching null
@@ -178,35 +179,41 @@ class TitleService(
      * poster on the home rail came from: the torrent is linked to a stored title, and
      * the title carries its external id.
      */
-    suspend fun tmdbTargetOf(target: TitleTarget): TitleTarget.Tmdb? = withContext(Dispatchers.IO) {
-        runCatching {
-            val row = when (target) {
-                is TitleTarget.Tmdb -> return@withContext target
+    suspend fun tmdbTargetOf(target: TitleTarget): TitleTarget.Tmdb? = withContext(ioDispatcher) {
+        if (target is TitleTarget.Tmdb) return@withContext target
+        runCatchingCancellable {
+            val row: TitleRecord? = when (target) {
+                is TitleTarget.Tmdb -> null
                 is TitleTarget.Resume -> titleOfResume(target.torrentHash)
                 is TitleTarget.Release -> titles.byNameKey(target.type, target.name, target.year)
             }
-            val tmdbId = row?.let { titles.tmdbId(it.id) }
-                // A release-born title nobody matched yet: the name it was stored
-                // under is what finds it in the catalog, and the match is remembered
-                // on the row so the next open does not search again.
-                ?: matcher.find(target)?.let { found ->
-                    row?.let { matcher.attach(it, found) }
-                    found.id.value
-                }
-                ?: return@runCatching null
-            val type = row?.mediaType ?: target.type
-            TitleTarget.Tmdb(
-                id = TmdbId(tmdbId),
-                type = type,
-                title = row?.let { titles.translation(it.id, language())?.name } ?: target.name,
-                originalTitle = row?.let { titles.translation(it.id, language())?.originalTitle },
-                releaseYear = row?.releaseYear ?: target.year,
-            )
+            val tmdbId = resolveTmdbId(row, target)
+            if (tmdbId == null) {
+                null
+            } else {
+                val type = row?.mediaType ?: target.type
+                TitleTarget.Tmdb(
+                    id = TmdbId(tmdbId),
+                    type = type,
+                    title = row?.let { titles.translation(it.id, language())?.name } ?: target.name,
+                    originalTitle = row?.let { titles.translation(it.id, language())?.originalTitle },
+                    releaseYear = row?.releaseYear ?: target.year,
+                )
+            }
         }.getOrNull()
     }
 
+    // A release-born title nobody matched yet: the name it was stored under is what
+    // finds it in the catalog, and the match is remembered on the row so the next
+    // open does not search again.
+    private suspend fun resolveTmdbId(row: TitleRecord?, target: TitleTarget): Long? = row?.let { titles.tmdbId(it.id) }
+        ?: matcher.find(target)?.let { found ->
+            row?.let { matcher.attach(it, found) }
+            found.id.value
+        }
+
     /** A stored title by its row id, used when the card watches a release. */
-    suspend fun titleById(id: Long) = withContext(Dispatchers.IO) {
+    suspend fun titleById(id: Long) = withContext(ioDispatcher) {
         runCatchingCancellable { titles.titleById(id) }.getOrNull()
     }
 

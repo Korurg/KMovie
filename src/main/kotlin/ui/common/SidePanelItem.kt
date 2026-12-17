@@ -24,7 +24,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.github.korurg.ui.Tooltip
 
@@ -38,8 +37,7 @@ import com.github.korurg.ui.Tooltip
  */
 @Composable
 fun SidePanelItem(
-    imageVector: ImageVector,
-    contentDescription: String,
+    model: SidePanelItemModel,
     selected: Boolean,
     onClick: () -> Unit,
     expanded: Boolean = true,
@@ -48,7 +46,7 @@ fun SidePanelItem(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(6.dp)
-    Tooltip(contentDescription) {
+    Tooltip(model.contentDescription) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -79,7 +77,7 @@ fun SidePanelItem(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box {
-                        Icon(imageVector = imageVector, contentDescription = contentDescription)
+                        Icon(imageVector = model.imageVector, contentDescription = model.contentDescription)
                         if (indicator != null) {
                             Box(
                                 Modifier
@@ -91,7 +89,7 @@ fun SidePanelItem(
                     }
                     if (expanded) {
                         Spacer(Modifier.width(8.dp))
-                        Text(contentDescription, maxLines = 1)
+                        Text(model.contentDescription, maxLines = 1)
                     }
                 }
             }

@@ -11,9 +11,12 @@ package com.github.korurg.feature.playback.domain
  * so this is the only trace a mid-playback switch leaves.
  */
 data class VlcAudioStream(
+    /** Stream index. */
     val streamIndex: Int,
     val title: String?,
+    /** Language. */
     val language: String?,
+    /** Codec. */
     val codec: String?,
     val decoded: Boolean,
 )

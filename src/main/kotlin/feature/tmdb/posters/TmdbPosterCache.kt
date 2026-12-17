@@ -2,11 +2,12 @@ package com.github.korurg.feature.tmdb.posters
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.feature.tmdb.api.TmdbClient
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsBytes
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,7 +31,11 @@ private val logger = KotlinLogging.logger {}
  * least-recently-used files are deleted. All file work happens on the IO dispatcher,
  * because posters are requested from composition.
  */
-class TmdbPosterCache(private val client: HttpClient, private val configuration: ConfigurationService) {
+class TmdbPosterCache(
+    private val client: HttpClient,
+    private val configuration: ConfigurationService,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
     private val root: Path
         get() = Path.of(configuration.paths.resolve(configuration.appConfig.tmdbConfig.posterCachePath))
 
@@ -60,16 +65,16 @@ class TmdbPosterCache(private val client: HttpClient, private val configuration:
         val key = target.toString()
         val lock = locks.computeIfAbsent(key) { Mutex() }
         return lock.withLock {
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 recentlyUsed(target)?.let { return@withContext it }
             }?.let { return@withLock it }
 
             if (!configuration.appConfig.tmdbConfig.configured) {
-                return@withLock withContext(Dispatchers.IO) { cachedFile(target) }
+                return@withLock withContext(ioDispatcher) { cachedFile(target) }
             }
             val bytes = download("${TmdbClient.IMAGE_BASE_URL}/$size$imagePath")
-            val stored = if (bytes == null) null else withContext(Dispatchers.IO) { store(target, bytes) }
-            withContext(Dispatchers.IO) { stored ?: cachedFile(target) }
+            val stored = if (bytes == null) null else withContext(ioDispatcher) { store(target, bytes) }
+            withContext(ioDispatcher) { stored ?: cachedFile(target) }
         }
     }
 
@@ -85,18 +90,13 @@ class TmdbPosterCache(private val client: HttpClient, private val configuration:
         return path
     }
 
-    private suspend fun download(url: String): ByteArray? = try {
-        client.get(url).bodyAsBytes()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        logger.warn(e) { "tmdb: cannot download poster $url" }
-        null
-    }
+    private suspend fun download(url: String): ByteArray? = runCatchingCancellable { client.get(url).bodyAsBytes() }
+        .onFailure { logger.warn(it) { "tmdb: cannot download poster $url" } }
+        .getOrNull()
 
     private fun store(target: Path, bytes: ByteArray): Path? {
         if (bytes.isEmpty()) return null
-        return try {
+        return runCatching {
             Files.createDirectories(target.parent)
             // A unique temporary file: even if two writers for the same target ever
             // meet, they neither share nor move the same `.part` file.
@@ -105,10 +105,9 @@ class TmdbPosterCache(private val client: HttpClient, private val configuration:
             Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
             evictIfOverBudget(target)
             target
-        } catch (e: Exception) {
-            logger.warn(e) { "tmdb: cannot store poster ${target.fileName}" }
-            null
-        }
+        }.onFailure { error ->
+            logger.warn(error) { "tmdb: cannot store poster ${target.fileName}" }
+        }.getOrNull()
     }
 
     /** Drops the least recently used posters until the cache fits the budget. */

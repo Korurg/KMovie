@@ -11,6 +11,7 @@ import com.github.korurg.feature.speedtest.domain.SpeedTestPreset
  * their own server. The first preset is the default.
  */
 object SpeedTestPresets {
+    /** All. */
     val all: List<SpeedTestPreset> = listOf(
         SpeedTestPreset(
             id = "cloudflare",
@@ -34,6 +35,7 @@ object SpeedTestPresets {
         ),
     )
 
+    /** Default. */
     val default: SpeedTestPreset get() = all.first()
 
     fun presetFor(url: String): SpeedTestPreset? = all.firstOrNull { it.url.equals(url.trim(), ignoreCase = true) }

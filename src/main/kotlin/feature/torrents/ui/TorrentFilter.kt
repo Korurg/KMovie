@@ -5,11 +5,23 @@ import com.github.korurg.feature.torrserver.domain.TORRENT_PROGRESS_COMPLETE
 import com.github.korurg.feature.torrserver.domain.TorrentState
 
 /** Filter chips of the torrents screen. */
-enum class TorrentFilter(val labelKey: String) {
+enum class TorrentFilter(
+    /** Label key filter. */
+    val labelKey: String,
+) {
+    /** ALL filter. */
     ALL("all"),
+
+    /** Seeding filter. */
     SEEDING("torrentFilterSeeding"),
+
+    /** Downloading filter. */
     DOWNLOADING("torrentFilterDownloading"),
+
+    /** Metadata filter. */
     METADATA("torrentFilterMetadata"),
+
+    /** Error filter. */
     ERROR("torrentFilterError"),
     ;
 

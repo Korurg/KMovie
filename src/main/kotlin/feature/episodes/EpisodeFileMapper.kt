@@ -2,11 +2,15 @@ package com.github.korurg.feature.episodes
 
 import com.github.korurg.database.EpisodeRepository
 import com.github.korurg.database.WatchProgressRepository
+import com.github.korurg.database.domain.EpisodeFileMappingRequest
+import com.github.korurg.database.domain.EpisodeFileRecord
 import com.github.korurg.database.domain.EpisodeKey
 import com.github.korurg.feature.episodes.domain.EpisodeRef
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.isVideo
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -18,7 +22,11 @@ private val logger = KotlinLogging.logger {}
  * Kept apart from [TorrentEpisodeService]: the mapping is what makes a pack's episodes
  * known, and the series block only reads what is already there.
  */
-class EpisodeFileMapper(private val episodes: EpisodeRepository, private val progress: WatchProgressRepository) {
+class EpisodeFileMapper(
+    private val episodes: EpisodeRepository,
+    private val progress: WatchProgressRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
 
     /**
      * Writes the mapping of one torrent's files to its title's episodes.
@@ -34,7 +42,7 @@ class EpisodeFileMapper(private val episodes: EpisodeRepository, private val pro
         torrentHash: String,
         files: List<TorrentFile>,
         version: Int = EpisodeNameParser.VERSION,
-    ): Int = withContext(Dispatchers.IO) {
+    ): Int = withContext(ioDispatcher) {
         val hash = torrentHash.lowercase()
         val mapped = runCatching {
             val known = episodes.episodesOf(titleId)
@@ -52,17 +60,15 @@ class EpisodeFileMapper(private val episodes: EpisodeRepository, private val pro
                     ?: episodes.episodeFor(titleId, key)
                 val current = episodes.fileMapping(hash, file.path)
                 val repointed = current != null && current.episodeId != episode.id
-                if (repointed ||
-                    current == null ||
-                    current.fileIndex != file.id ||
-                    current.resolverVersion < version
-                ) {
+                if (needsMapping(current, file.id, version) || repointed) {
                     episodes.saveFileMapping(
-                        episodeId = episode.id,
-                        torrentHash = hash,
-                        filePath = file.path,
-                        fileIndex = file.id,
-                        resolverVersion = version,
+                        EpisodeFileMappingRequest(
+                            episodeId = episode.id,
+                            torrentHash = hash,
+                            filePath = file.path,
+                            fileIndex = file.id,
+                            resolverVersion = version,
+                        ),
                     )
                 }
                 // A better parser moves the file to another episode, and the playhead
@@ -103,8 +109,8 @@ class EpisodeFileMapper(private val episodes: EpisodeRepository, private val pro
         torrentHash: String,
         files: List<TorrentFile>,
         continued: EpisodeRef? = null,
-    ): TorrentFile? = withContext(Dispatchers.IO) {
-        runCatching { mapFiles(titleId, torrentHash, files) }
+    ): TorrentFile? = withContext(ioDispatcher) {
+        runCatchingCancellable { mapFiles(titleId, torrentHash, files) }
         val mappings = runCatching { episodes.fileMappings(listOf(torrentHash))[torrentHash.lowercase()] }
             .getOrDefault(emptyList())
             .orEmpty()
@@ -128,4 +134,7 @@ class EpisodeFileMapper(private val episodes: EpisodeRepository, private val pro
         // The largest of the episode's files, so two voice-overs do not pick at random.
         files.filter { it.isVideo() && it.path in paths }.maxByOrNull { it.length }
     }
+
+    private fun needsMapping(current: EpisodeFileRecord?, fileIndex: Int, version: Int): Boolean =
+        current == null || current.fileIndex != fileIndex || current.resolverVersion < version
 }

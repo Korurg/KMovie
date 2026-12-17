@@ -4,9 +4,11 @@ import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.ProxyServer
 import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.feature.proxy.domain.Route
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.speed.DownloadSpeedMeter
 import com.github.korurg.shared.speed.SpeedResult
 import io.ktor.client.request.get
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.InetSocketAddress
@@ -31,6 +33,7 @@ class ProxyHealthService(
     private val router: ProxyRouter,
     private val speedMeter: DownloadSpeedMeter = DownloadSpeedMeter(),
     private val speedTarget: () -> String = { ProxySpeedTarget.URL },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** The addresses the panel lists, derived from the live config on every call. */
     fun targets(): List<ProbeTarget> = ProbeTargets.from(
@@ -42,11 +45,11 @@ class ProxyHealthService(
     fun servers(): List<ProxyServer> = router.servers()
 
     /** Runs every target directly and through every proxy. */
-    suspend fun checkAll(): List<AddressHealth> = withContext(Dispatchers.IO) {
+    suspend fun checkAll(): List<AddressHealth> = withContext(ioDispatcher) {
         targets().map { target -> check(target) }
     }
 
-    suspend fun check(target: ProbeTarget): AddressHealth = withContext(Dispatchers.IO) {
+    suspend fun check(target: ProbeTarget): AddressHealth = withContext(ioDispatcher) {
         val direct = probe(target, route = null)
         val viaProxy = if (target.local || router.directRule(target.host).isDirect) {
             emptyMap()
@@ -57,11 +60,11 @@ class ProxyHealthService(
     }
 
     /** Opens [target] through an explicit route; `null` means direct. */
-    suspend fun probe(target: ProbeTarget, route: Route?): Reachability = withContext(Dispatchers.IO) {
+    suspend fun probe(target: ProbeTarget, route: Route?): Reachability = withContext(ioDispatcher) {
         if (target.url.isBlank()) return@withContext Reachability.NotConfigured
         val startedAt = System.currentTimeMillis()
         val client = factory.forRoute(route, expectSuccess = false)
-        runCatching { client.get(target.url) }
+        runCatchingCancellable { client.get(target.url) }
             .fold(
                 onSuccess = { Reachability.Reachable(System.currentTimeMillis() - startedAt) },
                 onFailure = { Reachability.Unreachable(mask(it)) },
@@ -75,7 +78,7 @@ class ProxyHealthService(
      * given by name would otherwise report a "ping" that mixes DNS time with the connect
      * and comes out as 0 ms when the stack is fast or the name was already cached.
      */
-    suspend fun ping(server: ProxyServer): Reachability = withContext(Dispatchers.IO) {
+    suspend fun ping(server: ProxyServer): Reachability = withContext(ioDispatcher) {
         val address = runCatching { InetSocketAddress(server.host, server.port) }.getOrNull()
             ?: return@withContext Reachability.Unreachable("bad address")
         val samples = (1..PING_ATTEMPTS).mapNotNull {
@@ -104,7 +107,7 @@ class ProxyHealthService(
      * proxy-check traffic. No silent Cloudflare fallback happens if a URL is blank —
      * the proxy target is a single explicit constant.
      */
-    suspend fun speed(route: Route?): SpeedResult = withContext(Dispatchers.IO) {
+    suspend fun speed(route: Route?): SpeedResult = withContext(ioDispatcher) {
         val client = factory.forRoute(route, expectSuccess = false)
         when (val result = speedMeter.measure(speedTarget(), client)) {
             is SpeedResult.Measured -> result
@@ -129,7 +132,10 @@ class ProxyHealthService(
     }
 
     companion object {
+        /** Ping attempts. */
         const val PING_ATTEMPTS = 3
+
+        /** Ping timeout millis. */
         const val PING_TIMEOUT_MILLIS = 3_000
         private const val MASK = "***"
     }

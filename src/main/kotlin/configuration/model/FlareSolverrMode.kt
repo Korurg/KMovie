@@ -5,9 +5,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class FlareSolverrMode {
+    /** Docker. */
     @SerialName("docker")
     DOCKER,
 
+    /** Remote. */
     @SerialName("remote")
     REMOTE,
 }

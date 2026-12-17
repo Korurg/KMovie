@@ -11,13 +11,24 @@ import com.github.korurg.feature.audio.domain.AudioOption
  */
 sealed interface AudioStart {
     /** Play with the remembered studio and, when the file's own row knows it, its track. */
-    data class Remembered(val studioId: Long, val trackIndex: Int?) : AudioStart
+    data class Remembered(
+        /** Studio ID. */
+        val studioId: Long,
+        /** Track index. */
+        val trackIndex: Int?,
+    ) : AudioStart
 
     /** A title-wide choice: no track index belongs to this file, so it is applied after launch. */
-    data class TitleWide(val studioId: Long) : AudioStart
+    data class TitleWide(
+        /** Studio ID. */
+        val studioId: Long,
+    ) : AudioStart
 
     /** No remembered choice: none, a single track, or the picker's answer. */
-    data class Options(val options: List<AudioOption>) : AudioStart
+    data class Options(
+        /** Options. */
+        val options: List<AudioOption>,
+    ) : AudioStart
 
     companion object {
         fun decide(

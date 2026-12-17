@@ -4,4 +4,9 @@ import kotlinx.serialization.Serializable
 
 /** `credits` of a title: cast and crew. */
 @Serializable
-data class RawCredits(val cast: List<RawCastMember> = emptyList(), val crew: List<RawCrewMember> = emptyList())
+data class RawCredits(
+    /** Cast. */
+    val cast: List<RawCastMember> = emptyList(),
+    /** Crew. */
+    val crew: List<RawCrewMember> = emptyList(),
+)

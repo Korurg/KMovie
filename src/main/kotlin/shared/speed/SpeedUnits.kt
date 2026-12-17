@@ -8,8 +8,13 @@ package com.github.korurg.shared.speed
  * so the UI, the scorer and the speed test cannot drift apart.
  */
 object SpeedUnits {
+    /** Bits per byte. */
     const val BITS_PER_BYTE = 8.0
+
+    /** Bits per megabit. */
     const val BITS_PER_MEGABIT = 1_000_000.0
+
+    /** Bytes per megabyte. */
     const val BYTES_PER_MEGABYTE = 1_000_000.0
 
     /** Bytes per second -> megabits per second. */

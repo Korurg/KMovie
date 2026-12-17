@@ -22,18 +22,22 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "title_external_id")
 interface TitleExternalId {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
 
+    /** Title. */
     @Key
     @ManyToOne
     @JoinColumn(name = "title_id")
     val title: Title
 
+    /** Source. */
     @Key
     val source: String
 
+    /** Media type. */
     @Key
     @Column(name = "media_type")
     val mediaType: MediaType
@@ -42,6 +46,7 @@ interface TitleExternalId {
     @Column(name = "external_id")
     val externalId: String
 
+    /** Created at. */
     @Column(name = "created_at")
     val createdAt: Long
 }

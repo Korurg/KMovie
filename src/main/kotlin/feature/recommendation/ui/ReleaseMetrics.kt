@@ -116,8 +116,14 @@ private fun speedTooltip(speed: SpeedAssessment): String {
 
         ReleaseGrade.UNKNOWN -> localizedText("releaseSpeedUnknown")
     }
+    val note = qualityNote(speed)
+    return if (note != null) base + "\n" + note else base
+}
+
+@Composable
+private fun qualityNote(speed: SpeedAssessment): String? {
     val preferred = speed.preferredQuality
-    val qualityNote = when {
+    return when {
         preferred != null && speed.exceedsTarget -> localizedText(
             "releaseQualityAbovePreferred",
             "quality" to speed.quality.shortLabel(),
@@ -137,7 +143,6 @@ private fun speedTooltip(speed: SpeedAssessment): String {
 
         else -> null
     }
-    return if (qualityNote != null) base + "\n" + qualityNote else base
 }
 
 @Composable

@@ -2,6 +2,7 @@ package com.github.korurg.feature.library
 
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.domain.TitleRecord
+import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
@@ -61,22 +62,24 @@ class LibraryService(
      * TMDB carries metadata the release does not: the name, the poster and the year are
      * kept so the card opens with them while the torrent downloads.
      */
-    private suspend fun storeDetails(title: TitleRecord?, details: TmdbTitleDetails) {
+    private fun storeDetails(title: TitleRecord?, details: TmdbTitleDetails) {
         if (title == null) return
         runCatching {
             titles.saveTitle(
-                mediaType = details.type,
-                tmdbId = details.id.value,
-                translation = TitleTranslation(
-                    language = language(),
-                    title = details.title,
-                    originalTitle = details.originalTitle,
-                    overview = details.overview.takeIf { it.isNotBlank() },
+                TitleSaveRequest(
+                    mediaType = details.type,
+                    tmdbId = details.id.value,
+                    translation = TitleTranslation(
+                        language = language(),
+                        title = details.title,
+                        originalTitle = details.originalTitle,
+                        overview = details.overview.takeIf { it.isNotBlank() },
+                    ),
+                    posterPath = details.posterPath,
+                    backdropPath = details.backdropPath,
+                    releaseYear = details.releaseYear,
+                    voteAverage = details.voteAverage,
                 ),
-                posterPath = details.posterPath,
-                backdropPath = details.backdropPath,
-                releaseYear = details.releaseYear,
-                voteAverage = details.voteAverage,
             )
         }
     }

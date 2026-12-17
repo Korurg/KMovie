@@ -15,9 +15,11 @@ import kotlinx.serialization.Serializable
 data class JackettConfig(
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val connections: List<JackettConnection>? = null,
+    /** Legacy instances. */
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("remoteJackettInstances")
     val legacyInstances: List<LegacyRemoteJackettInstance> = emptyList(),
+    /** Legacy instance. */
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     @SerialName("remoteJackettInstance")
     val legacyInstance: LegacyRemoteJackettInstance? = null,

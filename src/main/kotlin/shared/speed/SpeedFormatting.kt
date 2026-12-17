@@ -8,4 +8,6 @@ fun formatMegabitsPerSecond(megabitsPerSecond: Double): String = String.format(L
 /** Decimal megabytes of a speed-test sample, matching the decimal Mbps definition. */
 fun formatSpeedSampleMegabytes(bytes: Long): String = String.format(Locale.ROOT, "%.1f", SpeedUnits.megabytes(bytes))
 
-fun formatSpeedSampleSeconds(millis: Long): String = String.format(Locale.ROOT, "%.1f", millis / 1000.0)
+fun formatSpeedSampleSeconds(millis: Long): String = String.format(Locale.ROOT, "%.1f", millis / MILLIS_PER_SECOND)
+
+private const val MILLIS_PER_SECOND = 1000.0

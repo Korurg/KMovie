@@ -11,7 +11,13 @@ import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
  * the year narrows the match when several films share a name and is dropped when TMDB
  * has no date.
  */
-data class ReleaseQuery(val query: String, val year: Int?) {
+data class ReleaseQuery(
+    /** Query. */
+    val query: String,
+    /** Year. */
+    val year: Int?,
+) {
+    /** Text. */
     val text: String get() = listOfNotNull(query, year?.toString()).joinToString(" ")
 }
 

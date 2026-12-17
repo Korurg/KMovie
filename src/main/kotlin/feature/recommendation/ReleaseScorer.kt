@@ -34,39 +34,13 @@ class ReleaseScorer {
         val seasonMatches = profile.targetSeason?.let { season ->
             if (result.seasons.isEmpty()) null else season in result.seasons
         }
-
-        val seedersTier = when (seeders.grade) {
-            ReleaseGrade.GOOD -> 4.0
-            ReleaseGrade.WARNING -> 3.0
-            ReleaseGrade.UNKNOWN -> 2.0
-            ReleaseGrade.BAD -> 1.0
-        }
-        val speedPoints = when (speed.grade) {
-            ReleaseGrade.GOOD -> 100.0
-            ReleaseGrade.WARNING -> 60.0
-            ReleaseGrade.UNKNOWN -> 40.0
-            ReleaseGrade.BAD -> 10.0
-        } + when {
-            speed.exceedsTarget -> -12.0
-            speed.matchesTarget -> 4.0
-            else -> 0.0
-        }
-        val voicePoints = (voice.rating ?: NEUTRAL_VOICE_RATING) * 10.0 + if (
-            voice.studioId != null && voice.studioId == profile.preferredStudioId
-        ) {
-            2.0
-        } else {
-            0.0
-        }
-        val seasonPoints = if (seasonMatches == true) 1_000.0 else 0.0
         val seederTieBreak = min(seeders.seeders ?: 0L, 1_000L) / 1_000.0
-
         return ReleaseEvaluation(
             key = result.key,
-            score = seedersTier * 1_000_000_000.0 +
-                speedPoints * 100_000.0 +
-                seasonPoints +
-                voicePoints +
+            score = seedersTier(seeders.grade) * 1_000_000_000.0 +
+                speedPoints(speed) * 100_000.0 +
+                seasonPoints(seasonMatches) +
+                voicePoints(voice, profile.preferredStudioId) +
                 seederTieBreak,
             speed = speed,
             voice = voice,
@@ -74,6 +48,34 @@ class ReleaseScorer {
             seasonMatches = seasonMatches,
         )
     }
+
+    private fun seedersTier(grade: ReleaseGrade): Double = when (grade) {
+        ReleaseGrade.GOOD -> SEEDERS_TIER_GOOD
+        ReleaseGrade.WARNING -> SEEDERS_TIER_WARNING
+        ReleaseGrade.UNKNOWN -> SEEDERS_TIER_UNKNOWN
+        ReleaseGrade.BAD -> SEEDERS_TIER_BAD
+    }
+
+    private fun speedPoints(speed: SpeedAssessment): Double {
+        val base = when (speed.grade) {
+            ReleaseGrade.GOOD -> 100.0
+            ReleaseGrade.WARNING -> 60.0
+            ReleaseGrade.UNKNOWN -> 40.0
+            ReleaseGrade.BAD -> 10.0
+        }
+        return base + when {
+            speed.exceedsTarget -> SPEED_PENALTY_EXCEEDS
+            speed.matchesTarget -> SPEED_BONUS_MATCH
+            else -> 0.0
+        }
+    }
+
+    private fun voicePoints(voice: VoiceAssessment, preferredStudioId: Long?): Double {
+        val base = (voice.rating ?: NEUTRAL_VOICE_RATING) * 10.0
+        return if (voice.studioId != null && voice.studioId == preferredStudioId) base + 2.0 else base
+    }
+
+    private fun seasonPoints(seasonMatches: Boolean?): Double = if (seasonMatches == true) SEASON_BONUS else 0.0
 
     private fun speedAssessment(result: SearchResult, profile: RecommendationProfile): SpeedAssessment {
         val bitrateMbps = requiredBitrateMbps(result)
@@ -163,10 +165,10 @@ class ReleaseScorer {
     }
 
     private fun VideoQuality.nominalHeight(): Int? = when (this) {
-        VideoQuality.P720 -> 720
-        VideoQuality.P1080 -> 1080
-        VideoQuality.P1440 -> 1440
-        VideoQuality.P2160 -> 2160
+        VideoQuality.P720 -> HEIGHT_720
+        VideoQuality.P1080 -> HEIGHT_1080
+        VideoQuality.P1440 -> HEIGHT_1440
+        VideoQuality.P2160 -> HEIGHT_2160
         VideoQuality.UNKNOWN -> null
     }
 
@@ -174,11 +176,25 @@ class ReleaseScorer {
         VideoQuality.UNKNOWN -> 0
         VideoQuality.P720 -> 1
         VideoQuality.P1080 -> 2
-        VideoQuality.P1440 -> 3
-        VideoQuality.P2160 -> 4
+        VideoQuality.P1440 -> RANK_1440
+        VideoQuality.P2160 -> RANK_2160
     }
 
     companion object {
+        private const val SEEDERS_TIER_GOOD = 4.0
+        private const val SEEDERS_TIER_WARNING = 3.0
+        private const val SEEDERS_TIER_UNKNOWN = 2.0
+        private const val SEEDERS_TIER_BAD = 1.0
+        private const val SPEED_PENALTY_EXCEEDS = -12.0
+        private const val SPEED_BONUS_MATCH = 4.0
+        private const val SEASON_BONUS = 1_000.0
+        private const val HEIGHT_720 = 720
+        private const val HEIGHT_1080 = 1080
+        private const val HEIGHT_1440 = 1440
+        private const val HEIGHT_2160 = 2160
+        private const val RANK_1440 = 3
+        private const val RANK_2160 = 4
+
         /** Below 60% of the channel a release plays comfortably. */
         const val FITS_RATIO = 0.60
 
@@ -187,10 +203,17 @@ class ReleaseScorer {
 
         /** A window within 20% of the nominal height is treated as a match. */
         const val SCREEN_TOLERANCE = 1.20
+
+        /** Match ratio. */
         const val MATCH_RATIO = 0.80
 
+        /** Seeders good. */
         const val SEEDERS_GOOD = 20L
+
+        /** Seeders warning. */
         const val SEEDERS_WARNING = 6L
+
+        /** Neutral voice rating. */
         const val NEUTRAL_VOICE_RATING = 3
     }
 }

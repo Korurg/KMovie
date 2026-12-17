@@ -9,10 +9,15 @@ package com.github.korurg.feature.title.domain
  * already returns.
  */
 data class TitleTorrent(
+    /** Hash. */
     val hash: String,
+    /** Title. */
     val title: String,
+    /** Tracker. */
     val tracker: String?,
+    /** Quality. */
     val quality: String?,
+    /** Size bytes. */
     val sizeBytes: Long?,
     /** Timestamp TorrServer reports for the torrent; newest first sorts on it. */
     val addedAt: Long?,

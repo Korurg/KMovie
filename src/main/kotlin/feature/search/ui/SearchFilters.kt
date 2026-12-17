@@ -19,11 +19,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.jackett.domain.SortOption
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.theme.UnavailableChipContainer
+import com.github.korurg.ui.theme.UnavailableChipLabel
 
 /** Label plus its chips, one row per filter. */
 @Composable
@@ -169,8 +170,8 @@ private fun chipColors(
     return FilterChipDefaults.filterChipColors(
         containerColor = colors.surface,
         labelColor = colors.onSurface,
-        selectedContainerColor = if (unavailableSelected) Color(0xFF756C4C) else colors.primary,
-        selectedLabelColor = if (unavailableSelected) Color(0xFFF1E4BE) else colors.onPrimary,
+        selectedContainerColor = if (unavailableSelected) UnavailableChipContainer else colors.primary,
+        selectedLabelColor = if (unavailableSelected) UnavailableChipLabel else colors.onPrimary,
     )
 }
 

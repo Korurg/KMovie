@@ -96,8 +96,13 @@ class AudioStudioRepository(private val sql: KSqlClient) {
     }
 
     companion object {
+        /** Min rating. */
         const val MIN_RATING = 1
+
+        /** Max rating. */
         const val MAX_RATING = 5
+
+        /** Default rating. */
         const val DEFAULT_RATING = 3
     }
 }

@@ -27,8 +27,13 @@ data class TmdbConfig(
         get() = enabled && apiKey.isNotBlank()
 
     companion object {
+        /** Default poster cache limit bytes. */
         const val DEFAULT_POSTER_CACHE_LIMIT_BYTES = 512L * 1024 * 1024
+
+        /** Min poster cache limit bytes. */
         const val MIN_POSTER_CACHE_LIMIT_BYTES = 32L * 1024 * 1024
+
+        /** Max poster cache limit bytes. */
         const val MAX_POSTER_CACHE_LIMIT_BYTES = 16L * 1024 * 1024 * 1024
 
         /** Relative to [AppPaths.root]; the root is configurable in one place. */

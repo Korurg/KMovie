@@ -1,6 +1,7 @@
 package com.github.korurg.feature.playback
 
 import com.github.korurg.database.WatchProgressRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -11,7 +12,10 @@ import kotlinx.coroutines.withContext
  * through this service keeps the screen off `database` and keeps the query shape in
  * one place if the history model changes.
  */
-class ResumePoints(private val progress: WatchProgressRepository) {
+class ResumePoints(
+    private val progress: WatchProgressRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
 
     /**
      * Stored positions of [torrentHashes], keyed by hash and then by file path.
@@ -19,7 +23,7 @@ class ResumePoints(private val progress: WatchProgressRepository) {
      * A failing read answers no points: the card then simply shows no progress bar.
      */
     suspend fun byFilePath(torrentHashes: Collection<String>): Map<String, Map<String, Int>> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             runCatching {
                 progress.byHashes(torrentHashes).mapValues { (_, rows) ->
                     rows.associate { it.filePath to it.positionSeconds }

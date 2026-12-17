@@ -24,11 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
 import com.github.korurg.feature.recommendation.ui.ReleaseBestBadge
 import com.github.korurg.feature.recommendation.ui.ReleaseMetrics
 import com.github.korurg.shared.video.VideoQuality
@@ -36,18 +34,12 @@ import com.github.korurg.ui.formatDuration
 import com.github.korurg.ui.formatSize
 import com.github.korurg.ui.localizedText
 import com.github.korurg.ui.theme.CardColor
+import com.github.korurg.ui.theme.DangerColor
 import com.github.korurg.ui.theme.SuccessColor
 
 /** One result in the search list; a click opens the full detail screen. */
 @Composable
-fun SearchResultItem(
-    result: SearchResult,
-    adding: Boolean,
-    onClick: () -> Unit,
-    onWatch: () -> Unit,
-    evaluation: ReleaseEvaluation? = null,
-    isBest: Boolean = false,
-) {
+fun SearchResultItem(result: SearchResult, state: SearchResultItemState, onClick: () -> Unit, onWatch: () -> Unit) {
     Surface(
         color = CardColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -68,10 +60,10 @@ fun SearchResultItem(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (isBest) ReleaseBestBadge()
+                    if (state.isBest) ReleaseBestBadge()
                 }
                 ResultMeta(result)
-                evaluation?.let { ReleaseMetrics(it) }
+                state.evaluation?.let { ReleaseMetrics(it) }
                 if (result.audio.isNotEmpty()) {
                     VoiceTags(result.audio)
                 }
@@ -79,9 +71,9 @@ fun SearchResultItem(
             Box(contentAlignment = Alignment.TopCenter) {
                 Button(
                     onClick = onWatch,
-                    enabled = !adding && result.torrentLink != null,
+                    enabled = !state.adding && result.torrentLink != null,
                 ) {
-                    if (adding) {
+                    if (state.adding) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
                         Icon(
@@ -204,10 +196,10 @@ private fun PeerStats(seeders: Long?, peers: Long?) {
             Icon(
                 imageVector = Icons.Filled.ArrowDownward,
                 contentDescription = localizedText("peersShort"),
-                tint = Color(0xFFE57373),
+                tint = DangerColor,
                 modifier = Modifier.size(14.dp),
             )
-            Text(peers.toString(), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE57373))
+            Text(peers.toString(), style = MaterialTheme.typography.bodyMedium, color = DangerColor)
         }
     }
 }

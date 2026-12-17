@@ -2,7 +2,11 @@ package com.github.korurg.feature.title
 
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleRepository
+import com.github.korurg.database.domain.ReleaseSaveRequest
+import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
+import com.github.korurg.database.domain.TorrentSaveRequest
+import com.github.korurg.database.linkRelease
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
@@ -45,8 +49,7 @@ class TitleTorrentsTest {
         directory.toFile().deleteRecursively()
     }
 
-    @Test
-    fun `a title lists the torrents of its releases, newest first`() {
+    private fun startAppKoin() {
         startKoin {
             modules(
                 databaseModule(databasePath = { directory.resolve("kmovie.db") }),
@@ -63,36 +66,51 @@ class TitleTorrentsTest {
                 libraryModule(),
             )
         }
+    }
+
+    @Test
+    fun `a title lists the torrents of its releases, newest first`() {
+        startAppKoin()
         val koin = KoinPlatform.getKoin()
         val service = koin.get<TitleService>()
         val titles = koin.get<TitleRepository>()
         val releases = koin.get<ReleaseTorrentRepository>()
 
         val title = titles.saveTitle(
-            mediaType = MediaType.MOVIE,
-            tmdbId = 693134,
-            translation = TitleTranslation(
-                language = Language.RU,
-                title = "Дюна: Часть вторая",
-                originalTitle = "Dune: Part Two",
-                overview = null,
+            TitleSaveRequest(
+                mediaType = MediaType.MOVIE,
+                tmdbId = 693134,
+                translation = TitleTranslation(
+                    language = Language.RU,
+                    title = "Дюна: Часть вторая",
+                    originalTitle = "Dune: Part Two",
+                    overview = null,
+                ),
+                posterPath = "/dune.jpg",
+                backdropPath = null,
+                releaseYear = 2024,
+                voteAverage = 8.1,
             ),
-            posterPath = "/dune.jpg",
-            backdropPath = null,
-            releaseYear = 2024,
-            voteAverage = 8.1,
         )
-        val older = releases.saveTorrent(hash = "a".repeat(40), title = "Dune 1080p", addedAt = 1_000)
-        val newer = releases.saveTorrent(hash = "b".repeat(40), title = "Dune 2160p", addedAt = 2_000)
+        val older = releases.saveTorrent(
+            TorrentSaveRequest(hash = "a".repeat(40), title = "Dune 1080p", addedAt = 1_000),
+        )
+        val newer = releases.saveTorrent(
+            TorrentSaveRequest(hash = "b".repeat(40), title = "Dune 2160p", addedAt = 2_000),
+        )
         val firstRelease = releases.saveRelease(
-            releaseKey = "magnet:first", title = "Dune 1080p", tracker = "rutracker", category = "movie",
-            sizeBytes = 1_000, quality = VideoQuality.P1080, seeders = 5, peers = 1,
-            publishedAt = null, releaseLink = "magnet:first",
+            ReleaseSaveRequest(
+                releaseKey = "magnet:first", title = "Dune 1080p", tracker = "rutracker", category = "movie",
+                sizeBytes = 1_000, quality = VideoQuality.P1080, seeders = 5, peers = 1,
+                publishedAt = null, releaseLink = "magnet:first",
+            ),
         )
         val secondRelease = releases.saveRelease(
-            releaseKey = "magnet:second", title = "Dune 2160p", tracker = "kinozal", category = "movie",
-            sizeBytes = 2_000, quality = VideoQuality.P2160, seeders = 9, peers = 2,
-            publishedAt = null, releaseLink = "magnet:second",
+            ReleaseSaveRequest(
+                releaseKey = "magnet:second", title = "Dune 2160p", tracker = "kinozal", category = "movie",
+                sizeBytes = 2_000, quality = VideoQuality.P2160, seeders = 9, peers = 2,
+                publishedAt = null, releaseLink = "magnet:second",
+            ),
         )
         releases.link(firstRelease, older)
         releases.link(secondRelease, newer)
@@ -111,39 +129,26 @@ class TitleTorrentsTest {
 
     @Test
     fun `a title nobody downloaded has no torrents`() {
-        startKoin {
-            modules(
-                databaseModule(databasePath = { directory.resolve("kmovie.db") }),
-                configurationModule(configurationPath = directory.resolve("config.json")),
-                serializationModule(),
-                httpClientModule(),
-                jackettModule(),
-                torrServerModule(),
-                playerModule(),
-                tmdbModule(),
-                titleModule(),
-                searchModule(),
-                homeModule(),
-                libraryModule(),
-            )
-        }
+        startAppKoin()
         val koin = KoinPlatform.getKoin()
         val service = koin.get<TitleService>()
         val titles = koin.get<TitleRepository>()
 
         val title = titles.saveTitle(
-            mediaType = MediaType.MOVIE,
-            tmdbId = 603,
-            translation = TitleTranslation(
-                language = Language.RU,
-                title = "Матрица",
-                originalTitle = "The Matrix",
-                overview = null,
+            TitleSaveRequest(
+                mediaType = MediaType.MOVIE,
+                tmdbId = 603,
+                translation = TitleTranslation(
+                    language = Language.RU,
+                    title = "Матрица",
+                    originalTitle = "The Matrix",
+                    overview = null,
+                ),
+                posterPath = null,
+                backdropPath = null,
+                releaseYear = 1999,
+                voteAverage = 8.2,
             ),
-            posterPath = null,
-            backdropPath = null,
-            releaseYear = 1999,
-            voteAverage = 8.2,
         )
 
         assertTrue(runBlocking { service.torrentsOf(title.id) }.isEmpty())

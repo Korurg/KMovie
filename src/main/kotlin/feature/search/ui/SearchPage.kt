@@ -36,46 +36,25 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.audio.AudioService
-import com.github.korurg.feature.audio.ui.AudioPickerDialogHost
 import com.github.korurg.feature.audio.ui.rememberAudioPicker
-import com.github.korurg.feature.episodes.domain.TitleTarget
-import com.github.korurg.feature.jackett.ReleaseTitleParser
-import com.github.korurg.feature.jackett.SearchService
-import com.github.korurg.feature.jackett.categoryKey
 import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.library.LibraryAddService
-import com.github.korurg.feature.library.WatchRelease
-import com.github.korurg.feature.playback.PlaybackService
-import com.github.korurg.feature.recommendation.ReleaseRecommender
 import com.github.korurg.feature.recommendation.domain.MonitorSize
 import com.github.korurg.feature.title.ui.SearchSource
-import com.github.korurg.feature.title.ui.TitlePageHost
-import com.github.korurg.feature.title.ui.TitlePageState
 import com.github.korurg.feature.title.ui.TmdbState
 import com.github.korurg.feature.title.ui.TmdbSuggestionPreview
 import com.github.korurg.feature.title.ui.TmdbSuggestionPreviewHint
-import com.github.korurg.feature.tmdb.TmdbGenreLoader
-import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
-import com.github.korurg.shared.language.LanguageState
-import com.github.korurg.shared.media.MediaType
 import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.theme.TmdbBadgeBackground
+import com.github.korurg.ui.theme.TmdbBadgeForeground
 import com.github.korurg.ui.widgets.TmdbSuggestionRow
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
@@ -88,193 +67,74 @@ import org.koin.compose.koinInject
  * does not know.
  */
 @Composable
-fun SearchPage(
-    state: SearchState = koinInject(),
-    service: SearchService = koinInject(),
-    watchRelease: WatchRelease = koinInject(),
-    addService: LibraryAddService = koinInject(),
-    playService: PlaybackService = koinInject(),
-    tmdbService: TmdbService = koinInject(),
-    tmdbState: TmdbState = koinInject(),
-    titlePage: TitlePageState = koinInject(),
-    genreLoader: TmdbGenreLoader = koinInject(),
-    language: LanguageState = koinInject(),
-    audioService: AudioService = koinInject(),
-    monitorSize: MonitorSize? = null,
-    recommender: ReleaseRecommender = koinInject(),
-) {
+fun SearchPage(state: SearchState = koinInject(), monitorSize: MonitorSize? = null) {
     val scope = rememberCoroutineScope()
     val audioPicker = rememberAudioPicker()
-    var currentAudioResult by remember { mutableStateOf<SearchResult?>(null) }
-    val tmdbAvailable = tmdbService.available
-    // Seeded from the applied query: after returning from Settings the local
-    // remember is fresh, and an empty value would make filter changes no-ops.
-    var debouncedQuery by remember { mutableStateOf(state.appliedQuery) }
-    val adding by addService.inProgress.collectAsState()
-    val currentLanguage by language.languageFlow.collectAsState()
-
-    // Genres come from the database, loaded on start or from the settings screen.
-    LaunchedEffect(tmdbAvailable, currentLanguage) {
-        if (tmdbAvailable) {
-            tmdbState.genreNames = genreLoader.genreNames(currentLanguage)
-            genreLoader.refreshInBackground()
-        }
-    }
-
-    // TMDB becomes the default source as soon as it is usable; an explicit choice
-    // made by the user is respected afterwards.
-    LaunchedEffect(tmdbAvailable) {
-        if (!tmdbState.sourceChosen) {
-            tmdbState.source = if (tmdbAvailable) SearchSource.TMDB else SearchSource.JACKETT
-        }
-    }
+    val services = rememberSearchPageServices()
+    val tmdbAvailable = services.tmdbService.available
+    val adding by services.addService.inProgress.collectAsState()
 
     // The three pipelines live in the controller; the page only hosts their effects.
-    val controller = remember(service, tmdbService, recommender) {
-        SearchController(state, tmdbState, service, tmdbService, recommender = recommender)
-    }
-
-    LaunchedEffect(state.query) {
-        controller.debounceQuery { debouncedQuery = it }
-    }
-
-    LaunchedEffect(
-        debouncedQuery,
-        state.category,
-        state.voice,
-        state.quality,
-        state.season,
-        state.sort,
-        state.descending,
-        state.refreshGeneration,
-        state.rankingRevision,
-        tmdbState.source,
-        monitorSize,
-    ) {
-        controller.runSearch(debouncedQuery, monitorSize)
-    }
-
-    LaunchedEffect(state.query, tmdbState.source, tmdbAvailable) {
-        controller.loadSuggestions()
-    }
-
-    fun watch(result: SearchResult) {
-        if (result.torrentLink == null) return
-        currentAudioResult = result
-        scope.launch {
-            state.notice = watchRelease.watch(
-                result = result,
-                pickAudio = { options -> audioPicker.pick(options) },
-            )
-        }
-    }
-
-    /**
-     * Opens a TMDB title.
-     *
-     * The card itself is loaded by [TitlePageHost], which owns the "TMDB optional"
-     * logic; here only the entry point is chosen, so the same card opens from a
-     * suggestion and from a Jackett result.
-     */
-    fun openTitle(title: TmdbTitle) {
-        titlePage.open(
-            TitleTarget.Tmdb(
-                id = title.id,
-                type = title.type,
-                title = title.title,
-                originalTitle = title.originalTitle,
-                releaseYear = title.releaseYear,
-            ),
+    val controller = remember(services.service, services.tmdbService, services.recommender) {
+        SearchController(
+            state,
+            services.tmdbState,
+            services.service,
+            services.tmdbService,
+            recommender = services.recommender,
         )
     }
+    SearchPageEffects(state, services, controller, monitorSize)
 
-    /** Opens a Jackett result as a title: its name and year are all the card needs. */
-    fun openRelease(result: SearchResult) {
-        val parsed = ReleaseTitleParser.parse(result.title)
-        titlePage.open(
-            TitleTarget.Release(
-                name = parsed.name ?: result.title.orEmpty(),
-                originalName = parsed.originalName,
-                year = parsed.year ?: result.releaseYear,
-                type = if (result.categoryKey() == "tv") MediaType.TV else MediaType.MOVIE,
-            ),
-        )
+    val actions = remember(state, services.titlePage, services.watchRelease, scope, audioPicker) {
+        SearchPageActions(state, services.titlePage, services.watchRelease, scope, audioPicker)
     }
 
-    // A failed playback (VLC missing, stream not ready) is reported through the same
-    // notice row the search already uses.
-    val playbackNotice by playService.notices.collectAsState()
-    LaunchedEffect(playbackNotice) {
-        playbackNotice?.let {
-            state.notice = it
-            playService.consumeNotice()
-        }
-    }
-
-    if (titlePage.target != null) {
-        TitlePageHost(
-            state = titlePage,
-            monitorSize = monitorSize,
-            onBack = {
-                // Back is one step: the card closes and the search screen itself
-                // appears with its query, filters and scroll intact. Which screen the
-                // card was opened from does not matter — it lives on search.
-                titlePage.reset()
-            },
-        )
+    if (services.titlePage.target != null) {
+        SearchTitleOverlay(services.titlePage, monitorSize)
         return
     }
 
+    SearchPageContent(
+        state = state,
+        tmdb = services.tmdbState,
+        tmdbAvailable = tmdbAvailable,
+        adding = adding,
+        actions = actions,
+    )
+    SearchAudioPicker(audioPicker, actions, state)
+}
+
+@Composable
+private fun SearchPageContent(
+    state: SearchState,
+    tmdb: TmdbState,
+    tmdbAvailable: Boolean,
+    adding: Set<String>,
+    actions: SearchPageActions,
+) {
     Column(Modifier.fillMaxSize().padding(24.dp)) {
-        SearchHeader(
-            state = state,
-            tmdb = tmdbState,
-            tmdbAvailable = tmdbAvailable,
-            onSourceChange = { chosen ->
-                tmdbState.sourceChosen = true
-                tmdbState.source = chosen
-            },
-            onRefresh = { state.refreshGeneration++ },
-        )
+        SearchHeader(state = state, tmdb = tmdb, tmdbAvailable = tmdbAvailable)
         Spacer(Modifier.height(12.dp))
 
-        if (tmdbAvailable && tmdbState.source == SearchSource.TMDB) {
+        if (tmdbAvailable && tmdb.source == SearchSource.TMDB) {
             TmdbResults(
                 state = state,
-                tmdb = tmdbState,
-                onOpen = ::openTitle,
+                tmdb = tmdb,
+                onOpen = actions::openTitle,
             )
         } else {
             SearchFilterRows(state)
             Spacer(Modifier.height(12.dp))
             SearchStatusRows(state)
             Spacer(Modifier.height(8.dp))
-            ResultsList(state, adding, onOpen = ::openRelease, onWatch = ::watch)
+            ResultsList(state, adding, onOpen = actions::openRelease, onWatch = actions::watch)
         }
     }
-
-    AudioPickerDialogHost(
-        picker = audioPicker,
-        onRatingChange = { option, rating ->
-            val updated = withContext(Dispatchers.IO) {
-                runCatching { audioService.rate(option, rating) }.getOrNull()
-                val result = currentAudioResult ?: return@withContext emptyList()
-                runCatching { audioService.optionsFor(result) }.getOrDefault(emptyList())
-            }
-            state.rankingRevision++
-            updated
-        },
-    )
 }
 
 @Composable
-private fun SearchHeader(
-    state: SearchState,
-    tmdb: TmdbState,
-    tmdbAvailable: Boolean,
-    onSourceChange: (SearchSource) -> Unit,
-    onRefresh: () -> Unit,
-) {
+private fun SearchHeader(state: SearchState, tmdb: TmdbState, tmdbAvailable: Boolean) {
     Column {
         Text(localizedText("search"), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(10.dp))
@@ -283,12 +143,18 @@ private fun SearchHeader(
                 SourceChip(
                     label = "TMDB",
                     selected = tmdb.source == SearchSource.TMDB,
-                    onClick = { onSourceChange(SearchSource.TMDB) },
+                    onClick = {
+                        tmdb.sourceChosen = true
+                        tmdb.source = SearchSource.TMDB
+                    },
                 )
                 SourceChip(
                     label = localizedText("searchSourceJackett"),
                     selected = tmdb.source == SearchSource.JACKETT,
-                    onClick = { onSourceChange(SearchSource.JACKETT) },
+                    onClick = {
+                        tmdb.sourceChosen = true
+                        tmdb.source = SearchSource.JACKETT
+                    },
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -303,34 +169,38 @@ private fun SearchHeader(
                     tmdb.appliedQuery = ""
                     tmdb.searchError = null
                 },
-                placeholder = localizedText("searchPlaceholder"),
                 showTmdbMark = tmdbAvailable && tmdb.source == SearchSource.TMDB,
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            if (tmdbAvailable && tmdb.source == SearchSource.TMDB) {
-                if (tmdb.searching) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp)
-                    Spacer(Modifier.width(8.dp))
-                }
-            } else {
-                IconButton(
-                    enabled = state.query.trim().length >= 3 && !state.loading,
-                    onClick = onRefresh,
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = localizedText("refreshSearch"))
-                }
-                if (state.hasFilters) {
-                    TextButton(onClick = { state.resetFilters() }) {
-                        Icon(
-                            Icons.Default.FilterAltOff,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(localizedText("resetFilters"))
-                    }
-                }
+            SearchFieldActions(state, tmdb, tmdbAvailable)
+        }
+    }
+}
+
+@Composable
+private fun SearchFieldActions(state: SearchState, tmdb: TmdbState, tmdbAvailable: Boolean) {
+    if (tmdbAvailable && tmdb.source == SearchSource.TMDB) {
+        if (tmdb.searching) {
+            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+    } else {
+        IconButton(
+            enabled = state.query.trim().length >= MIN_QUERY_LENGTH && !state.loading,
+            onClick = { state.refreshGeneration++ },
+        ) {
+            Icon(Icons.Default.Refresh, contentDescription = localizedText("refreshSearch"))
+        }
+        if (state.hasFilters) {
+            TextButton(onClick = { state.resetFilters() }) {
+                Icon(
+                    Icons.Default.FilterAltOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(localizedText("resetFilters"))
             }
         }
     }
@@ -356,18 +226,14 @@ private fun ColumnScope.TmdbResults(state: SearchState, tmdb: TmdbState, onOpen:
         Text(localizedText(it), color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(8.dp))
     }
-    if (state.query.trim().length < 3) {
+    if (state.query.trim().length < MIN_QUERY_LENGTH) {
         Text(
             text = localizedText("tmdbSearchHint"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         return
     }
-    if (!tmdb.searching &&
-        tmdb.suggestions.isEmpty() &&
-        tmdb.appliedQuery == state.query.trim() &&
-        tmdb.searchError == null
-    ) {
+    if (tmdb.isEmptyResult(state.query)) {
         Text(localizedText("nothingFound"), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
@@ -412,6 +278,12 @@ private fun ColumnScope.TmdbResults(state: SearchState, tmdb: TmdbState, onOpen:
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp),
     )
+}
+
+private fun TmdbState.isEmptyResult(query: String): Boolean {
+    if (searching || searchError != null) return false
+    if (suggestions.isNotEmpty()) return false
+    return appliedQuery == query.trim()
 }
 
 @Composable
@@ -520,9 +392,11 @@ private fun ColumnScope.ResultsList(
             items(state.response.items) { result ->
                 SearchResultItem(
                     result = result,
-                    adding = result.torrentLink?.let { adding.contains(it) } == true,
-                    evaluation = state.evaluations[result.key],
-                    isBest = result.key == state.bestKey,
+                    state = SearchResultItemState(
+                        adding = result.torrentLink?.let { adding.contains(it) } == true,
+                        evaluation = state.evaluations[result.key],
+                        isBest = result.key == state.bestKey,
+                    ),
                     onClick = { onOpen(result) },
                     onWatch = { onWatch(result) },
                 )
@@ -540,14 +414,13 @@ private fun SearchField(
     value: String,
     onValueChange: (String) -> Unit,
     onClear: () -> Unit,
-    placeholder: String,
     showTmdbMark: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(placeholder) },
+        placeholder = { Text(localizedText("searchPlaceholder")) },
         singleLine = true,
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         trailingIcon = {
@@ -556,13 +429,13 @@ private fun SearchField(
                 // suggestions is never in doubt.
                 if (showTmdbMark) {
                     Surface(
-                        color = Color(0x2264B5F6),
+                        color = TmdbBadgeBackground,
                         shape = MaterialTheme.shapes.small,
                     ) {
                         Text(
                             text = "TMDB",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF64B5F6),
+                            color = TmdbBadgeForeground,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }

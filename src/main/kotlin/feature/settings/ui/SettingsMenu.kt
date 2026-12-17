@@ -28,15 +28,7 @@ fun SettingsMenu(language: Language, onLanguageChange: (Language) -> Unit) {
     ) {
         SidePanel(
             selected = activeSettingsMenu,
-            onGeneralSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.GENERAL },
-            onAiSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.AI },
-            onRecommendationSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.RECOMMENDATION },
-            onJackettSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.JACKETT },
-            onTmdbSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.TMDB },
-            onTorrServerSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.TORRSERVER },
-            onVlcSettingsClick = { activeSettingsMenu = ActiveSettingsMenu.VLC },
-            onProxySettingsClick = { activeSettingsMenu = ActiveSettingsMenu.PROXY },
-            onAboutClick = { activeSettingsMenu = ActiveSettingsMenu.ABOUT },
+            onSelect = { activeSettingsMenu = it },
         )
         Column(
             modifier = Modifier

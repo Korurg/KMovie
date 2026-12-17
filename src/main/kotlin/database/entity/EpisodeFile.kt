@@ -24,10 +24,12 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "episode_file")
 interface EpisodeFile {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
 
+    /** Episode. */
     @Key
     @ManyToOne
     @JoinColumn(name = "episode_id")
@@ -47,9 +49,11 @@ interface EpisodeFile {
     @Column(name = "resolver_version")
     val resolverVersion: Int
 
+    /** Created at. */
     @Column(name = "created_at")
     val createdAt: Long
 
+    /** Updated at. */
     @Column(name = "updated_at")
     val updatedAt: Long
 }

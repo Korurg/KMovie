@@ -47,9 +47,11 @@ class VlcCommandBuilder(
     }
 
     companion object {
+        private const val FALLBACK_PORT = 8080
+
         /** An ephemeral port bound and released right away, just as a hint for VLC. */
         fun freePort(): Int = runCatching {
             ServerSocket(0).use { it.localPort }
-        }.getOrDefault(8080)
+        }.getOrDefault(FALLBACK_PORT)
     }
 }

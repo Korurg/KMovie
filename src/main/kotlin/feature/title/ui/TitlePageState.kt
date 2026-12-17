@@ -33,7 +33,11 @@ class TitlePageState {
 
     /** Catalog details when TMDB answered; `null` is the normal Jackett-only case. */
     var details by mutableStateOf<TmdbTitleDetails?>(null)
+
+    /** Details loading. */
     var detailsLoading by mutableStateOf(false)
+
+    /** Details error. */
     var detailsError by mutableStateOf<MessageKey?>(null)
 
     /** The card as the UI reads it: never null while [target] is set. */
@@ -41,6 +45,8 @@ class TitlePageState {
 
     /** Series block; empty for a film and for a title with no episodes. */
     var episodes by mutableStateOf(TitleEpisodes.EMPTY)
+
+    /** Selected season. */
     var selectedSeason by mutableStateOf<Int?>(null)
 
     /** Torrents the library holds for the title, newest first. */
@@ -51,15 +57,32 @@ class TitlePageState {
 
     /** Season the current [response] was searched for; `null` for a film. */
     var responseSeason by mutableStateOf<Int?>(null)
+
+    /** Releases loading. */
     var releasesLoading by mutableStateOf(false)
+
+    /** Whether searched. */
     var searched by mutableStateOf(false)
+
+    /** Releases error. */
     var releasesError by mutableStateOf<MessageKey?>(null)
 
+    /** Category. */
     var category by mutableStateOf<String?>(null)
+
+    /** Voice. */
     var voice by mutableStateOf<String?>(null)
+
+    /** Quality. */
     var quality by mutableStateOf<VideoQuality?>(null)
+
+    /** Season. */
     var season by mutableStateOf<Int?>(null)
+
+    /** Sort. */
     var sort by mutableStateOf(SortOption.RECOMMENDED)
+
+    /** Descending. */
     var descending by mutableStateOf(SortOption.RECOMMENDED.defaultDescending)
 
     /** True once the user picked a season (including "All"); auto-season must not override it. */
@@ -70,6 +93,8 @@ class TitlePageState {
 
     /** Release evaluations of [response], keyed by [SearchResult.key]. */
     var evaluations by mutableStateOf<Map<String, ReleaseEvaluation>>(emptyMap())
+
+    /** Best key. */
     var bestKey by mutableStateOf<String?>(null)
 
     /** Bumped after a studio rating changes, so the cached page is ranked again. */

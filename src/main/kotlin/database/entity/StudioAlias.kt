@@ -20,10 +20,12 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "studio_alias")
 interface StudioAlias {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
 
+    /** Studio. */
     @Key
     @ManyToOne
     @JoinColumn(name = "studio_id")

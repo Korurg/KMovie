@@ -22,33 +22,42 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "title")
 interface Title {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
 
+    /** Media type. */
     @Column(name = "media_type")
     val mediaType: MediaType
 
+    /** Origin. */
     val origin: TitleOrigin
 
     @Column(name = "name_key")
     val nameKey: String?
 
+    /** Release year. */
     @Column(name = "release_year")
     val releaseYear: Int?
 
+    /** TMDB poster path. */
     @Column(name = "poster_path")
     val posterPath: String?
 
+    /** TMDB backdrop path. */
     @Column(name = "backdrop_path")
     val backdropPath: String?
 
+    /** Average vote. */
     @Column(name = "vote_average")
     val voteAverage: Double?
 
+    /** Created at. */
     @Column(name = "created_at")
     val createdAt: Long
 
+    /** Updated at. */
     @Column(name = "updated_at")
     val updatedAt: Long
 }

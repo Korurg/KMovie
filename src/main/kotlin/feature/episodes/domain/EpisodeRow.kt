@@ -9,10 +9,13 @@ package com.github.korurg.feature.episodes.domain
  * with no file is still listed — it tells the user which episode to look for.
  */
 data class EpisodeRow(
+    /** Ref. */
     val ref: EpisodeRef,
     /** Localized episode name from TMDB; null for a release-born episode. */
     val name: String?,
+    /** Air date. */
     val airDate: String?,
+    /** Runtime minutes. */
     val runtimeMinutes: Int?,
     /** TMDB still of the episode, used as its thumbnail. */
     val stillPath: String?,
@@ -20,9 +23,12 @@ data class EpisodeRow(
     val filePath: String?,
     /** File name without its folder, shown under the episode name for identification. */
     val fileName: String? = filePath?.substringAfterLast('/'),
+    /** File index. */
     val fileIndex: Int,
+    /** Torrent hash. */
     val torrentHash: String?,
     val progress: EpisodeProgress?,
 ) {
+    /** Whether available. */
     val available: Boolean get() = filePath != null
 }

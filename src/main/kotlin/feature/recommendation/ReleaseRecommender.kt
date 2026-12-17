@@ -10,6 +10,7 @@ import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
 import com.github.korurg.feature.recommendation.domain.ReleaseRanking
 import com.github.korurg.feature.recommendation.domain.StudioPriority
 import com.github.korurg.shared.video.VideoQuality
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -25,13 +26,14 @@ class ReleaseRecommender(
     private val configuration: ConfigurationService,
     private val audio: AudioService,
     private val scorer: ReleaseScorer = ReleaseScorer(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
     suspend fun profile(
         monitorSize: MonitorSize? = null,
         targetSeason: Int? = null,
         titleId: Long? = null,
-    ): RecommendationProfile = withContext(Dispatchers.IO) {
+    ): RecommendationProfile = withContext(ioDispatcher) {
         val studios = runCatching { audio.studios() }.getOrDefault(emptyList())
         val preferred = titleId?.let { id -> runCatching { audio.preferredForTitle(id)?.id }.getOrNull() }
         RecommendationProfile(

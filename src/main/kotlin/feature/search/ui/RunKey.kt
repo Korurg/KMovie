@@ -10,13 +10,22 @@ import com.github.korurg.shared.video.VideoQuality
  * filters; a data class compares the fields themselves.
  */
 data class RunKey(
+    /** Query. */
     val query: String,
+    /** Category. */
     val category: String?,
+    /** Voice. */
     val voice: String?,
+    /** Quality. */
     val quality: VideoQuality?,
+    /** Season. */
     val season: Int?,
+    /** Sort. */
     val sort: SortOption,
+    /** Whether descending. */
     val descending: Boolean,
+    /** Generation. */
     val generation: Int,
+    /** Ranking revision. */
     val rankingRevision: Int = 0,
 )

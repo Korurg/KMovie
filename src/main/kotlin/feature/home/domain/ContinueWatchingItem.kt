@@ -11,18 +11,28 @@ import com.github.korurg.shared.media.MediaType
  * badge.
  */
 data class ContinueWatchingItem(
+    /** Torrent hash. */
     val torrentHash: String,
+    /** File path. */
     val filePath: String,
+    /** File index. */
     val fileIndex: Int,
+    /** Position seconds. */
     val positionSeconds: Int,
+    /** Duration seconds. */
     val durationSeconds: Int,
+    /** Whether finished. */
     val finished: Boolean,
     /** Release or torrent title, used when no TMDB title is linked. */
     val title: String,
+    /** Tracker. */
     val tracker: String?,
+    /** Quality. */
     val quality: String?,
+    /** TMDB title. */
     val tmdbTitle: String?,
     val tmdbPosterPath: String?,
+    /** Last watched at. */
     val lastWatchedAt: Long,
     /**
      * Whether the title behind the resume point is a series.
@@ -33,5 +43,6 @@ data class ContinueWatchingItem(
     val mediaType: MediaType = MediaType.MOVIE,
     /** Season and episode the user stopped at, parsed from the file name; null for a film. */
     val season: Int? = null,
+    /** Episode. */
     val episode: Int? = null,
 )

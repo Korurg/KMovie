@@ -4,7 +4,12 @@ import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.ReleaseRecord
+import com.github.korurg.database.domain.ReleaseSaveRequest
+import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
+import com.github.korurg.database.domain.TorrentSaveRequest
+import com.github.korurg.database.domain.WatchPositionUpdate
+import com.github.korurg.database.linkRelease
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.video.VideoQuality
@@ -72,7 +77,7 @@ class ContinueWatchingFeedTest {
         progress = WatchProgressRepository(sql)
         releases = ReleaseTorrentRepository(sql)
         tmdb = TitleRepository(sql)
-        feed = ContinueWatchingFeed(progress, releases, tmdb) { Language.RU }
+        feed = ContinueWatchingFeed(progress, releases, tmdb, language = { Language.RU })
     }
 
     @AfterTest
@@ -83,12 +88,14 @@ class ContinueWatchingFeedTest {
 
     private fun watch(position: Int = 120, duration: Int = 600) {
         progress.savePosition(
-            torrentHash = hash,
-            filePath = filePath,
-            fileIndex = 1,
-            positionSeconds = position,
-            durationSeconds = duration,
-            finished = false,
+            WatchPositionUpdate(
+                torrentHash = hash,
+                filePath = filePath,
+                fileIndex = 1,
+                positionSeconds = position,
+                durationSeconds = duration,
+                finished = false,
+            ),
         )
     }
 
@@ -115,12 +122,14 @@ class ContinueWatchingFeedTest {
     @Test
     fun `a series card names the season and episode it stopped at`() {
         progress.savePosition(
-            torrentHash = hash,
-            filePath = "Show/S02E05.mkv",
-            fileIndex = 5,
-            positionSeconds = 120,
-            durationSeconds = 2400,
-            finished = false,
+            WatchPositionUpdate(
+                torrentHash = hash,
+                filePath = "Show/S02E05.mkv",
+                fileIndex = 5,
+                positionSeconds = 120,
+                durationSeconds = 2400,
+                finished = false,
+            ),
         )
 
         val item = assertNotNull(runBlocking { feed.load() }.firstOrNull())
@@ -133,7 +142,7 @@ class ContinueWatchingFeedTest {
     @Test
     fun `a release title is used when there is no TMDB poster`() {
         watch()
-        val torrent = releases.saveTorrent(hash = hash, title = "Dune")
+        val torrent = releases.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune"))
         val release = saveRelease("magnet:dune", title = "Dune: Part Two 2024 2160p")
         releases.link(release, torrent)
 
@@ -148,25 +157,27 @@ class ContinueWatchingFeedTest {
     @Test
     fun `a TMDB title supplies the localized name and the poster`() {
         watch()
-        val torrent = releases.saveTorrent(hash = hash, title = "Dune")
+        val torrent = releases.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune"))
         val first = saveRelease("magnet:first", title = "Dune first offer")
         val second = saveRelease("magnet:second", title = "Dune second offer")
         releases.link(first, torrent)
         releases.link(second, torrent)
 
-        val title = tmdb.saveTitle(
-            mediaType = MediaType.MOVIE,
-            tmdbId = 693134,
-            translation = TitleTranslation(
-                language = Language.RU,
-                title = "Дюна: Часть вторая",
-                originalTitle = "Dune: Part Two",
-                overview = null,
+        tmdb.saveTitle(
+            TitleSaveRequest(
+                mediaType = MediaType.MOVIE,
+                tmdbId = 693134,
+                translation = TitleTranslation(
+                    language = Language.RU,
+                    title = "Дюна: Часть вторая",
+                    originalTitle = "Dune: Part Two",
+                    overview = null,
+                ),
+                posterPath = "/dune.jpg",
+                backdropPath = null,
+                releaseYear = 2024,
+                voteAverage = 8.1,
             ),
-            posterPath = "/dune.jpg",
-            backdropPath = null,
-            releaseYear = 2024,
-            voteAverage = 8.1,
         )
         // The link is written for an equivalent-but-separately-loaded title draft:
         // only its id matters, so the stored row must come back with its columns.
@@ -184,22 +195,24 @@ class ContinueWatchingFeedTest {
     @Test
     fun `a title without a translation in the current language falls back to English`() {
         watch()
-        val torrent = releases.saveTorrent(hash = hash, title = "Dune")
+        val torrent = releases.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune"))
         val release = saveRelease("magnet:dune", title = "Dune release")
         releases.link(release, torrent)
         val title = tmdb.saveTitle(
-            mediaType = MediaType.MOVIE,
-            tmdbId = 693134,
-            translation = TitleTranslation(
-                language = Language.EN,
-                title = "Dune: Part Two",
-                originalTitle = "Dune: Part Two",
-                overview = null,
+            TitleSaveRequest(
+                mediaType = MediaType.MOVIE,
+                tmdbId = 693134,
+                translation = TitleTranslation(
+                    language = Language.EN,
+                    title = "Dune: Part Two",
+                    originalTitle = "Dune: Part Two",
+                    overview = null,
+                ),
+                posterPath = "/dune.jpg",
+                backdropPath = null,
+                releaseYear = 2024,
+                voteAverage = 8.1,
             ),
-            posterPath = "/dune.jpg",
-            backdropPath = null,
-            releaseYear = 2024,
-            voteAverage = 8.1,
         )
         tmdb.linkRelease(title, release)
 
@@ -213,12 +226,14 @@ class ContinueWatchingFeedTest {
     fun `one card per torrent`() {
         watch()
         progress.savePosition(
-            torrentHash = hash,
-            filePath = "Dune.Part.Two.2024.E02.mkv",
-            fileIndex = 2,
-            positionSeconds = 60,
-            durationSeconds = 600,
-            finished = false,
+            WatchPositionUpdate(
+                torrentHash = hash,
+                filePath = "Dune.Part.Two.2024.E02.mkv",
+                fileIndex = 2,
+                positionSeconds = 60,
+                durationSeconds = 600,
+                finished = false,
+            ),
         )
 
         assertEquals(1, runBlocking { feed.load() }.size)
@@ -231,15 +246,17 @@ class ContinueWatchingFeedTest {
         val secondHash = "1".repeat(40)
         watch()
         progress.savePosition(
-            torrentHash = secondHash,
-            filePath = "Dune.Part.Two.2024.WEB-DL.mkv",
-            fileIndex = 1,
-            positionSeconds = 30,
-            durationSeconds = 600,
-            finished = false,
+            WatchPositionUpdate(
+                torrentHash = secondHash,
+                filePath = "Dune.Part.Two.2024.WEB-DL.mkv",
+                fileIndex = 1,
+                positionSeconds = 30,
+                durationSeconds = 600,
+                finished = false,
+            ),
         )
-        releases.saveTorrent(hash = hash, title = "Dune disk one")
-        releases.saveTorrent(hash = secondHash, title = "Dune disk two")
+        releases.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune disk one"))
+        releases.saveTorrent(TorrentSaveRequest(hash = secondHash, title = "Dune disk two"))
 
         val items = runBlocking { feed.load() }
 
@@ -253,32 +270,36 @@ class ContinueWatchingFeedTest {
         val secondHash = "1".repeat(40)
         watch()
         progress.savePosition(
-            torrentHash = secondHash,
-            filePath = "Dune.Part.Two.2024.2160p.mkv",
-            fileIndex = 1,
-            positionSeconds = 30,
-            durationSeconds = 600,
-            finished = false,
+            WatchPositionUpdate(
+                torrentHash = secondHash,
+                filePath = "Dune.Part.Two.2024.2160p.mkv",
+                fileIndex = 1,
+                positionSeconds = 30,
+                durationSeconds = 600,
+                finished = false,
+            ),
         )
-        val firstTorrent = releases.saveTorrent(hash = hash, title = "Dune first")
-        val secondTorrent = releases.saveTorrent(hash = secondHash, title = "Dune second")
+        val firstTorrent = releases.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune first"))
+        val secondTorrent = releases.saveTorrent(TorrentSaveRequest(hash = secondHash, title = "Dune second"))
         val first = saveRelease("magnet:first", title = "Дюна: Часть вторая / Dune 2024")
         val second = saveRelease("magnet:second", title = "Dune.Part.Two.2024.2160p")
         releases.link(first, firstTorrent)
         releases.link(second, secondTorrent)
         val title = tmdb.saveTitle(
-            mediaType = MediaType.MOVIE,
-            tmdbId = 693134,
-            translation = TitleTranslation(
-                language = Language.RU,
-                title = "Дюна: Часть вторая",
-                originalTitle = "Dune: Part Two",
-                overview = null,
+            TitleSaveRequest(
+                mediaType = MediaType.MOVIE,
+                tmdbId = 693134,
+                translation = TitleTranslation(
+                    language = Language.RU,
+                    title = "Дюна: Часть вторая",
+                    originalTitle = "Dune: Part Two",
+                    overview = null,
+                ),
+                posterPath = "/dune.jpg",
+                backdropPath = null,
+                releaseYear = 2024,
+                voteAverage = 8.1,
             ),
-            posterPath = "/dune.jpg",
-            backdropPath = null,
-            releaseYear = 2024,
-            voteAverage = 8.1,
         )
         tmdb.linkRelease(title, first)
         tmdb.linkRelease(title, second)
@@ -291,29 +312,33 @@ class ContinueWatchingFeedTest {
         watch()
         val otherHash = "2".repeat(40)
         progress.savePosition(
-            torrentHash = otherHash,
-            filePath = "Alien.1979.mkv",
-            fileIndex = 1,
-            positionSeconds = 30,
-            durationSeconds = 600,
-            finished = false,
+            WatchPositionUpdate(
+                torrentHash = otherHash,
+                filePath = "Alien.1979.mkv",
+                fileIndex = 1,
+                positionSeconds = 30,
+                durationSeconds = 600,
+                finished = false,
+            ),
         )
-        releases.saveTorrent(hash = hash, title = "Dune disk")
-        releases.saveTorrent(hash = otherHash, title = "Alien disk")
+        releases.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune disk"))
+        releases.saveTorrent(TorrentSaveRequest(hash = otherHash, title = "Alien disk"))
 
         assertEquals(2, runBlocking { feed.load() }.size)
     }
 
     private fun saveRelease(key: String, title: String): ReleaseRecord = releases.saveRelease(
-        releaseKey = key,
-        title = title,
-        tracker = "rutracker",
-        category = "movie",
-        sizeBytes = 1024,
-        quality = VideoQuality.P2160,
-        seeders = 10,
-        peers = 1,
-        publishedAt = null,
-        releaseLink = key,
+        ReleaseSaveRequest(
+            releaseKey = key,
+            title = title,
+            tracker = "rutracker",
+            category = "movie",
+            sizeBytes = 1024,
+            quality = VideoQuality.P2160,
+            seeders = 10,
+            peers = 1,
+            publishedAt = null,
+            releaseLink = key,
+        ),
     )
 }

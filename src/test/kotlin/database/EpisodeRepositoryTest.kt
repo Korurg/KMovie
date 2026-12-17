@@ -1,5 +1,6 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.EpisodeFileMappingRequest
 import com.github.korurg.database.domain.EpisodeKey
 import com.github.korurg.feature.episodes.EpisodeNameParser
 import kotlinx.coroutines.runBlocking
@@ -30,8 +31,12 @@ class EpisodeRepositoryTest : EpisodeDatabaseFixture() {
         val titleId = createSeries()
         val episode = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 4))).single()
 
-        episodes.saveFileMapping(episode.id, hash, "S01E04.mkv", 4, EpisodeNameParser.VERSION)
-        episodes.saveFileMapping(episode.id, hash, "S01E04.mkv", 9, EpisodeNameParser.VERSION)
+        episodes.saveFileMapping(
+            EpisodeFileMappingRequest(episode.id, hash, "S01E04.mkv", 4, EpisodeNameParser.VERSION),
+        )
+        episodes.saveFileMapping(
+            EpisodeFileMappingRequest(episode.id, hash, "S01E04.mkv", 9, EpisodeNameParser.VERSION),
+        )
 
         val mapping = assertNotNull(episodes.fileMapping(hash, "S01E04.mkv"))
         assertEquals(episode.id, mapping.episodeId)

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -31,12 +32,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.github.korurg.feature.episodes.domain.EpisodeProgress
 import com.github.korurg.feature.episodes.domain.EpisodeRow
 import com.github.korurg.feature.episodes.domain.SeasonRow
 import com.github.korurg.feature.episodes.domain.TitleEpisodes
 import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.theme.EpisodeStillGradients
 import com.github.korurg.ui.theme.WatchedColor
 import com.github.korurg.ui.widgets.Poster
+
+private const val PERCENT = 100
 
 /**
  * The series block: season chips over the rows of the selected season.
@@ -151,10 +156,8 @@ private fun SeasonChip(season: SeasonRow, selected: Boolean, onSelect: (Int) -> 
  */
 @Composable
 fun EpisodeLine(row: EpisodeRow, onPlay: (EpisodeRow) -> Unit, isCurrent: Boolean = false) {
-    val colors = MaterialTheme.colorScheme
     val progress = row.progress
     val watched = progress?.watchedToEnd == true
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -162,12 +165,7 @@ fun EpisodeLine(row: EpisodeRow, onPlay: (EpisodeRow) -> Unit, isCurrent: Boolea
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = row.ref.episode?.toString() ?: localizedText("seasonPackLabel"),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (watched) colors.onSurfaceVariant else colors.outline,
-            modifier = Modifier.width(18.dp),
-        )
+        EpisodeNumber(row, watched)
         EpisodeThumb(row)
         // The text column takes the rest of the row (`weight(1f)`), so every row's
         // column is the same width and the play buttons line up in one column at the
@@ -177,67 +175,88 @@ fun EpisodeLine(row: EpisodeRow, onPlay: (EpisodeRow) -> Unit, isCurrent: Boolea
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(
-                text = row.name ?: localizedText("episodeUnnamed", "number" to row.ref.episode?.toString().orEmpty()),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (isCurrent) {
-                    colors.primary
-                } else if (watched) {
-                    colors.onSurfaceVariant
-                } else {
-                    colors.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            EpisodeName(row, watched, isCurrent)
             // The file name is what the user sees in TorrServer and on disk, so it sits
             // under the episode name: the two are not always the same title.
             row.fileName?.takeIf { it.isNotBlank() }?.let { name ->
                 Text(
                     text = name,
                     style = MaterialTheme.typography.labelSmall,
-                    color = colors.outline,
+                    color = MaterialTheme.colorScheme.outline,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                row.runtimeMinutes?.let {
-                    Text(
-                        "$it ${localizedText("minutesShort")}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-                row.airDate?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                }
-                when {
-                    !row.available -> Text(
-                        localizedText("episodeNotDownloaded"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.outline,
-                    )
-
-                    watched -> Text(
-                        localizedText("episodeWatched"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = WatchedColor,
-                    )
-
-                    progress?.started == true -> Text(
-                        localizedText("episodeInProgress", "percent" to ((progress.fraction * 100).toInt()).toString()),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.primary,
-                    )
-                }
-            }
+            EpisodeMetaRow(row, watched, progress)
             if (!watched && progress?.started == true) {
                 ProgressFraction(progress.fraction)
             }
         }
         EpisodeTrailing(row, watched, onPlay)
+    }
+}
+
+@Composable
+private fun EpisodeNumber(row: EpisodeRow, watched: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = row.ref.episode?.toString() ?: localizedText("seasonPackLabel"),
+        style = MaterialTheme.typography.labelMedium,
+        color = if (watched) colors.onSurfaceVariant else colors.outline,
+        modifier = Modifier.width(18.dp),
+    )
+}
+
+@Composable
+private fun EpisodeName(row: EpisodeRow, watched: Boolean, isCurrent: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = row.name ?: localizedText("episodeUnnamed", "number" to row.ref.episode?.toString().orEmpty()),
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+        color = when {
+            isCurrent -> colors.primary
+            watched -> colors.onSurfaceVariant
+            else -> colors.onSurface
+        },
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun EpisodeMetaRow(row: EpisodeRow, watched: Boolean, progress: EpisodeProgress?) {
+    val colors = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        row.runtimeMinutes?.let {
+            Text(
+                "$it ${localizedText("minutesShort")}",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+        row.airDate?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        }
+        when {
+            !row.available -> Text(
+                localizedText("episodeNotDownloaded"),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.outline,
+            )
+
+            watched -> Text(
+                localizedText("episodeWatched"),
+                style = MaterialTheme.typography.labelSmall,
+                color = WatchedColor,
+            )
+
+            progress?.started == true -> Text(
+                localizedText("episodeInProgress", "percent" to ((progress.fraction * PERCENT).toInt()).toString()),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.primary,
+            )
+        }
     }
 }
 
@@ -280,7 +299,7 @@ private fun EpisodeTrailing(row: EpisodeRow, watched: Boolean, onPlay: (EpisodeR
     Box(
         modifier = Modifier
             .size(30.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(CircleShape)
             .background(background)
             .then(if (canPlay) Modifier.clickable { onPlay(row) } else Modifier),
         contentAlignment = Alignment.Center,
@@ -318,15 +337,7 @@ private fun ProgressFraction(fraction: Float) {
  * the rows look like a film strip instead of a column of empty boxes.
  */
 private fun stillGradient(episode: Int): Brush {
-    val palettes = listOf(
-        Color(0xFF3B5A72) to Color(0xFF16232E),
-        Color(0xFF4A3C5E) to Color(0xFF1D1626),
-        Color(0xFF5A4A32) to Color(0xFF221A10),
-        Color(0xFF2E5A52) to Color(0xFF101F1C),
-        Color(0xFF5A3A3A) to Color(0xFF221010),
-        Color(0xFF354A6B) to Color(0xFF121A26),
-    )
-    val (start, end) = palettes[(episode - 1).coerceAtLeast(0) % palettes.size]
+    val (start, end) = EpisodeStillGradients[(episode - 1).coerceAtLeast(0) % EpisodeStillGradients.size]
     return Brush.linearGradient(listOf(start, end))
 }
 

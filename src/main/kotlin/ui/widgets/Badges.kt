@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,9 @@ import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.ui.Tooltip
 import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.theme.RatingStarColor
+import com.github.korurg.ui.theme.TmdbBadgeBackground
+import com.github.korurg.ui.theme.TmdbBadgeTextColor
 import java.util.Locale
 
 /**
@@ -77,45 +81,51 @@ fun TmdbSuggestionRow(title: TmdbTitle, onOpen: () -> Unit, onHover: () -> Unit 
                 modifier = Modifier.size(width = 60.dp, height = 86.dp),
                 size = "w185",
             )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Tooltip(title.title) {
-                    Text(
-                        text = title.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                // The original name is second only when it adds something: for many
-                // localized titles it is the same word in Latin letters.
-                title.originalTitle?.takeIf { it != title.title }?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MediaBadge(title.type)
-                    title.releaseYear?.let {
-                        Text(
-                            text = it.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-                    RatingBadge(title.voteAverage)
-                }
+            SuggestionRowDetails(title)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.SuggestionRowDetails(title: TmdbTitle) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Tooltip(title.title) {
+            Text(
+                text = title.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        // The original name is second only when it adds something: for many
+        // localized titles it is the same word in Latin letters.
+        title.originalTitle?.takeIf { it != title.title }?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MediaBadge(title.type)
+            title.releaseYear?.let {
+                Text(
+                    text = it.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
             }
+            RatingBadge(title.voteAverage)
         }
     }
 }
@@ -125,13 +135,13 @@ fun TmdbSuggestionRow(title: TmdbTitle, onOpen: () -> Unit, onHover: () -> Unit 
 fun MediaBadge(type: MediaType) {
     val isTv = type == MediaType.TV
     Surface(
-        color = if (isTv) Color(0x2264B5F6) else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (isTv) TmdbBadgeBackground else MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.extraSmall,
     ) {
         Text(
             text = localizedText(type.labelKey()),
             style = MaterialTheme.typography.labelSmall,
-            color = if (isTv) Color(0xFF90CAF9) else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (isTv) TmdbBadgeTextColor else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
         )
     }
@@ -148,13 +158,13 @@ fun RatingBadge(voteAverage: Double) {
         Icon(
             imageVector = Icons.Default.Star,
             contentDescription = null,
-            tint = Color(0xFFF1C40F),
+            tint = RatingStarColor,
             modifier = Modifier.size(12.dp),
         )
         Text(
             text = String.format(Locale.ROOT, "%.1f", voteAverage),
             style = MaterialTheme.typography.labelMedium,
-            color = Color(0xFFF1C40F),
+            color = RatingStarColor,
         )
     }
 }

@@ -36,9 +36,8 @@ import com.github.korurg.ui.widgets.RatingBadge
  */
 @Composable
 fun TmdbSuggestionPreview(title: TmdbTitle, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
     Surface(
-        color = colors.surface,
+        color = MaterialTheme.colorScheme.surface,
         shape = MaterialTheme.shapes.medium,
         modifier = modifier,
     ) {
@@ -46,53 +45,70 @@ fun TmdbSuggestionPreview(title: TmdbTitle, onOpen: () -> Unit, modifier: Modifi
             modifier = Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Poster(
-                    posterPath = title.posterPath,
-                    fallbackText = null,
-                    modifier = Modifier.size(width = 110.dp, height = 158.dp),
-                    size = "w185",
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = title.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    title.originalTitle?.takeIf { it != title.title }?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MediaBadge(title.type)
-                        title.releaseYear?.let {
-                            Text(
-                                text = it.toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                        RatingBadge(title.voteAverage)
-                    }
-                }
-            }
+            SuggestionPreviewHeader(title)
+            SuggestionPreviewOverview(title)
+            SuggestionPreviewOpen(onOpen)
+        }
+    }
+}
+
+@Composable
+private fun SuggestionPreviewHeader(title: TmdbTitle) {
+    val colors = MaterialTheme.colorScheme
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Poster(
+            posterPath = title.posterPath,
+            fallbackText = null,
+            modifier = Modifier.size(width = 110.dp, height = 158.dp),
+            size = "w185",
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = title.overview.ifBlank { localizedText("tmdbNoOverview") },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (title.overview.isBlank()) colors.onSurfaceVariant else colors.onSurface,
+                text = title.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Spacer(Modifier.width(0.dp))
-                Button(onClick = onOpen) {
-                    Text(localizedText("tmdbOpenTitle"))
-                }
+            title.originalTitle?.takeIf { it != title.title }?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
             }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MediaBadge(title.type)
+                title.releaseYear?.let {
+                    Text(
+                        text = it.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                RatingBadge(title.voteAverage)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuggestionPreviewOverview(title: TmdbTitle) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = title.overview.ifBlank { localizedText("tmdbNoOverview") },
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (title.overview.isBlank()) colors.onSurfaceVariant else colors.onSurface,
+    )
+}
+
+@Composable
+private fun SuggestionPreviewOpen(onOpen: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.width(0.dp))
+        Button(onClick = onOpen) {
+            Text(localizedText("tmdbOpenTitle"))
         }
     }
 }

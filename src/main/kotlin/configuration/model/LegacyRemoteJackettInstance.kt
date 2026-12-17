@@ -4,4 +4,9 @@ import kotlinx.serialization.Serializable
 
 /** Old single-instance config shape, read only during migration. */
 @Serializable
-data class LegacyRemoteJackettInstance(val url: String, val apiKey: String = "")
+data class LegacyRemoteJackettInstance(
+    /** URL. */
+    val url: String,
+    /** API key. */
+    val apiKey: String = "",
+)

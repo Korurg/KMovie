@@ -21,65 +21,62 @@ import com.github.korurg.feature.tmdb.di.tmdbModule
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.TorrentCleanupService
 import com.github.korurg.feature.torrserver.di.torrServerModule
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.ui.MainWindow
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.mp.KoinPlatform.getKoin
 
-object Main {
-
-    @JvmStatic
-    fun main(args: Array<String>) {
-        startKoin {
-            modules(
-                databaseModule(),
-                configurationModule(),
-                serializationModule(),
-                httpClientModule(),
-                jackettModule(),
-                torrServerModule(),
-                audioModule(),
-                playerModule(),
-                tmdbModule(),
-                titleModule(),
-                searchModule(),
-                recommendationModule(),
-                speedTestModule(),
-                homeModule(),
-                libraryModule(),
-            )
-        }
-        val torrServer = getKoin().get<TorrServerService>()
-        val jackettDocker = getKoin().get<JackettDockerService>()
-        val cleanup = getKoin().get<TorrentCleanupService>()
-        val playback = getKoin().get<PlaybackService>()
-        val genres = getKoin().get<TmdbGenreLoader>()
-        torrServer.startWithShutdownHook()
-        jackettDocker.startInBackground()
-        cleanup.start()
-        // Genres for the search screen; a configured key loads them on first start.
-        genres.refreshInBackground()
-        // VLC is a child process: a SIGTERM from outside the window (IDE stop, kill)
-        // must take it down too, and the `finally` below is skipped on that path.
-        Runtime.getRuntime().addShutdownHook(
-            Thread({ playback.terminate() }, "kmovie-vlc-shutdown"),
+fun main(args: Array<String>) {
+    startKoin {
+        modules(
+            databaseModule(),
+            configurationModule(),
+            serializationModule(),
+            httpClientModule(),
+            jackettModule(),
+            torrServerModule(),
+            audioModule(),
+            playerModule(),
+            tmdbModule(),
+            titleModule(),
+            searchModule(),
+            recommendationModule(),
+            speedTestModule(),
+            homeModule(),
+            libraryModule(),
         )
-        Runtime.getRuntime().addShutdownHook(
-            Thread({
-                runBlocking { runCatching { jackettDocker.stopAll() } }
-            }, "kmovie-jackett-shutdown"),
-        )
-        try {
-            application {
-                MainWindow(onCloseRequest = ::exitApplication)
-            }
-        } finally {
-            playback.terminate()
-            cleanup.stop()
-            torrServer.shutdown()
-            runBlocking { runCatching { jackettDocker.stopAll() } }
-            stopKoin()
+    }
+    val torrServer = getKoin().get<TorrServerService>()
+    val jackettDocker = getKoin().get<JackettDockerService>()
+    val cleanup = getKoin().get<TorrentCleanupService>()
+    val playback = getKoin().get<PlaybackService>()
+    val genres = getKoin().get<TmdbGenreLoader>()
+    torrServer.startWithShutdownHook()
+    jackettDocker.startInBackground()
+    cleanup.start()
+    // Genres for the search screen; a configured key loads them on first start.
+    genres.refreshInBackground()
+    // VLC is a child process: a SIGTERM from outside the window (IDE stop, kill)
+    // must take it down too, and the `finally` below is skipped on that path.
+    Runtime.getRuntime().addShutdownHook(
+        Thread({ playback.terminate() }, "kmovie-vlc-shutdown"),
+    )
+    Runtime.getRuntime().addShutdownHook(
+        Thread({
+            runBlocking { runCatchingCancellable { jackettDocker.stopAll() } }
+        }, "kmovie-jackett-shutdown"),
+    )
+    try {
+        application {
+            MainWindow(onCloseRequest = ::exitApplication)
         }
+    } finally {
+        playback.terminate()
+        cleanup.stop()
+        torrServer.shutdown()
+        runBlocking { runCatchingCancellable { jackettDocker.stopAll() } }
+        stopKoin()
     }
 }

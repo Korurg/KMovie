@@ -31,6 +31,8 @@ import com.github.korurg.ui.MagnetCopyButton
 import com.github.korurg.ui.formatSize
 import com.github.korurg.ui.localizedText
 
+private const val HASH_PREFIX_LENGTH = 8
+
 /**
  * The torrent the library already holds for the title, folded into one row.
  *
@@ -147,7 +149,7 @@ private fun TorrentLine(torrent: TitleTorrent, current: Boolean) {
                 append(torrent.tracker ?: localizedText("unknown"))
                 torrent.quality?.let { append(" · ").append(it) }
                 torrent.sizeBytes?.takeIf { it > 0 }?.let { append(" · ").append(formatSize(it)) }
-                append(" · ").append(torrent.hash.take(8)).append('…')
+                append(" · ").append(torrent.hash.take(HASH_PREFIX_LENGTH)).append('…')
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

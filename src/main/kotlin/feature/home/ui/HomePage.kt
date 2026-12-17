@@ -28,7 +28,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +47,8 @@ import com.github.korurg.shared.language.LanguageState
 import com.github.korurg.ui.MessageKey
 import com.github.korurg.ui.localizedText
 import com.github.korurg.ui.theme.CardColor
+import com.github.korurg.ui.theme.PosterPlaceholderEnd
+import com.github.korurg.ui.theme.PosterPlaceholderStart
 import com.github.korurg.ui.widgets.Poster
 import com.github.korurg.ui.widgets.RatingBadge
 import kotlinx.coroutines.delay
@@ -67,11 +68,10 @@ fun HomePage(
     onOpenContinue: () -> Unit,
     controller: HomeController = koinInject(),
     tmdbState: TmdbState = koinInject(),
-    playService: PlaybackService = koinInject(),
-    titlePage: TitlePageState = koinInject(),
-    language: LanguageState = koinInject(),
 ) {
-    val scope = rememberCoroutineScope()
+    val playService: PlaybackService = koinInject()
+    val titlePage: TitlePageState = koinInject()
+    val language: LanguageState = koinInject()
     val tmdbAvailable = controller.tmdbAvailable
     var continueWatching by remember { mutableStateOf<List<ContinueWatchingItem>>(emptyList()) }
     var loadingContinue by remember { mutableStateOf(true) }
@@ -147,33 +147,42 @@ fun HomePage(
         )
 
         if (tmdbAvailable) {
-            tmdbState.popularError?.let { error ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(localizedText(error), color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { popularRetry++ }) {
-                        Text(localizedText("retry"))
-                    }
-                }
-            }
-            PopularRail(
-                title = localizedText("tmdbPopularMovies"),
-                items = tmdbState.popularMovies,
-                loading = tmdbState.popularLoading,
-                listState = tmdbState.moviesListState,
+            PopularSection(
+                tmdbState = tmdbState,
                 onOpen = ::openPopular,
-            )
-            PopularRail(
-                title = localizedText("tmdbPopularSeries"),
-                items = tmdbState.popularSeries,
-                loading = tmdbState.popularLoading,
-                listState = tmdbState.seriesListState,
-                onOpen = ::openPopular,
+                onRetry = { popularRetry++ },
             )
         }
     }
+}
+
+@Composable
+private fun PopularSection(tmdbState: TmdbState, onOpen: (TmdbTitle) -> Unit, onRetry: () -> Unit) {
+    tmdbState.popularError?.let { error ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(localizedText(error), color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = onRetry) {
+                Text(localizedText("retry"))
+            }
+        }
+    }
+    PopularRail(
+        title = localizedText("tmdbPopularMovies"),
+        items = tmdbState.popularMovies,
+        loading = tmdbState.popularLoading,
+        listState = tmdbState.moviesListState,
+        onOpen = onOpen,
+    )
+    PopularRail(
+        title = localizedText("tmdbPopularSeries"),
+        items = tmdbState.popularSeries,
+        loading = tmdbState.popularLoading,
+        listState = tmdbState.seriesListState,
+        onOpen = onOpen,
+    )
 }
 
 /** Placeholder card when nothing has been watched yet. */
@@ -229,72 +238,82 @@ private fun ContinueWatchingCard(item: ContinueWatchingItem, onPlay: () -> Unit)
                     size = "w342",
                 )
             } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(POSTER_HEIGHT)
-                        .background(Brush.linearGradient(listOf(Color(0xFF33536A), Color(0xFF1E3040))))
-                        .padding(10.dp),
-                    contentAlignment = Alignment.BottomStart,
-                ) {
-                    Text(
-                        text = item.quality ?: item.tracker ?: "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.85f),
-                    )
-                }
+                ContinueWatchingPoster(item)
             }
-            // Every element below reserves its slot even when it has nothing to show: a
-            // fixed number of lines for the title, an empty tracker line, an empty bar.
-            // The cards are then equal height by construction, without hard-coding a total
-            // that would clip content under a larger system font or a longer translation.
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    // Two lines are reserved even for a short title, so the rows below
-                    // line up across the rail.
-                    minLines = 2,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // Rendered even when empty: it holds its line's height for every card.
-                // For a series it names the season and episode the user stopped at,
-                // before the tracker, so the rail answers "where was I?" at a glance.
-                Text(
-                    text = item.subtitle(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // The bar is a fixed row, swapped for an empty box when there is no
-                // progress, never removed, or the cards around it would shrink. A
-                // finished item keeps its bar too: "finished" is a share of the length,
-                // so the last minutes may still be waiting and the user should see it.
-                Box(modifier = Modifier.fillMaxWidth().height(PROGRESS_HEIGHT)) {
-                    if (item.durationSeconds > 0) {
-                        LinearProgressIndicator(
-                            progress = { (item.positionSeconds.toFloat() / item.durationSeconds).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(PROGRESS_HEIGHT),
-                        )
-                    }
-                }
-                Text(
-                    text = if (item.finished) {
-                        localizedText("homeWatched") + " · " + localizedText("homeResume")
-                    } else {
-                        localizedText("homeResume")
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
+            ContinueWatchingDetails(item)
+        }
+    }
+}
+
+@Composable
+private fun ContinueWatchingPoster(item: ContinueWatchingItem) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(POSTER_HEIGHT)
+            .background(Brush.linearGradient(listOf(PosterPlaceholderStart, PosterPlaceholderEnd)))
+            .padding(10.dp),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Text(
+            text = (item.quality ?: item.tracker).orEmpty(),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.85f),
+        )
+    }
+}
+
+@Composable
+private fun ContinueWatchingDetails(item: ContinueWatchingItem) {
+    // Every element below reserves its slot even when it has nothing to show: a
+    // fixed number of lines for the title, an empty tracker line, an empty bar.
+    // The cards are then equal height by construction, without hard-coding a total
+    // that would clip content under a larger system font or a longer translation.
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyMedium,
+            // Two lines are reserved even for a short title, so the rows below
+            // line up across the rail.
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        // Rendered even when empty: it holds its line's height for every card.
+        // For a series it names the season and episode the user stopped at,
+        // before the tracker, so the rail answers "where was I?" at a glance.
+        Text(
+            text = item.subtitle(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        // The bar is a fixed row, swapped for an empty box when there is no
+        // progress, never removed, or the cards around it would shrink. A
+        // finished item keeps its bar too: "finished" is a share of the length,
+        // so the last minutes may still be waiting and the user should see it.
+        Box(modifier = Modifier.fillMaxWidth().height(PROGRESS_HEIGHT)) {
+            if (item.durationSeconds > 0) {
+                LinearProgressIndicator(
+                    progress = { (item.positionSeconds.toFloat() / item.durationSeconds).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(PROGRESS_HEIGHT),
                 )
             }
         }
+        Text(
+            text = if (item.finished) {
+                localizedText("homeWatched") + " · " + localizedText("homeResume")
+            } else {
+                localizedText("homeResume")
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+        )
     }
 }
 

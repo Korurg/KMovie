@@ -8,4 +8,8 @@ import com.github.korurg.feature.audio.domain.AudioOption
  * The screen that started playback suspended on the pick ([AudioPicker.pick]);
  * the dialog answers it through [onDone] and the screen plays the answer.
  */
-data class PendingAudio(val options: List<AudioOption>, val onDone: (AudioOption?) -> Unit)
+data class PendingAudio(
+    /** Options. */
+    val options: List<AudioOption>,
+    val onDone: (AudioOption?) -> Unit,
+)

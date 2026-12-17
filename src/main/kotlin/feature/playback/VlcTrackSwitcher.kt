@@ -2,6 +2,7 @@ package com.github.korurg.feature.playback
 
 import com.github.korurg.feature.playback.domain.VlcLaunch
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -22,7 +23,11 @@ private val logger = KotlinLogging.logger {}
  */
 object VlcTrackSwitcher {
 
-    suspend fun selectAudioTrack(launch: VlcLaunch, streamIndex: Int): Boolean = withContext(Dispatchers.IO) {
+    suspend fun selectAudioTrack(
+        launch: VlcLaunch,
+        streamIndex: Int,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ): Boolean = withContext(ioDispatcher) {
         val target = switchUrl(launch, streamIndex)
         val body = runInterruptible {
             runCatching {

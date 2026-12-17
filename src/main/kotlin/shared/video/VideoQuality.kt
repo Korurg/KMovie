@@ -11,9 +11,18 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 enum class VideoQuality(val label: String) {
+    /** 720p quality. */
     P720("720p"),
+
+    /** 1080p quality. */
     P1080("1080p"),
+
+    /** 1440p quality. */
     P1440("1440p"),
+
+    /** 2160p quality. */
     P2160("2160p"),
+
+    /** Unknown. */
     UNKNOWN("unknown"),
 }

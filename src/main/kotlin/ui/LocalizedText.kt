@@ -8,6 +8,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.Locale
 import java.util.ResourceBundle
 
+/** Local language. */
 val LocalLanguage = compositionLocalOf { Language.EN }
 
 private val logger = KotlinLogging.logger {}

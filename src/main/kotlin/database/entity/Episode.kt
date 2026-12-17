@@ -26,15 +26,18 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "episode")
 interface Episode {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
 
+    /** Title. */
     @Key
     @ManyToOne
     @JoinColumn(name = "title_id")
     val title: Title
 
+    /** Season number. */
     @Key
     @Column(name = "season_number")
     val seasonNumber: Int
@@ -47,9 +50,11 @@ interface Episode {
     @Column(name = "episode_end_number")
     val episodeEndNumber: Int?
 
+    /** Created at. */
     @Column(name = "created_at")
     val createdAt: Long
 
+    /** Updated at. */
     @Column(name = "updated_at")
     val updatedAt: Long
 }

@@ -9,5 +9,8 @@ sealed interface TmdbProbe {
     data object Unauthorized : TmdbProbe
 
     /** TMDB did not answer at all. */
-    data class Unreachable(val detail: String?) : TmdbProbe
+    data class Unreachable(
+        /** Detail message. */
+        val detail: String?,
+    ) : TmdbProbe
 }

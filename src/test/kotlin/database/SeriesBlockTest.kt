@@ -1,6 +1,8 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.EpisodeFileMappingRequest
 import com.github.korurg.database.domain.EpisodeKey
+import com.github.korurg.database.domain.WatchPositionUpdate
 import com.github.korurg.feature.episodes.domain.EpisodeRef
 import com.github.korurg.feature.episodes.domain.TitleCard.ResumeFile
 import com.github.korurg.feature.tmdb.domain.TmdbSeason
@@ -24,7 +26,9 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
         val files = torrent("Show/S01E01.mkv", "Show/S01E02.mkv")
         service.mapFiles(titleId, hash, files)
         val first = assertNotNull(episodes.fileMapping(hash, "Show/S01E01.mkv")).episodeId
-        progress.savePosition(hash, "Show/S01E01.mkv", 1, 100, 1000, finished = true, episodeId = first)
+        progress.savePosition(
+            WatchPositionUpdate(hash, "Show/S01E01.mkv", 1, 100, 1000, finished = true, episodeId = first),
+        )
         assertEquals(
             first,
             assertNotNull(progress.find(hash, "Show/S01E01.mkv")).episodeId,
@@ -53,7 +57,9 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
         val files = torrent("Show/S01E01.mkv", "Show/S01E02.mkv", "Show/S01E03.mkv")
         service.mapFiles(titleId, hash, files)
         val first = assertNotNull(episodes.fileMapping(hash, "Show/S01E01.mkv")).episodeId
-        progress.savePosition(hash, "Show/S01E01.mkv", 1, 0, 1000, finished = true, episodeId = first)
+        progress.savePosition(
+            WatchPositionUpdate(hash, "Show/S01E01.mkv", 1, 0, 1000, finished = true, episodeId = first),
+        )
 
         val block = service.seriesBlock(
             titleId = titleId,
@@ -74,8 +80,12 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
         service.mapFiles(titleId, hash, files)
         val first = assertNotNull(episodes.fileMapping(hash, "Show/S01E01.mkv")).episodeId
         val second = assertNotNull(episodes.fileMapping(hash, "Show/S01E02.mkv")).episodeId
-        progress.savePosition(hash, "Show/S01E01.mkv", 1, 0, 1000, finished = true, episodeId = first)
-        progress.savePosition(hash, "Show/S01E02.mkv", 2, 120, 1000, finished = false, episodeId = second)
+        progress.savePosition(
+            WatchPositionUpdate(hash, "Show/S01E01.mkv", 1, 0, 1000, finished = true, episodeId = first),
+        )
+        progress.savePosition(
+            WatchPositionUpdate(hash, "Show/S01E02.mkv", 2, 120, 1000, finished = false, episodeId = second),
+        )
 
         val block = service.seriesBlock(
             titleId = titleId,
@@ -244,8 +254,12 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
         service.mapFiles(titleId, hash, files)
         val first = assertNotNull(episodes.fileMapping(hash, "Show/S01E01.mkv")).episodeId
         val second = assertNotNull(episodes.fileMapping(hash, "Show/S01E02.mkv")).episodeId
-        progress.savePosition(hash, "Show/S01E01.mkv", 1, 0, 1000, finished = true, episodeId = first)
-        progress.savePosition(hash, "Show/S01E02.mkv", 2, 0, 1000, finished = true, episodeId = second)
+        progress.savePosition(
+            WatchPositionUpdate(hash, "Show/S01E01.mkv", 1, 0, 1000, finished = true, episodeId = first),
+        )
+        progress.savePosition(
+            WatchPositionUpdate(hash, "Show/S01E02.mkv", 2, 0, 1000, finished = true, episodeId = second),
+        )
 
         val block = service.seriesBlock(
             titleId = titleId,
@@ -268,7 +282,9 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
         val files = torrent("Show/S01E01.mkv")
         service.mapFiles(titleId, hash, files)
         val first = assertNotNull(episodes.fileMapping(hash, "Show/S01E01.mkv")).episodeId
-        progress.savePosition(hash, "Show/S01E01.mkv", 1, 120, 1000, finished = false, episodeId = first)
+        progress.savePosition(
+            WatchPositionUpdate(hash, "Show/S01E01.mkv", 1, 120, 1000, finished = false, episodeId = first),
+        )
 
         val block = service.seriesBlock(
             titleId = titleId,
@@ -358,18 +374,24 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
         // at it, and a playhead recorded against the row of season 1.
         val staleSeason = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, null), EpisodeKey(2, null)))
         files.take(2).forEachIndexed { index, file ->
-            episodes.saveFileMapping(staleSeason.first().id, hash, file.path, file.id, 2)
+            episodes.saveFileMapping(
+                EpisodeFileMappingRequest(staleSeason.first().id, hash, file.path, file.id, 2),
+            )
             progress.savePosition(
-                hash,
-                file.path,
-                file.id,
-                120,
-                1000,
-                finished = false,
-                episodeId = staleSeason.first().id,
+                WatchPositionUpdate(
+                    hash,
+                    file.path,
+                    file.id,
+                    120,
+                    1000,
+                    finished = false,
+                    episodeId = staleSeason.first().id,
+                ),
             )
         }
-        episodes.saveFileMapping(staleSeason.last().id, hash, files.last().path, files.last().id, 2)
+        episodes.saveFileMapping(
+            EpisodeFileMappingRequest(staleSeason.last().id, hash, files.last().path, files.last().id, 2),
+        )
 
         val written = service.mapFiles(titleId, hash, files)
 

@@ -4,4 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** Body of `genre/{type}/list`. */
 @Serializable
-data class RawGenreList(val genres: List<RawGenre> = emptyList())
+data class RawGenreList(
+    /** Genres. */
+    val genres: List<RawGenre> = emptyList(),
+)

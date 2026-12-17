@@ -16,6 +16,7 @@ import com.github.korurg.feature.tmdb.api.TmdbClient
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
 import com.github.korurg.feature.tmdb.popular.PopularTmdbService
+import com.github.korurg.shared.coroutines.testIoDispatcher
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
@@ -26,7 +27,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -78,7 +78,8 @@ class HomeControllerTest {
     private val sql: KSqlClient
     private val configuration: ConfigurationService
     private val httpClient = HttpClient(OkHttp)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val ioDispatcher = testIoDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val tmdbState = TmdbState()
 
     private var fetch: suspend (MediaType, Language) -> List<TmdbTitle> = { media, _ ->
@@ -140,13 +141,13 @@ class HomeControllerTest {
             configuration = configuration,
             languageProvider = { Language.RU },
         )
-        val genreLoader = TmdbGenreLoader(tmdbService, GenreRepository(sql), configuration, scope)
+        val genreLoader = TmdbGenreLoader(tmdbService, GenreRepository(sql), scope)
         val feed =
             ContinueWatchingFeed(
                 WatchProgressRepository(sql),
                 ReleaseTorrentRepository(sql),
                 TitleRepository(sql),
-                { Language.RU },
+                language = { Language.RU },
             )
         return HomeController(feed, tmdbService, popular, genreLoader, tmdbState)
     }
@@ -204,7 +205,7 @@ class HomeControllerTest {
                     listOf(title(media, 2))
                 }
             }
-            val stale = launch(Dispatchers.Default) { controller.loadPopular(Language.EN) }
+            val stale = launch(ioDispatcher) { controller.loadPopular(Language.EN) }
             firstStarted.await()
             controller.loadPopular(Language.RU)
             releaseFirst.complete(Unit)

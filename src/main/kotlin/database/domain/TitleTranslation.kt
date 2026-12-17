@@ -9,8 +9,12 @@ import com.github.korurg.shared.language.Language
  * title can be stored in several languages without passing half-filled rows around.
  */
 data class TitleTranslation(
+    /** Language. */
     val language: Language,
+    /** Title. */
     val title: String,
+    /** Original title. */
     val originalTitle: String?,
+    /** Overview text. */
     val overview: String?,
 )

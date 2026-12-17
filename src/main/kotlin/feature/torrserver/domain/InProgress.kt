@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 class InProgress {
     private val state = MutableStateFlow<Set<String>>(emptySet())
 
+    /** Current keys. */
     val keys: StateFlow<Set<String>> = state.asStateFlow()
 
     operator fun contains(key: String): Boolean = key in state.value

@@ -11,25 +11,41 @@ import com.github.korurg.shared.media.MediaType
  * fewer blocks filled.
  */
 data class TitleCard(
+    /** Media type. */
     val mediaType: MediaType,
     /** Localized name: TMDB's, or the one parsed out of a release. */
     val title: String,
+    /** Original title. */
     val originalTitle: String? = null,
+    /** Release year. */
     val releaseYear: Int? = null,
+    /** TMDB poster path. */
     val posterPath: String? = null,
+    /** TMDB backdrop path. */
     val backdropPath: String? = null,
+    /** Average vote. */
     val voteAverage: Double? = null,
+    /** Tagline. */
     val tagline: String? = null,
+    /** Overview text. */
     val overview: String? = null,
+    /** Genres. */
     val genres: List<String> = emptyList(),
+    /** Countries. */
     val countries: List<String> = emptyList(),
     /** Minutes of a film; `null` for a series and when nothing is known. */
     val runtimeMinutes: Int? = null,
+    /** Number of seasons. */
     val numberOfSeasons: Int? = null,
+    /** Number of episodes. */
     val numberOfEpisodes: Int? = null,
+    /** Cast. */
     val cast: List<CardPerson> = emptyList(),
+    /** Directors. */
     val directors: List<String> = emptyList(),
+    /** Imdb ID. */
     val imdbId: String? = null,
+    /** Homepage. */
     val homepage: String? = null,
     /** True when the catalog answered and filled the card's metadata. */
     val hasMetadata: Boolean = false,
@@ -44,13 +60,19 @@ data class TitleCard(
 ) {
     /** The file of a resume note, as the card remembers it. */
     data class ResumeFile(
+        /** Torrent hash. */
         val torrentHash: String,
+        /** File path. */
         val filePath: String,
+        /** File name. */
         val fileName: String,
+        /** Season. */
         val season: Int? = null,
+        /** Episode. */
         val episode: Int? = null,
     )
 
+    /** Whether series. */
     val isSeries: Boolean get() = mediaType == MediaType.TV
 }
 

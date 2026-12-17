@@ -1,4 +1,11 @@
 package com.github.korurg.feature.proxy
 
 /** A learned route, as the settings screen shows it. */
-data class HostPreference(val host: String, val learning: RouteLearning, val proxyLabel: String?)
+data class HostPreference(
+    /** Host. */
+    val host: String,
+    /** Learning. */
+    val learning: RouteLearning,
+    /** Proxy label. */
+    val proxyLabel: String?,
+)

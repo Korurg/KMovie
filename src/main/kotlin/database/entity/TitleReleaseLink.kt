@@ -24,10 +24,12 @@ import org.babyfish.jimmer.sql.Table
 @Entity
 @Table(name = "title_release")
 interface TitleReleaseLink {
+    /** Identifier. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long
 
+    /** Title. */
     @Key
     @ManyToOne
     @JoinColumn(name = "title_id")
@@ -38,6 +40,7 @@ interface TitleReleaseLink {
     @JoinColumn(name = "jackett_release_id")
     val jackettRelease: JackettRelease
 
+    /** Created at. */
     @Column(name = "created_at")
     val createdAt: Long
 }

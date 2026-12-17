@@ -26,6 +26,9 @@ fun isGenericAudioName(name: String?): Boolean {
     return key.isEmpty() || key in GENERIC_NAMES
 }
 
+/** Minimum length of the shorter name for the containment match in [namesMatch]. */
+private const val MIN_CONTAINMENT_LENGTH = 4
+
 /**
  * Whether two normalized keys spell the same studio.
  *
@@ -38,6 +41,6 @@ fun namesMatch(a: String, b: String): Boolean {
     if (a.isEmpty() || b.isEmpty()) return false
     if (a == b) return true
     val shorter = minOf(a, b)
-    if (shorter.length < 4) return false
+    if (shorter.length < MIN_CONTAINMENT_LENGTH) return false
     return a.contains(b) || b.contains(a)
 }

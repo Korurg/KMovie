@@ -3,8 +3,10 @@ package com.github.korurg.feature.speedtest
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.RecommendationConfig
 import com.github.korurg.shared.speed.DownloadSpeedMeter
+import com.github.korurg.shared.speed.DownloadSpeedMeterConfig
 import com.github.korurg.shared.speed.SpeedResult
 import com.github.korurg.shared.speed.TestDownloadServer
+import com.github.korurg.shared.speed.TestDownloadServerOptions
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
@@ -26,7 +28,7 @@ class SpeedTestServiceTest {
 
     @Test
     fun `measure uses the configured target by default`() {
-        val server = TestDownloadServer(bodyBytes = 4L * 1024 * 1024)
+        val server = TestDownloadServer(TestDownloadServerOptions(bodyBytes = 4L * 1024 * 1024))
         val http = HttpClient(OkHttp) { expectSuccess = false }
         try {
             val configuration = ConfigurationService(
@@ -41,11 +43,13 @@ class SpeedTestServiceTest {
             val service = SpeedTestService(
                 configuration = configuration,
                 meter = DownloadSpeedMeter(
-                    warmupMillis = 20,
-                    warmupBytes = 64 * 1024,
-                    measureWindowMillis = 500,
-                    maxMeasuredBytes = 512 * 1024,
-                    minTargetBytes = 256 * 1024,
+                    DownloadSpeedMeterConfig(
+                        warmupMillis = 20,
+                        warmupBytes = 64 * 1024,
+                        measureWindowMillis = 500,
+                        maxMeasuredBytes = 512 * 1024,
+                        minTargetBytes = 256 * 1024,
+                    ),
                 ),
                 clientProvider = { http },
             )

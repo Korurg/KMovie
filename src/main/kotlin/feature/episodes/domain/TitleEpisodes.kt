@@ -10,6 +10,7 @@ package com.github.korurg.feature.episodes.domain
  * series with no files at all.
  */
 data class TitleEpisodes(
+    /** Seasons. */
     val seasons: List<SeasonRow>,
     val continueWatching: EpisodeRow?,
     /**
@@ -19,13 +20,17 @@ data class TitleEpisodes(
      */
     val upNext: EpisodeRow? = null,
 ) {
+    /** Whether series. */
     val isSeries: Boolean get() = seasons.isNotEmpty()
 
+    /** Total episodes. */
     val totalEpisodes: Int get() = seasons.sumOf { it.knownEpisodes }
 
+    /** Available episodes. */
     val availableEpisodes: Int get() = seasons.sumOf { it.availableEpisodes }
 
     companion object {
+        /** Empty. */
         val EMPTY = TitleEpisodes(seasons = emptyList(), continueWatching = null, upNext = null)
     }
 }

@@ -2,10 +2,12 @@ package com.github.korurg.feature.title
 
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.domain.TitleRecord
+import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.feature.episodes.domain.TitleTarget
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 
@@ -32,7 +34,7 @@ class TmdbTitleMatcher(
     suspend fun find(target: TitleTarget): TmdbTitle? {
         val name = target.name.takeIf { it.isNotBlank() } ?: return null
         if (!tmdb.available) return null
-        val results = runCatching { tmdb.search(name) }.getOrNull().orEmpty()
+        val results = runCatchingCancellable { tmdb.search(name) }.getOrNull().orEmpty()
         return choose(name, target.type, target.year, results)
     }
 
@@ -40,22 +42,24 @@ class TmdbTitleMatcher(
      * Remembers a performed match: the stored title gains its TMDB id and the basic
      * fields, so the next open is a single lookup and the poster survives a restart.
      */
-    suspend fun attach(row: TitleRecord, found: TmdbTitle) {
+    fun attach(row: TitleRecord, found: TmdbTitle) {
         runCatching {
             titles.attachTmdbId(row, found.id.value)
             titles.saveTitle(
-                mediaType = found.type,
-                tmdbId = found.id.value,
-                translation = TitleTranslation(
-                    language = language(),
-                    title = found.title,
-                    originalTitle = found.originalTitle,
-                    overview = found.overview.takeIf { it.isNotBlank() },
+                TitleSaveRequest(
+                    mediaType = found.type,
+                    tmdbId = found.id.value,
+                    translation = TitleTranslation(
+                        language = language(),
+                        title = found.title,
+                        originalTitle = found.originalTitle,
+                        overview = found.overview.takeIf { it.isNotBlank() },
+                    ),
+                    posterPath = found.posterPath,
+                    backdropPath = found.backdropPath,
+                    releaseYear = found.releaseYear,
+                    voteAverage = found.voteAverage,
                 ),
-                posterPath = found.posterPath,
-                backdropPath = found.backdropPath,
-                releaseYear = found.releaseYear,
-                voteAverage = found.voteAverage,
             )
         }
     }

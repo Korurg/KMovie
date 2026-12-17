@@ -58,7 +58,7 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "com.github.korurg.Main"
+        mainClass = "com.github.korurg.MainKt"
     }
 }
 
@@ -70,7 +70,6 @@ compose.desktop {
 // and `config/detekt/detekt.yml`.
 detekt {
     config.setFrom("config/detekt/detekt.yml")
-    baseline = file("config/detekt/baseline.xml")
     buildUponDefaultConfig = true
     parallel = true
 }
