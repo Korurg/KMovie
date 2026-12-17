@@ -41,6 +41,7 @@ import com.github.korurg.feature.settings.ui.SettingsSection
 import com.github.korurg.ui.localizedText
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import java.util.UUID
 
 /**
  * Proxy settings: routing mode, the server list, the exclusion list and the checks.
@@ -167,7 +168,7 @@ fun ProxySettingsMenu(
             Button(
                 onClick = {
                     servers = servers + ProxyServer(
-                        id = java.util.UUID.randomUUID().toString(),
+                        id = UUID.randomUUID().toString(),
                         host = "",
                         port = DEFAULT_HTTP_PROXY_PORT,
                     )

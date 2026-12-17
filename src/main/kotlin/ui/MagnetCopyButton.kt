@@ -31,12 +31,7 @@ import kotlinx.coroutines.delay
  * screens behave alike.
  */
 @Composable
-fun MagnetCopyButton(
-    magnet: String,
-    modifier: Modifier = Modifier,
-    iconSize: Dp = 16.dp,
-    showLabel: Boolean = false,
-) {
+fun MagnetCopyButton(magnet: String, modifier: Modifier = Modifier, iconSize: Dp = 16.dp, showLabel: Boolean = false) {
     var copied by remember(magnet) { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {

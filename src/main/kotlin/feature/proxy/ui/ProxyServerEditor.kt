@@ -212,8 +212,3 @@ internal fun modeDescriptionKey(mode: ProxyMode): String = when (mode) {
     ProxyMode.AUTO -> "proxyModeAutoDescription"
     ProxyMode.PROXY_PREFERRED -> "proxyModeProxyPreferredDescription"
 }
-
-/**
- * A loopback proxy connects in well under a millisecond. Reporting that as "0 ms" reads
- * like a broken measurement, so it is spelled out.
- */

@@ -25,7 +25,8 @@ object JackettConnections {
         return connections.toMutableList().apply { add(index + 1, removeAt(index)) }
     }
 
-    fun remove(connections: List<JackettConnection>, id: String): List<JackettConnection> = connections.filterNot { it.id == id }
+    fun remove(connections: List<JackettConnection>, id: String): List<JackettConnection> =
+        connections.filterNot { it.id == id }
 
     fun nextId(connections: List<JackettConnection>): String {
         val used = connections.map { it.id }.toSet()
@@ -49,7 +50,8 @@ object JackettConnections {
         return port
     }
 
-    fun addRemote(connections: List<JackettConnection>): List<JackettConnection> = connections + RemoteJackettInstance(id = nextId(connections), name = "", url = "")
+    fun addRemote(connections: List<JackettConnection>): List<JackettConnection> =
+        connections + RemoteJackettInstance(id = nextId(connections), name = "", url = "")
 
     fun addDocker(connections: List<JackettConnection>): List<JackettConnection> {
         val id = nextId(connections)
@@ -70,7 +72,8 @@ object JackettConnections {
         is DockerJackettConnection -> "http://127.0.0.1:${connection.port}"
     }
 
-    fun update(config: JackettConfig, connections: List<JackettConnection>): JackettConfig = config.copy(connections = connections)
+    fun update(config: JackettConfig, connections: List<JackettConnection>): JackettConfig =
+        config.copy(connections = connections)
 
     /** Toggling proxy/FlareSolverr or changing their settings on a Docker connection needs a restart. */
     fun requiresRestart(previous: JackettConnection?, next: JackettConnection): Boolean {
@@ -80,10 +83,11 @@ object JackettConnections {
             previous.flareSolverr != next.flareSolverr
     }
 
-    fun withIndexerPriority(connection: JackettConnection, priority: IndexerPriorityConfig): JackettConnection = when (connection) {
-        is RemoteJackettInstance -> connection.copy(indexerPriority = priority)
-        is DockerJackettConnection -> connection.copy(indexerPriority = priority)
-    }
+    fun withIndexerPriority(connection: JackettConnection, priority: IndexerPriorityConfig): JackettConnection =
+        when (connection) {
+            is RemoteJackettInstance -> connection.copy(indexerPriority = priority)
+            is DockerJackettConnection -> connection.copy(indexerPriority = priority)
+        }
 
     /** Keeps the user's saved order and appends newly discovered indexers at the end. */
     fun mergeIndexerOrder(existing: List<String>, availableIds: List<String>): List<String> {

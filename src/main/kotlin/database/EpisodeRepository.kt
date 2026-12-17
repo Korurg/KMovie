@@ -39,7 +39,11 @@ class EpisodeRepository(private val sql: KSqlClient) {
      * calling it twice updates the rows in place, so an episode keeps its id and
      * therefore its watch history and its file mapping.
      */
-    fun saveEpisodes(titleId: Long, refs: Collection<EpisodeKey>, now: Long = System.currentTimeMillis()): List<EpisodeRecord> {
+    fun saveEpisodes(
+        titleId: Long,
+        refs: Collection<EpisodeKey>,
+        now: Long = System.currentTimeMillis(),
+    ): List<EpisodeRecord> {
         if (refs.isEmpty()) return emptyList()
         val existing = episodesEntity(titleId)
             .associateBy { it.seasonNumber to it.episodeNumber }
@@ -241,9 +245,10 @@ class EpisodeRepository(private val sql: KSqlClient) {
     }
 
     /** The mapping entity, used by the writer. */
-    private fun fileMappingEntity(torrentHash: String, filePath: String): EpisodeFile? = sql.createQuery(EpisodeFile::class) {
-        where(table.torrentHash eq torrentHash.lowercase())
-        where(table.filePath eq filePath)
-        select(table)
-    }.fetchOneOrNull()
+    private fun fileMappingEntity(torrentHash: String, filePath: String): EpisodeFile? =
+        sql.createQuery(EpisodeFile::class) {
+            where(table.torrentHash eq torrentHash.lowercase())
+            where(table.filePath eq filePath)
+            select(table)
+        }.fetchOneOrNull()
 }

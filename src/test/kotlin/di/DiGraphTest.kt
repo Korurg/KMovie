@@ -1,9 +1,5 @@
 package com.github.korurg.di
 
-import com.github.korurg.di.configurationModule
-import com.github.korurg.di.databaseModule
-import com.github.korurg.di.httpClientModule
-import com.github.korurg.di.serializationModule
 import com.github.korurg.feature.audio.di.audioModule
 import com.github.korurg.feature.home.ContinueWatchingFeed
 import com.github.korurg.feature.home.di.homeModule
@@ -13,6 +9,9 @@ import com.github.korurg.feature.library.LibraryService
 import com.github.korurg.feature.library.WatchRelease
 import com.github.korurg.feature.library.di.libraryModule
 import com.github.korurg.feature.playback.di.playerModule
+import com.github.korurg.feature.proxy.HttpClientFactory
+import com.github.korurg.feature.proxy.ProxyHealthService
+import com.github.korurg.feature.proxy.ProxyRouter
 import com.github.korurg.feature.recommendation.ReleaseRecommender
 import com.github.korurg.feature.recommendation.di.recommendationModule
 import com.github.korurg.feature.search.di.searchModule
@@ -27,8 +26,10 @@ import com.github.korurg.feature.tmdb.popular.PopularTmdbService
 import com.github.korurg.feature.torrserver.di.torrServerModule
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.language.LanguageState
+import io.ktor.client.HttpClient
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.mp.KoinPlatform
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -57,7 +58,11 @@ class DiGraphTest {
     fun `tmdb services resolve from the application modules`() {
         startKoin {
             modules(
-                databaseModule(databasePath = { directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME) }),
+                databaseModule(
+                    databasePath = {
+                        directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME)
+                    },
+                ),
                 configurationModule(configurationPath = directory.resolve("config.json")),
                 serializationModule(),
                 httpClientModule(),
@@ -74,7 +79,7 @@ class DiGraphTest {
                 libraryModule(),
             )
         }
-        val koin = org.koin.mp.KoinPlatform.getKoin()
+        val koin = KoinPlatform.getKoin()
 
         assertNotNull(koin.get<TmdbService>())
         assertNotNull(koin.get<ContinueWatchingFeed>())
@@ -94,7 +99,11 @@ class DiGraphTest {
         Files.writeString(configPath, """{"generalConfig":{"language":"ru"}}""")
         startKoin {
             modules(
-                databaseModule(databasePath = { directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME) }),
+                databaseModule(
+                    databasePath = {
+                        directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME)
+                    },
+                ),
                 configurationModule(configurationPath = configPath),
                 serializationModule(),
                 httpClientModule(),
@@ -111,7 +120,7 @@ class DiGraphTest {
                 libraryModule(),
             )
         }
-        val koin = org.koin.mp.KoinPlatform.getKoin()
+        val koin = KoinPlatform.getKoin()
 
         assertEquals(
             Language.RU,
@@ -123,7 +132,11 @@ class DiGraphTest {
     fun `the proxy layer resolves and is wired into the http client`() {
         startKoin {
             modules(
-                databaseModule(databasePath = { directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME) }),
+                databaseModule(
+                    databasePath = {
+                        directory.resolve(com.github.korurg.configuration.ConfigurationService.DATABASE_FILE_NAME)
+                    },
+                ),
                 configurationModule(configurationPath = directory.resolve("config.json")),
                 serializationModule(),
                 httpClientModule(),
@@ -140,15 +153,15 @@ class DiGraphTest {
                 libraryModule(),
             )
         }
-        val koin = org.koin.mp.KoinPlatform.getKoin()
+        val koin = KoinPlatform.getKoin()
 
         // A missing single here is not a compile error; it fails when the proxy page or the
         // router first asks for it, which no test would reach otherwise.
-        assertNotNull(koin.get<com.github.korurg.feature.proxy.ProxyRouter>())
-        assertNotNull(koin.get<com.github.korurg.feature.proxy.HttpClientFactory>())
-        assertNotNull(koin.get<com.github.korurg.feature.proxy.ProxyHealthService>())
+        assertNotNull(koin.get<ProxyRouter>())
+        assertNotNull(koin.get<HttpClientFactory>())
+        assertNotNull(koin.get<ProxyHealthService>())
         assertNotNull(koin.get<SpeedTestService>())
         assertNotNull(koin.get<ReleaseRecommender>())
-        assertNotNull(koin.get<io.ktor.client.HttpClient>())
+        assertNotNull(koin.get<HttpClient>())
     }
 }

@@ -2,6 +2,7 @@ package com.github.korurg.ui.widgets
 
 import java.awt.image.BufferedImage
 import java.io.File
+import javax.imageio.ImageIO
 
 /**
  * Decoded poster images for Compose.
@@ -27,7 +28,7 @@ object PosterImages {
     fun load(path: String): BufferedImage? = synchronized(decoded) {
         val file = File(path)
         val key = Key(path, file.lastModified())
-        decoded[key] ?: runCatching { javax.imageio.ImageIO.read(file) }
+        decoded[key] ?: runCatching { ImageIO.read(file) }
             .getOrNull()
             ?.also { decoded[key] = it }
     }

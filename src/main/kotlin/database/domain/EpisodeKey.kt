@@ -7,8 +7,4 @@ package com.github.korurg.database.domain
  * converted at the boundary. Without the split, `database` had to import a feature
  * package, closing a `feature → database → feature` cycle.
  */
-data class EpisodeKey(
-    val season: Int,
-    val episode: Int?,
-    val episodeEnd: Int? = null,
-)
+data class EpisodeKey(val season: Int, val episode: Int?, val episodeEnd: Int? = null)

@@ -90,7 +90,8 @@ class TitleRepositoryTest {
         voteAverage = 8.1,
     )
 
-    private fun translatedTitle(title: TitleRecord, language: Language = Language.RU): String? = repository.translations(title.id)[language]?.name
+    private fun translatedTitle(title: TitleRecord, language: Language = Language.RU): String? =
+        repository.translations(title.id)[language]?.name
 
     @Test
     fun `saving the same title twice keeps one row`() {

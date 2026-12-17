@@ -25,10 +25,7 @@ import kotlinx.coroutines.withContext
  * [filesByHash] maps every torrent of the title to its video files, which is how a file
  * is found for an episode before anything was ever played.
  */
-class SeriesBlockBuilder(
-    private val episodes: EpisodeRepository,
-    private val progress: WatchProgressRepository,
-) {
+class SeriesBlockBuilder(private val episodes: EpisodeRepository, private val progress: WatchProgressRepository) {
 
     suspend fun build(
         titleId: Long,
@@ -282,12 +279,10 @@ class SeriesBlockBuilder(
             }
     }
 
-    private fun hashByFilePath(
-        file: TorrentFile,
-        mappings: Map<String, List<EpisodeFileRecord>>,
-    ): String? = mappings.entries.firstOrNull { (_, rows) ->
-        rows.any { it.filePath == file.path }
-    }?.key
+    private fun hashByFilePath(file: TorrentFile, mappings: Map<String, List<EpisodeFileRecord>>): String? =
+        mappings.entries.firstOrNull { (_, rows) ->
+            rows.any { it.filePath == file.path }
+        }?.key
 
     private fun WatchProgressRecord.toEpisodeProgress() = EpisodeProgress(
         positionSeconds = positionSeconds,

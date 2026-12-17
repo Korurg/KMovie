@@ -1,8 +1,11 @@
 package com.github.korurg.feature.proxy
 
+import com.github.korurg.configuration.model.ProxyServer
 import com.github.korurg.feature.proxy.domain.RouteOutcome
 import okhttp3.Call
+import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -20,12 +23,12 @@ import kotlin.test.assertTrue
  */
 class RoutingProxyEventListenerTest {
 
-    private val first = com.github.korurg.configuration.model.ProxyServer(
+    private val first = ProxyServer(
         id = "p1",
         host = "proxy1.example",
         port = 8080,
     )
-    private val second = com.github.korurg.configuration.model.ProxyServer(
+    private val second = ProxyServer(
         id = "p2",
         host = "proxy2.example",
         port = 1080,
@@ -94,8 +97,8 @@ class RoutingProxyEventListenerTest {
      * A real OkHttp call object, never executed: the listener only needs the request URL and
      * an object identity per call.
      */
-    private fun call(): Call = okhttp3.OkHttpClient().newCall(
-        okhttp3.Request.Builder().url("https://api.themoviedb.org/3").build(),
+    private fun call(): Call = OkHttpClient().newCall(
+        Request.Builder().url("https://api.themoviedb.org/3").build(),
     )
 
     private fun proxy1() = Proxy(Proxy.Type.HTTP, InetSocketAddress("proxy1.example", 8080))

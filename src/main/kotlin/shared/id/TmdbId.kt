@@ -1,5 +1,7 @@
 package com.github.korurg.shared.id
 
+import kotlinx.serialization.Serializable
+
 /**
  * TMDB's numeric id of a movie or a series.
  *
@@ -8,7 +10,7 @@ package com.github.korurg.shared.id
  * support value-class properties yet), the conversion happens in the repository.
  */
 @JvmInline
-@kotlinx.serialization.Serializable
+@Serializable
 value class TmdbId(val value: Long) {
     companion object {
         fun of(value: Long): TmdbId = TmdbId(value)

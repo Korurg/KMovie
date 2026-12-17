@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,12 +93,7 @@ fun TorrentCard(
 }
 
 @Composable
-private fun TorrentCardHeader(
-    torrent: TorrentStatus,
-    quality: String?,
-    tracker: String?,
-    addedAgo: String?,
-) {
+private fun TorrentCardHeader(torrent: TorrentStatus, quality: String?, tracker: String?, addedAgo: String?) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         PosterBadge(quality)
         Column(Modifier.weight(1f)) {
@@ -207,6 +203,7 @@ private fun progressCaption(torrent: TorrentStatus, progress: Float): String {
             }
 
         TorrentState.GETTING_INFO, TorrentState.ADDED -> localizedText("torrentStateMetadata")
+
         else -> "$percent%"
     }
 }
@@ -271,11 +268,7 @@ private fun TorrentCardActions(
 }
 
 @Composable
-private fun QueuedFiles(
-    torrent: TorrentStatus,
-    progressByPath: Map<String, Int>,
-    onPlay: (TorrentFile) -> Unit,
-) {
+private fun QueuedFiles(torrent: TorrentStatus, progressByPath: Map<String, Int>, onPlay: (TorrentFile) -> Unit) {
     val files = torrent.allFiles
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     if (files.isEmpty()) {
@@ -327,11 +320,7 @@ private fun QueuedFiles(
 }
 
 @Composable
-private fun Metric(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    text: String,
-    tint: Color,
-) {
+private fun Metric(icon: ImageVector, text: String, tint: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
         Text(

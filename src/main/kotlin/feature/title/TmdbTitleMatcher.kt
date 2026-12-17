@@ -67,12 +67,7 @@ class TmdbTitleMatcher(
  * Pure on purpose: the matcher is the one place where accepting "the first result" used
  * to attach a remake or a film to a series, and this is what a test pins.
  */
-internal fun choose(
-    name: String,
-    type: MediaType,
-    year: Int?,
-    results: List<TmdbTitle>,
-): TmdbTitle? {
+internal fun choose(name: String, type: MediaType, year: Int?, results: List<TmdbTitle>): TmdbTitle? {
     if (results.isEmpty()) return null
     // A result of another type is never a confident match: a film and a series can
     // share a name and the card would mix the two.

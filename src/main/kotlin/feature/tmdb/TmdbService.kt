@@ -113,10 +113,12 @@ class TmdbService(
     }
 
     /** Film and series genres of [language] merged into one id -> name map. */
-    suspend fun genreNames(language: Language): Map<Int, String> = genreNamesByMedia(language).values.flatten().associate { it.id to it.name }
+    suspend fun genreNames(language: Language): Map<Int, String> =
+        genreNamesByMedia(language).values.flatten().associate { it.id to it.name }
 
     /** Genres of [language] split by media type: the genre table stores both lists. */
-    suspend fun genreNamesByMedia(language: Language): Map<MediaType, List<TmdbGenre>> = MediaType.entries.associateWith { type -> genres(type, language) }
+    suspend fun genreNamesByMedia(language: Language): Map<MediaType, List<TmdbGenre>> =
+        MediaType.entries.associateWith { type -> genres(type, language) }
 
     /** The API sometimes returns `null` strings, so blanks are filtered here once. */
     private fun apiKey(): String = configuration.appConfig.tmdbConfig.apiKey.trim()

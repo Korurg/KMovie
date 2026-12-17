@@ -50,9 +50,14 @@ internal fun AvailabilityRow(row: AddressHealth, servers: List<ProxyServer>) {
 @Composable
 internal fun ReachabilityLabel(label: String, reachability: Reachability) {
     val (text, color) = when (reachability) {
-        is Reachability.Reachable -> "$label · ${formatLatency(reachability.millis)}" to MaterialTheme.colorScheme.primary
-        is Reachability.Unreachable -> "$label · ${localizedText("proxyReachableUnreachable")}" to MaterialTheme.colorScheme.error
-        Reachability.NotConfigured -> "$label · ${localizedText("proxyReachableNotConfigured")}" to MaterialTheme.colorScheme.onSurfaceVariant
+        is Reachability.Reachable -> "$label · ${formatLatency(reachability.millis)}" to
+            MaterialTheme.colorScheme.primary
+
+        is Reachability.Unreachable -> "$label · ${localizedText("proxyReachableUnreachable")}" to
+            MaterialTheme.colorScheme.error
+
+        Reachability.NotConfigured -> "$label · ${localizedText("proxyReachableNotConfigured")}" to
+            MaterialTheme.colorScheme.onSurfaceVariant
     }
     Text(text = text, style = MaterialTheme.typography.bodySmall, color = color)
 }

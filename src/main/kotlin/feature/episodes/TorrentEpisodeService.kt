@@ -20,10 +20,7 @@ import com.github.korurg.shared.torrent.TorrentFile
  * episodes are the whole catalog, and their names are simply absent. The task never
  * invents an episode that neither the catalog nor a file mentions.
  */
-class TorrentEpisodeService(
-    private val mapping: EpisodeFileMapper,
-    private val blocks: SeriesBlockBuilder,
-) {
+class TorrentEpisodeService(private val mapping: EpisodeFileMapper, private val blocks: SeriesBlockBuilder) {
 
     /** Writes the mapping of one torrent's files to the title's episodes. */
     suspend fun mapFiles(

@@ -1,19 +1,28 @@
 package com.github.korurg.architecture
 
+import com.github.korurg.di.configurationModule
 import com.github.korurg.di.databaseModule
+import com.github.korurg.di.httpClientModule
+import com.github.korurg.di.serializationModule
 import com.github.korurg.feature.audio.di.audioModule
 import com.github.korurg.feature.home.di.homeModule
 import com.github.korurg.feature.jackett.di.jackettModule
+import com.github.korurg.feature.library.LibraryService
+import com.github.korurg.feature.library.WatchRelease
 import com.github.korurg.feature.library.di.libraryModule
+import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.playback.di.playerModule
 import com.github.korurg.feature.recommendation.di.recommendationModule
 import com.github.korurg.feature.search.di.searchModule
 import com.github.korurg.feature.speedtest.di.speedTestModule
+import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.title.di.titleModule
+import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.di.tmdbModule
 import com.github.korurg.feature.torrserver.di.torrServerModule
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.mp.KoinPlatform
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -90,9 +99,9 @@ class ArchitectureTest {
         startKoin {
             modules(
                 databaseModule(),
-                com.github.korurg.di.configurationModule(),
-                com.github.korurg.di.serializationModule(),
-                com.github.korurg.di.httpClientModule(),
+                configurationModule(),
+                serializationModule(),
+                httpClientModule(),
                 jackettModule(),
                 torrServerModule(),
                 audioModule(),
@@ -108,13 +117,13 @@ class ArchitectureTest {
         }
         // `createdAtStart` alone does not pull lazy singles, so the services the
         // screens ask for are resolved one by one.
-        val koin = org.koin.mp.KoinPlatform.getKoin()
+        val koin = KoinPlatform.getKoin()
         val services = listOf(
-            com.github.korurg.feature.tmdb.TmdbService::class,
-            com.github.korurg.feature.title.TitleService::class,
-            com.github.korurg.feature.library.LibraryService::class,
-            com.github.korurg.feature.library.WatchRelease::class,
-            com.github.korurg.feature.playback.PlaybackService::class,
+            TmdbService::class,
+            TitleService::class,
+            LibraryService::class,
+            WatchRelease::class,
+            PlaybackService::class,
         )
         services.forEach { koin.get(it) }
         stopKoin()

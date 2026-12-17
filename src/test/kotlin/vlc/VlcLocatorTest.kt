@@ -1,7 +1,5 @@
 package com.github.korurg.feature.playback
 
-import com.github.korurg.feature.playback.VlcLocator
-import com.github.korurg.feature.playback.defaultLocations
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.nio.file.Path
@@ -42,15 +40,12 @@ class VlcLocatorTest {
         return file
     }
 
-    private fun locator(
-        path: String = directory.toString(),
-        os: String = "Linux",
-        known: List<String> = emptyList(),
-    ) = VlcLocator(
-        environment = mapOf("PATH" to path),
-        osName = os,
-        knownLocations = { known },
-    )
+    private fun locator(path: String = directory.toString(), os: String = "Linux", known: List<String> = emptyList()) =
+        VlcLocator(
+            environment = mapOf("PATH" to path),
+            osName = os,
+            knownLocations = { known },
+        )
 
     @Test
     fun `finds vlc on path`() = runBlocking {

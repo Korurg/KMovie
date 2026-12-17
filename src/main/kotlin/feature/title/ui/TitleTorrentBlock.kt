@@ -61,20 +61,7 @@ fun TitleTorrentBlock(
             modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = localizedText("titleTorrent"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    current.quality?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
+                TorrentQualityRow(current)
                 Text(
                     text = current.title,
                     style = MaterialTheme.typography.bodySmall,
@@ -107,6 +94,27 @@ fun TitleTorrentBlock(
                 TorrentLine(current, current = true)
                 others.forEach { TorrentLine(it, current = false) }
             }
+        }
+    }
+}
+
+@Composable
+private fun TorrentQualityRow(current: TitleTorrent) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = localizedText("titleTorrent"),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        current.quality?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

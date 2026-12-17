@@ -289,6 +289,7 @@ fun TorrentsPage(
                         }
 
                         is AddTorrentResult.NoVideo -> notice = MessageKey.TORRENT_ADDED_NO_VIDEO
+
                         is AddTorrentResult.Failed -> notice = MessageKey.of(result.messageKey)
                     }
                     controller.refresh()
@@ -324,11 +325,7 @@ private fun addedAgo(torrent: TorrentStatus): String? {
 }
 
 @Composable
-private fun TorrentsHeader(
-    state: TorrServerState,
-    onRefresh: () -> Unit,
-    onAddMagnet: () -> Unit,
-) {
+private fun TorrentsHeader(state: TorrServerState, onRefresh: () -> Unit, onAddMagnet: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(localizedText("torrents"), style = MaterialTheme.typography.headlineMedium)

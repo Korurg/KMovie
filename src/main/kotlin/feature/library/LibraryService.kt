@@ -4,7 +4,6 @@ import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.domain.TitleRecord
 import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.library.LibraryAddService
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.feature.torrserver.api.response.TorrentStatus
 import com.github.korurg.feature.torrserver.domain.AddTorrentResult

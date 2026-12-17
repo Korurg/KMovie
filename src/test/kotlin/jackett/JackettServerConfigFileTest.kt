@@ -32,7 +32,15 @@ class JackettServerConfigFileTest {
     fun `patching flaresolverr keeps the api key and other fields`() {
         Files.writeString(
             path,
-            """{"Port":9117,"APIKey":"secret","FlareSolverrUrl":"","FlareSolverrMaxTimeout":55000,"AllowExternal":true}""",
+            """
+                {
+                  "Port": 9117,
+                  "APIKey": "secret",
+                  "FlareSolverrUrl": "",
+                  "FlareSolverrMaxTimeout": 55000,
+                  "AllowExternal": true
+                }
+            """.trimIndent(),
         )
 
         config.patchFlareSolverr(path, "http://kmovie-flaresolverr-d1:8191")
@@ -81,10 +89,22 @@ class JackettServerConfigFileTest {
     fun `patching a proxy writes jackett fields and keeps the api key`() {
         Files.writeString(path, """{"APIKey":"secret","ProxyType":0,"ProxyUrl":"","ProxyPort":null}""")
 
-        config.patchProxy(path, JackettProxyConfig(host = "host.docker.internal", port = 10808, type = JackettProxyConfig.TYPE_SOCKS5, username = "u", password = "p"))
+        config.patchProxy(
+            path,
+            JackettProxyConfig(
+                host = "host.docker.internal",
+                port = 10808,
+                type = JackettProxyConfig.TYPE_SOCKS5,
+                username = "u",
+                password = "p",
+            ),
+        )
 
         val written = config.proxy(path)
-        assertEquals(JackettProxyConfig("host.docker.internal", 10808, JackettProxyConfig.TYPE_SOCKS5, "u", "p"), written)
+        assertEquals(
+            JackettProxyConfig("host.docker.internal", 10808, JackettProxyConfig.TYPE_SOCKS5, "u", "p"),
+            written,
+        )
         assertEquals("secret", config.apiKey(path))
     }
 
@@ -118,7 +138,10 @@ class JackettServerConfigFileTest {
     fun `patching an http proxy writes type zero and derives socks false`() {
         Files.writeString(path, """{"APIKey":"secret","ProxyType":2,"ProxyUrl":"127.0.0.1","ProxyPort":10808}""")
 
-        config.patchProxy(path, JackettProxyConfig(host = "host.docker.internal", port = 10808, type = JackettProxyConfig.TYPE_HTTP))
+        config.patchProxy(
+            path,
+            JackettProxyConfig(host = "host.docker.internal", port = 10808, type = JackettProxyConfig.TYPE_HTTP),
+        )
 
         assertEquals(JackettProxyConfig.TYPE_HTTP, config.proxy(path)?.type)
         assertEquals(false, config.proxy(path)?.socks)

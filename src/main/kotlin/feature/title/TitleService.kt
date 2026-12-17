@@ -51,48 +51,46 @@ class TitleService(
      * A TMDB target is described with [details] when they are available; a release
      * target is stored as it is and gains its TMDB id later through [attachMetadata].
      */
-    suspend fun ensureTitle(
-        target: TitleTarget,
-        details: TmdbTitleDetails? = null,
-    ): TitleRecord? = withContext(Dispatchers.IO) {
-        runCatching {
-            when (target) {
-                is TitleTarget.Tmdb -> titles.saveTitle(
-                    mediaType = target.type,
-                    tmdbId = target.id.value,
-                    translation = TitleTranslation(
-                        language = language(),
-                        title = details?.title ?: target.title,
-                        originalTitle = details?.originalTitle ?: target.originalTitle,
-                        overview = details?.overview?.takeIf { it.isNotBlank() },
-                    ),
-                    posterPath = details?.posterPath,
-                    backdropPath = details?.backdropPath,
-                    releaseYear = details?.releaseYear ?: target.releaseYear,
-                    voteAverage = details?.voteAverage,
-                )
+    suspend fun ensureTitle(target: TitleTarget, details: TmdbTitleDetails? = null): TitleRecord? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                when (target) {
+                    is TitleTarget.Tmdb -> titles.saveTitle(
+                        mediaType = target.type,
+                        tmdbId = target.id.value,
+                        translation = TitleTranslation(
+                            language = language(),
+                            title = details?.title ?: target.title,
+                            originalTitle = details?.originalTitle ?: target.originalTitle,
+                            overview = details?.overview?.takeIf { it.isNotBlank() },
+                        ),
+                        posterPath = details?.posterPath,
+                        backdropPath = details?.backdropPath,
+                        releaseYear = details?.releaseYear ?: target.releaseYear,
+                        voteAverage = details?.voteAverage,
+                    )
 
-                is TitleTarget.Release -> titles.saveReleaseTitle(
-                    mediaType = target.type,
-                    name = target.name,
-                    year = target.year,
-                    language = language(),
-                )
-
-                // A resume note usually belongs to a title that already exists: the
-                // torrent's release link is the authority, and a second row keyed by
-                // the file name would split the very card the rail opened.
-                is TitleTarget.Resume -> titleOfResume(target.torrentHash)
-                    ?: titles.saveReleaseTitle(
+                    is TitleTarget.Release -> titles.saveReleaseTitle(
                         mediaType = target.type,
                         name = target.name,
                         year = target.year,
                         language = language(),
                     )
-            }
-        }.onFailure { logger.warn(it) { "database: cannot store the open title" } }
-            .getOrNull()
-    }
+
+                    // A resume note usually belongs to a title that already exists: the
+                    // torrent's release link is the authority, and a second row keyed by
+                    // the file name would split the very card the rail opened.
+                    is TitleTarget.Resume -> titleOfResume(target.torrentHash)
+                        ?: titles.saveReleaseTitle(
+                            mediaType = target.type,
+                            name = target.name,
+                            year = target.year,
+                            language = language(),
+                        )
+                }
+            }.onFailure { logger.warn(it) { "database: cannot store the open title" } }
+                .getOrNull()
+        }
 
     /**
      * Points a stored title at its TMDB id and fills it with catalog details.
@@ -100,29 +98,27 @@ class TitleService(
      * This is the merge of the chosen hybrid policy: a title first known only as a
      * release keeps its row, its releases and its history, and becomes a TMDB title.
      */
-    suspend fun attachMetadata(
-        title: TitleRecord,
-        details: TmdbTitleDetails,
-    ): TitleRecord = withContext(Dispatchers.IO) {
-        runCatching {
-            titles.attachTmdbId(title, details.id.value)
-            titles.saveTitle(
-                mediaType = details.type,
-                tmdbId = details.id.value,
-                translation = TitleTranslation(
-                    language = language(),
-                    title = details.title,
-                    originalTitle = details.originalTitle,
-                    overview = details.overview.takeIf { it.isNotBlank() },
-                ),
-                posterPath = details.posterPath,
-                backdropPath = details.backdropPath,
-                releaseYear = details.releaseYear,
-                voteAverage = details.voteAverage,
-            )
-        }.onFailure { logger.warn(it) { "database: cannot attach TMDB metadata" } }
-            .getOrDefault(title)
-    }
+    suspend fun attachMetadata(title: TitleRecord, details: TmdbTitleDetails): TitleRecord =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                titles.attachTmdbId(title, details.id.value)
+                titles.saveTitle(
+                    mediaType = details.type,
+                    tmdbId = details.id.value,
+                    translation = TitleTranslation(
+                        language = language(),
+                        title = details.title,
+                        originalTitle = details.originalTitle,
+                        overview = details.overview.takeIf { it.isNotBlank() },
+                    ),
+                    posterPath = details.posterPath,
+                    backdropPath = details.backdropPath,
+                    releaseYear = details.releaseYear,
+                    voteAverage = details.voteAverage,
+                )
+            }.onFailure { logger.warn(it) { "database: cannot attach TMDB metadata" } }
+                .getOrDefault(title)
+        }
 
     /** Torrent hashes behind a title, which is how its episode list is found. */
     suspend fun hashesOf(titleId: Long): List<String> = withContext(Dispatchers.IO) {
@@ -167,9 +163,7 @@ class TitleService(
      * The release link is per torrent, not per file: every file of a torrent belongs
      * to the same title, so a file path says nothing extra here.
      */
-    suspend fun titleOfResume(
-        torrentHash: String,
-    ): TitleRecord? = withContext(Dispatchers.IO) {
+    suspend fun titleOfResume(torrentHash: String): TitleRecord? = withContext(Dispatchers.IO) {
         runCatching {
             val releases = releases.releasesByHashes(listOf(torrentHash))[torrentHash.lowercase()].orEmpty()
             if (releases.isEmpty()) return@runCatching null

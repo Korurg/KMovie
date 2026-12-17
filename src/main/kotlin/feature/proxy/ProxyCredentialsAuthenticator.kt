@@ -16,9 +16,7 @@ import java.net.Proxy
  * a proxy without a login, or one that rejected the credentials twice, must fail fast
  * instead of retrying forever.
  */
-class ProxyCredentialsAuthenticator(
-    private val servers: () -> List<ProxyServer>,
-) : Authenticator {
+class ProxyCredentialsAuthenticator(private val servers: () -> List<ProxyServer>) : Authenticator {
 
     override fun authenticate(route: Route?, response: Response): Request? {
         val proxy = route?.proxy ?: return null

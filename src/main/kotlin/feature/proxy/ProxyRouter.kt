@@ -14,10 +14,7 @@ import com.github.korurg.feature.proxy.domain.RouteOutcome
  * "this must not be proxied" rules: local addresses, TorrServer and the user's exclusion
  * list are applied here, never in each caller.
  */
-class ProxyRouter(
-    private val configuration: ConfigurationService,
-    private val learning: RouteLearningStore,
-) {
+class ProxyRouter(private val configuration: ConfigurationService, private val learning: RouteLearningStore) {
     /** Built per call from the live exclusion list: cheap, and always current. */
     fun classifier(): HostClassifier = HostClassifier(config().excludePatterns)
 

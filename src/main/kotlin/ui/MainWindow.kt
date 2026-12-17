@@ -112,7 +112,9 @@ fun MainWindow(onCloseRequest: () -> Unit) {
                                 )
 
                                 Screen.SEARCH -> SearchPage(state = searchState, monitorSize = monitorSize)
+
                                 Screen.TORRENTS -> TorrentsPage()
+
                                 Screen.SETTINGS -> SettingsMenu(
                                     language = language,
                                     onLanguageChange = ::changeLanguage,

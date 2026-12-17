@@ -26,10 +26,7 @@ internal fun <E : Any> KSqlClient.saveOrInsert(existing: E?, draft: E): E = if (
  * an upsert candidate, and the episode table's identity is its natural key, which the
  * caller resolves against the rows it has just read. The split is explicit here.
  */
-internal fun <E : Any> KSqlClient.saveMixedBatch(
-    drafts: List<E>,
-    isExisting: (E) -> Boolean,
-): List<E> {
+internal fun <E : Any> KSqlClient.saveMixedBatch(drafts: List<E>, isExisting: (E) -> Boolean): List<E> {
     val updates = drafts.filter(isExisting)
     val inserts = drafts.filterNot(isExisting)
     val saved = mutableListOf<E>()

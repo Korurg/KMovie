@@ -49,7 +49,8 @@ class DownloadSpeedMeter(
     // `prepareGet().execute` keeps the body streaming: `client.get()` finished the
     // whole body before the timer started, which is how a slow link reported
     // gigabytes per second.
-    private suspend fun measureOrFail(url: String, client: HttpClient): SpeedResult = client.prepareGet(url).execute { response -> response.measureBody() }
+    private suspend fun measureOrFail(url: String, client: HttpClient): SpeedResult =
+        client.prepareGet(url).execute { response -> response.measureBody() }
 
     private suspend fun HttpResponse.measureBody(): SpeedResult {
         if (status.value !in 200..299) {

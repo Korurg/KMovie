@@ -203,10 +203,12 @@ class PlaybackService(
                 preferredStudioId = request.audioStudioId
                 preferredAudioIndex = request.audioTrackIndex
             }
+
             resumed?.audioStudioId != null -> {
                 preferredStudioId = resumed.audioStudioId
                 preferredAudioIndex = resumed.audioTrackIndex
             }
+
             titleId != null -> {
                 val preferred = withContext(Dispatchers.IO) {
                     runCatchingCancellable { audio.preferredStudioForTitle(titleId) }
@@ -216,6 +218,7 @@ class PlaybackService(
                 preferredStudioId = preferred
                 preferredAudioIndex = null
             }
+
             else -> {
                 preferredStudioId = null
                 preferredAudioIndex = null
@@ -252,7 +255,9 @@ class PlaybackService(
             initial = initial,
             storage = { playhead -> store(hash, request.filePath, file.id, episodeId, playhead) },
             initialAudioTrackIndex = preferredAudioIndex,
-            audioStorage = { stream -> if (stream != null) persistChoice(hash, request.filePath, file.id, titleId, stream) },
+            audioStorage = { stream ->
+                if (stream != null) persistChoice(hash, request.filePath, file.id, titleId, stream)
+            },
         )
         session.set(running)
         _active.value = request
@@ -333,23 +338,18 @@ class PlaybackService(
         }.onFailure { logger.warn(it) { "database: cannot save chosen dubbing" } }
     }
 
-    private suspend fun store(
-        hash: String,
-        filePath: String,
-        fileIndex: Int,
-        episodeId: Long?,
-        playhead: Playhead,
-    ) = withContext(Dispatchers.IO) {
-        progress.savePosition(
-            torrentHash = hash,
-            filePath = filePath,
-            fileIndex = fileIndex,
-            positionSeconds = playhead.position,
-            durationSeconds = playhead.duration,
-            finished = playhead.finished,
-            episodeId = episodeId,
-        )
-    }
+    private suspend fun store(hash: String, filePath: String, fileIndex: Int, episodeId: Long?, playhead: Playhead) =
+        withContext(Dispatchers.IO) {
+            progress.savePosition(
+                torrentHash = hash,
+                filePath = filePath,
+                fileIndex = fileIndex,
+                positionSeconds = playhead.position,
+                durationSeconds = playhead.duration,
+                finished = playhead.finished,
+                episodeId = episodeId,
+            )
+        }
 
     /**
      * Identifies the file to play. It is called after the torrent is awake, so the

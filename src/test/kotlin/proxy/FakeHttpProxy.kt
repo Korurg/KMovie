@@ -6,6 +6,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
@@ -23,7 +24,7 @@ class FakeHttpProxy(private val credentials: String? = null) : AutoCloseable {
     private val closed = AtomicBoolean(false)
 
     /** Absolute-form URLs this proxy was asked for. */
-    val seen = java.util.concurrent.CopyOnWriteArrayList<String>()
+    val seen = CopyOnWriteArrayList<String>()
     val requests = AtomicInteger(0)
     val unauthorized = AtomicInteger(0)
 

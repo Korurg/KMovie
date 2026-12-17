@@ -6,6 +6,7 @@ import liquibase.Liquibase
 import liquibase.database.DatabaseFactory
 import liquibase.database.jvm.JdbcConnection
 import liquibase.resource.ClassLoaderResourceAccessor
+import java.io.File
 import java.nio.file.Files
 import java.sql.DriverManager
 import kotlin.io.path.absolutePathString
@@ -38,13 +39,14 @@ class LiquibaseIdempotencyTest {
         }
     }
 
-    private fun appliedIds(): List<String> = DriverManager.getConnection("jdbc:sqlite:${databasePath.absolutePathString()}").use { connection ->
-        connection.createStatement().use { statement ->
-            statement.executeQuery("SELECT id FROM DATABASECHANGELOG ORDER BY orderexecuted").use { rows ->
-                buildList { while (rows.next()) add(rows.getString(1)) }
+    private fun appliedIds(): List<String> =
+        DriverManager.getConnection("jdbc:sqlite:${databasePath.absolutePathString()}").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT id FROM DATABASECHANGELOG ORDER BY orderexecuted").use { rows ->
+                    buildList { while (rows.next()) add(rows.getString(1)) }
+                }
             }
         }
-    }
 
     @Test
     fun `every changeset is named yyyy-mm-dd-description`() {
@@ -71,7 +73,7 @@ class LiquibaseIdempotencyTest {
 
     @Test
     fun `one changeset per file`() {
-        val changelogDir = java.io.File(
+        val changelogDir = File(
             requireNotNull(javaClass.classLoader.getResource("db/changelog/changelogs")) { "changelogs dir" }.toURI(),
         )
         val files = changelogDir.listFiles { file -> file.extension == "yaml" }.orEmpty()

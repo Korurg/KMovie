@@ -3,6 +3,7 @@ package com.github.korurg.feature.playback
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -49,9 +50,9 @@ class VlcLocator(
     }
 
     /** `PATH` entries, in order, so a locally installed VLC is found too. */
-    private fun pathCandidates(): List<String> = (environment["PATH"] ?: "").split(java.io.File.pathSeparatorChar)
+    private fun pathCandidates(): List<String> = (environment["PATH"] ?: "").split(File.pathSeparatorChar)
         .filter { it.isNotBlank() }
-        .map { "$it${java.io.File.separator}${if (isWindows()) "vlc.exe" else "vlc"}" }
+        .map { "$it${File.separator}${if (isWindows()) "vlc.exe" else "vlc"}" }
 
     private fun isWindows(): Boolean = osName.startsWith("Windows", ignoreCase = true)
 }

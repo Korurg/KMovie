@@ -7,8 +7,4 @@ package com.github.korurg.feature.proxy.domain
  * answered when [answered] is not `null`. [answered] being `null` means the whole request
  * failed and nothing can be learned from the order except that it all went wrong.
  */
-data class RouteOutcome(
-    val host: String,
-    val attempted: List<Route>,
-    val answered: RouteSuccess?,
-)
+data class RouteOutcome(val host: String, val attempted: List<Route>, val answered: RouteSuccess?)

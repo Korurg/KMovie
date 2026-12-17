@@ -141,7 +141,13 @@ class HomeControllerTest {
             languageProvider = { Language.RU },
         )
         val genreLoader = TmdbGenreLoader(tmdbService, GenreRepository(sql), configuration, scope)
-        val feed = ContinueWatchingFeed(WatchProgressRepository(sql), ReleaseTorrentRepository(sql), TitleRepository(sql), { Language.RU })
+        val feed =
+            ContinueWatchingFeed(
+                WatchProgressRepository(sql),
+                ReleaseTorrentRepository(sql),
+                TitleRepository(sql),
+                { Language.RU },
+            )
         return HomeController(feed, tmdbService, popular, genreLoader, tmdbState)
     }
 
@@ -205,7 +211,10 @@ class HomeControllerTest {
             stale.join()
 
             assertEquals(Language.RU, tmdbState.popularLanguage)
-            assertEquals(listOf("movie 2", "tv 2"), tmdbState.popularMovies.map { it.title } + tmdbState.popularSeries.map { it.title })
+            assertEquals(
+                listOf("movie 2", "tv 2"),
+                tmdbState.popularMovies.map { it.title } + tmdbState.popularSeries.map { it.title },
+            )
             assertFalse(tmdbState.popularLoading)
         }
     }

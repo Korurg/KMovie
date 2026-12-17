@@ -4,11 +4,6 @@ import com.github.korurg.database.domain.WatchProgressRecord
 import com.github.korurg.feature.playback.domain.PlaybackRequest
 import com.github.korurg.feature.playback.domain.Playhead
 import com.github.korurg.feature.playback.domain.VlcStatus
-import com.github.korurg.feature.playback.isWatchedToEnd
-import com.github.korurg.feature.playback.nextPlayhead
-import com.github.korurg.feature.playback.pickFile
-import com.github.korurg.feature.playback.resumePosition
-import com.github.korurg.feature.playback.startPosition
 import com.github.korurg.shared.torrent.TorrentFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,9 +33,11 @@ class PlaybackRulesTest {
         audioTrackIndex = null,
     )
 
-    private fun status(state: String = "playing", time: Int = 0, length: Int = 0, position: Float = 0f) = VlcStatus(state = state, time = time, length = length, position = position)
+    private fun status(state: String = "playing", time: Int = 0, length: Int = 0, position: Float = 0f) =
+        VlcStatus(state = state, time = time, length = length, position = position)
 
-    private fun playhead(position: Int = 0, duration: Int = 0, finished: Boolean = false) = Playhead(position, duration, finished)
+    private fun playhead(position: Int = 0, duration: Int = 0, finished: Boolean = false) =
+        Playhead(position, duration, finished)
 
     @Test
     fun `no history starts from the beginning`() {

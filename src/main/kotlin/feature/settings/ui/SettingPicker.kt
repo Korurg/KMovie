@@ -19,12 +19,7 @@ import androidx.compose.ui.Modifier
  * only invited typos that were then silently read as HTTP.
  */
 @Composable
-fun <T> SettingPicker(
-    options: List<Choice<T>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun <T> SettingPicker(options: List<Choice<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     var expanded by remember { mutableStateOf(false) }
     val current = options.firstOrNull { it.value == selected } ?: options.firstOrNull()
 

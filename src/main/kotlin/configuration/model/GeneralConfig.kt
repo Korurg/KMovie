@@ -10,6 +10,4 @@ import kotlinx.serialization.Serializable
  * asked for, so it is stored with the rest of the config and survives a restart.
  */
 @Serializable
-data class GeneralConfig(
-    val language: Language = Language.EN,
-)
+data class GeneralConfig(val language: Language = Language.EN)

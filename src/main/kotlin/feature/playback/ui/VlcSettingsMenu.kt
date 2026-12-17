@@ -38,10 +38,7 @@ import org.koin.compose.koinInject
  * should see, and be able to correct, what will actually be launched.
  */
 @Composable
-fun VlcSettingsMenu(
-    configurationService: ConfigurationService = koinInject(),
-    locator: VlcLocator = koinInject(),
-) {
+fun VlcSettingsMenu(configurationService: ConfigurationService = koinInject(), locator: VlcLocator = koinInject()) {
     val scope = rememberCoroutineScope()
     val saved = configurationService.appConfig.vlcConfig.executablePath
     var path by remember { mutableStateOf(saved) }

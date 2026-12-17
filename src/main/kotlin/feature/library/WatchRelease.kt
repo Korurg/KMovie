@@ -130,7 +130,9 @@ class WatchRelease(
             )
         ) {
             is AudioStart.Remembered -> start(decision.studioId, decision.trackIndex)
+
             is AudioStart.TitleWide -> start(decision.studioId, null)
+
             is AudioStart.Options -> when {
                 decision.options.isEmpty() -> start(null, null)
                 decision.options.size == 1 -> startPicked(decision.options.single())

@@ -18,6 +18,7 @@ import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.ServerResponseException
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -25,6 +26,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.io.IOException
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 
 private val logger = KotlinLogging.logger {}
@@ -47,16 +49,14 @@ class TmdbClient(
     private val baseUrl: String = DEFAULT_BASE_URL,
 ) {
     /** Answers with the image configuration; the cheapest "are we connected" call. */
-    suspend fun configuration(apiKey: String): RawConfiguration = get(apiKey, "/configuration", RawConfiguration.serializer())
+    suspend fun configuration(apiKey: String): RawConfiguration =
+        get(apiKey, "/configuration", RawConfiguration.serializer())
 
-    suspend fun genres(apiKey: String, type: String, language: String): List<RawGenre> = get(apiKey, "/genre/$type/list", RawGenreList.serializer(), language = language).genres
+    suspend fun genres(apiKey: String, type: String, language: String): List<RawGenre> =
+        get(apiKey, "/genre/$type/list", RawGenreList.serializer(), language = language).genres
 
-    suspend fun popular(
-        apiKey: String,
-        type: String,
-        language: String,
-        page: Int = 1,
-    ): PagedResponse<RawTitle> = get(apiKey, "/$type/popular", PagedResponse.serializer(RawTitle.serializer()), language, page)
+    suspend fun popular(apiKey: String, type: String, language: String, page: Int = 1): PagedResponse<RawTitle> =
+        get(apiKey, "/$type/popular", PagedResponse.serializer(RawTitle.serializer()), language, page)
 
     suspend fun search(
         apiKey: String,
@@ -76,12 +76,7 @@ class TmdbClient(
         },
     )
 
-    suspend fun details(
-        apiKey: String,
-        type: String,
-        id: Long,
-        language: String,
-    ): RawTitleDetails = get(
+    suspend fun details(apiKey: String, type: String, id: Long, language: String): RawTitleDetails = get(
         apiKey,
         "/$type/$id",
         RawTitleDetails.serializer(),
@@ -95,12 +90,7 @@ class TmdbClient(
      * The title's own `seasons` array carries a count but not the episodes, so the
      * series block asks per season — one call, cached in the database afterwards.
      */
-    suspend fun season(
-        apiKey: String,
-        id: Long,
-        seasonNumber: Int,
-        language: String,
-    ): RawSeasonDetails = get(
+    suspend fun season(apiKey: String, id: Long, seasonNumber: Int, language: String): RawSeasonDetails = get(
         apiKey,
         "/tv/$id/season/$seasonNumber",
         RawSeasonDetails.serializer(),
@@ -123,10 +113,10 @@ class TmdbClient(
     private suspend fun <T> get(
         apiKey: String,
         path: String,
-        deserializer: kotlinx.serialization.DeserializationStrategy<T>,
+        deserializer: DeserializationStrategy<T>,
         language: String? = null,
         page: Int = 1,
-        extra: (io.ktor.client.request.HttpRequestBuilder.() -> Unit)? = null,
+        extra: (HttpRequestBuilder.() -> Unit)? = null,
     ): T {
         val body = try {
             client.get("${baseUrl.trimEnd('/')}$path") {
@@ -166,7 +156,8 @@ class TmdbClient(
         }
     }
 
-    private fun describe(body: String): String? = runCatching { json.decodeFromString(RawError.serializer(), body).statusMessage }.getOrNull()
+    private fun describe(body: String): String? =
+        runCatching { json.decodeFromString(RawError.serializer(), body).statusMessage }.getOrNull()
 
     companion object {
         const val DEFAULT_BASE_URL = "https://api.themoviedb.org/3"

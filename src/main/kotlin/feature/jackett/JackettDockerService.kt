@@ -63,7 +63,8 @@ class JackettDockerService(
     private val locks = ConcurrentHashMap<String, Mutex>()
     private val restartJobs = ConcurrentHashMap<String, Job>()
 
-    fun stateOf(connectionId: String): JackettConnectionState = _states.value[connectionId] ?: JackettConnectionState.Idle
+    fun stateOf(connectionId: String): JackettConnectionState =
+        _states.value[connectionId] ?: JackettConnectionState.Idle
 
     /** Starts the first-priority Docker connection on application startup when it is the top entry. */
     fun startInBackground() {
@@ -85,6 +86,7 @@ class JackettDockerService(
             }
             nativeClient.indexers(connection.url.trimEnd('/'), connection.apiKey)
         }
+
         is DockerJackettConnection -> {
             val prepared = prepare(connection)
             nativeClient.indexers(prepared.url, prepared.apiKey)
@@ -106,6 +108,7 @@ class JackettDockerService(
                     },
                 )
             }
+
             is DockerJackettConnection -> {
                 // prepare publishes the failure itself; only cancellation has to propagate.
                 runCatchingCancellable { prepare(connection) }
@@ -152,7 +155,11 @@ class JackettDockerService(
             val snapshot = runCatchingCancellable {
                 withContext(Dispatchers.IO) { docker.inspect(JackettContainers.jackettName(connectionId)) }
             }.getOrNull()
-            if (snapshot == null || !snapshot.running || !JackettContainers.ownsJackett(snapshot, connectionId)) return@launch
+            if (snapshot == null || !snapshot.running ||
+                !JackettContainers.ownsJackett(snapshot, connectionId)
+            ) {
+                return@launch
+            }
             runCatchingCancellable { prepare(connection) }.onFailure { error ->
                 if (error !is CancellationException) {
                     logger.warn(error) { "jackett $connectionId: restart after settings change failed" }
@@ -175,14 +182,7 @@ class JackettDockerService(
             )
         }
         val fs = connection.flareSolverr
-        val remoteFlareSolverrUrl = if (fs.enabled && fs.mode == FlareSolverrMode.REMOTE) {
-            val url = fs.url.trim().trimEnd('/')
-            if (url.isBlank()) throw DockerUnavailableException("FlareSolverr URL is required for remote mode")
-            if (!flareSolverrClient.healthy(url)) throw DockerUnavailableException("FlareSolverr is unreachable at $url")
-            url
-        } else {
-            null
-        }
+        val remoteFlareSolverrUrl = remoteFlareSolverrUrl(fs)
         if (fs.enabled && fs.mode == FlareSolverrMode.DOCKER) {
             prepareFlareSolverrDocker(connection, hostNetwork)
         }
@@ -215,11 +215,27 @@ class JackettDockerService(
             }
         }
         if (!fs.enabled || fs.mode != FlareSolverrMode.DOCKER) {
-            stopContainer(connection.id, JackettContainers.flareSolverrName(connection.id), JackettContainers::ownsFlareSolverr)
+            stopContainer(
+                connection.id,
+                JackettContainers.flareSolverrName(connection.id),
+                JackettContainers::ownsFlareSolverr,
+            )
         }
         val baseUrl = "http://127.0.0.1:${connection.port}"
         publish(connection.id, JackettConnectionState.Running())
         return PreparedJackett(baseUrl, apiKey)
+    }
+
+    private suspend fun remoteFlareSolverrUrl(fs: FlareSolverrConfig): String? {
+        if (!fs.enabled || fs.mode != FlareSolverrMode.REMOTE) return null
+        val url = fs.url.trim().trimEnd('/')
+        if (url.isBlank()) throw DockerUnavailableException("FlareSolverr URL is required for remote mode")
+        if (!flareSolverrClient.healthy(url)) {
+            throw DockerUnavailableException(
+                "FlareSolverr is unreachable at $url",
+            )
+        }
+        return url
     }
 
     /** Patches the existing file before the container starts; a running container is removed first. */
@@ -273,10 +289,18 @@ class JackettDockerService(
         lock.withLock {
             withContext(Dispatchers.IO) {
                 runCatchingCancellable {
-                    stopContainer(connectionId, JackettContainers.jackettName(connectionId), JackettContainers::ownsJackett)
+                    stopContainer(
+                        connectionId,
+                        JackettContainers.jackettName(connectionId),
+                        JackettContainers::ownsJackett,
+                    )
                 }.onFailure { logger.warn(it) { "jackett $connectionId: cannot stop Jackett container" } }
                 runCatchingCancellable {
-                    stopContainer(connectionId, JackettContainers.flareSolverrName(connectionId), JackettContainers::ownsFlareSolverr)
+                    stopContainer(
+                        connectionId,
+                        JackettContainers.flareSolverrName(connectionId),
+                        JackettContainers::ownsFlareSolverr,
+                    )
                 }.onFailure { logger.warn(it) { "jackett $connectionId: cannot stop FlareSolverr container" } }
                 runCatchingCancellable {
                     docker.removeNetwork(JackettContainers.networkName(connectionId))
@@ -287,7 +311,11 @@ class JackettDockerService(
         }
     }
 
-    private suspend fun recreateJackett(connection: DockerJackettConnection, proxy: JackettProxyConfig?, hostNetwork: Boolean) {
+    private suspend fun recreateJackett(
+        connection: DockerJackettConnection,
+        proxy: JackettProxyConfig?,
+        hostNetwork: Boolean,
+    ) {
         publish(connection.id, JackettConnectionState.Preparing("jackettStarting", null))
         docker.run(jackettSpec(connection, proxy, hostNetwork))
     }
@@ -349,7 +377,11 @@ class JackettDockerService(
         if (!ready) throw DockerUnavailableException("FlareSolverr did not become ready at $url")
     }
 
-    private suspend fun ensureJackettContainer(connection: DockerJackettConnection, proxy: JackettProxyConfig?, hostNetwork: Boolean) {
+    private suspend fun ensureJackettContainer(
+        connection: DockerJackettConnection,
+        proxy: JackettProxyConfig?,
+        hostNetwork: Boolean,
+    ) {
         val name = JackettContainers.jackettName(connection.id)
         val network = JackettContainers.networkName(connection.id)
         docker.ensureNetwork(network)
@@ -421,7 +453,9 @@ class JackettDockerService(
         publish(connection.id, JackettConnectionState.Preparing("jackettSeedingIndexers", null))
         val result = docker.runOnce(connection.image, listOf("sh", "-c", JackettPublicIndexers.LIST_SCRIPT))
         if (result.exitCode != 0) {
-            throw DockerUnavailableException("cannot list public Jackett indexers: ${result.output.lineSequence().firstOrNull { it.isNotBlank() }}")
+            throw DockerUnavailableException(
+                "cannot list public Jackett indexers: ${result.output.lineSequence().firstOrNull { it.isNotBlank() }}",
+            )
         }
         val ids = JackettPublicIndexers.parseIds(result.output)
         if (ids.isEmpty()) throw DockerUnavailableException("no public Jackett indexers found")
@@ -436,9 +470,11 @@ class JackettDockerService(
         }
     }
 
-    private fun configDirectory(connection: DockerJackettConnection): String = configuration.paths.resolve(connection.resolvedConfigPath)
+    private fun configDirectory(connection: DockerJackettConnection): String =
+        configuration.paths.resolve(connection.resolvedConfigPath)
 
-    private fun serverConfigPath(connection: DockerJackettConnection): Path = Path.of(configDirectory(connection), JackettServerConfigFile.SERVER_CONFIG_RELATIVE_PATH)
+    private fun serverConfigPath(connection: DockerJackettConnection): Path =
+        Path.of(configDirectory(connection), JackettServerConfigFile.SERVER_CONFIG_RELATIVE_PATH)
 
     private fun flareSolverrUrlFor(connection: DockerJackettConnection, hostNetwork: Boolean): String {
         val fs = connection.flareSolverr
@@ -453,7 +489,11 @@ class JackettDockerService(
         }
     }
 
-    private fun jackettSpec(connection: DockerJackettConnection, proxy: JackettProxyConfig?, hostNetwork: Boolean): ContainerSpec {
+    private fun jackettSpec(
+        connection: DockerJackettConnection,
+        proxy: JackettProxyConfig?,
+        hostNetwork: Boolean,
+    ): ContainerSpec {
         val network = JackettContainers.networkName(connection.id)
         val extraHosts = if (!hostNetwork && proxy?.host == JackettProxyRules.HOST_GATEWAY) {
             listOf("${JackettProxyRules.HOST_GATEWAY}:host-gateway")
@@ -540,7 +580,11 @@ class JackettDockerService(
         )
     }
 
-    private fun jackettDrifted(snapshot: ContainerSnapshot, connection: DockerJackettConnection, hostNetwork: Boolean): Boolean {
+    private fun jackettDrifted(
+        snapshot: ContainerSnapshot,
+        connection: DockerJackettConnection,
+        hostNetwork: Boolean,
+    ): Boolean {
         val mount = MountPoint(configDirectory(connection), DockerJackettConnection.CONFIG_IN_CONTAINER)
         val expectedHostNetwork = hostNetwork.toString()
         if (snapshot.labels[JackettContainers.HOST_NETWORK_LABEL] != expectedHostNetwork) return true
@@ -570,7 +614,11 @@ class JackettDockerService(
                 )
     }
 
-    private fun flareSolverrDrifted(snapshot: ContainerSnapshot, connection: DockerJackettConnection, hostNetwork: Boolean): Boolean {
+    private fun flareSolverrDrifted(
+        snapshot: ContainerSnapshot,
+        connection: DockerJackettConnection,
+        hostNetwork: Boolean,
+    ): Boolean {
         val fs = connection.flareSolverr
         val network = JackettContainers.networkName(connection.id)
         val port = PortBinding(

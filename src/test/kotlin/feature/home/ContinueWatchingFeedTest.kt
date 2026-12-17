@@ -5,7 +5,6 @@ import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.ReleaseRecord
 import com.github.korurg.database.domain.TitleTranslation
-import com.github.korurg.feature.home.ContinueWatchingFeed
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.video.VideoQuality
@@ -171,7 +170,10 @@ class ContinueWatchingFeedTest {
         )
         // The link is written for an equivalent-but-separately-loaded title draft:
         // only its id matters, so the stored row must come back with its columns.
-        tmdb.linkRelease(assertNotNull(tmdb.byExternalId(TitleRepository.EXTERNAL_SOURCE_TMDB, MediaType.MOVIE, "693134")), second)
+        tmdb.linkRelease(
+            assertNotNull(tmdb.byExternalId(TitleRepository.EXTERNAL_SOURCE_TMDB, MediaType.MOVIE, "693134")),
+            second,
+        )
 
         val item = assertNotNull(runBlocking { feed.load() }.firstOrNull())
 

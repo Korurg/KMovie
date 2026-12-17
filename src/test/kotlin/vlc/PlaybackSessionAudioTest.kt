@@ -1,7 +1,5 @@
 package com.github.korurg.feature.playback
 
-import com.github.korurg.feature.playback.PlaybackSession
-import com.github.korurg.feature.playback.VlcCommandBuilder
 import com.github.korurg.feature.playback.domain.Playhead
 import com.github.korurg.feature.playback.domain.VlcAudioStream
 import com.github.korurg.feature.playback.domain.VlcStatus
@@ -25,7 +23,8 @@ class PlaybackSessionAudioTest {
     private val launch = VlcCommandBuilder(portProvider = { 1 }, passwordProvider = { "pw" })
         .build("sh", "http://example/stream")
 
-    private fun stream(index: Int, title: String, decoded: Boolean = false) = VlcAudioStream(streamIndex = index, title = title, language = "Russian", codec = "aac", decoded = decoded)
+    private fun stream(index: Int, title: String, decoded: Boolean = false) =
+        VlcAudioStream(streamIndex = index, title = title, language = "Russian", codec = "aac", decoded = decoded)
 
     private fun statuses() = sequenceOf(
         listOf(stream(1, "LostFilm Demo", decoded = true), stream(2, "Yakuza Demo")),

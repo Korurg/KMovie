@@ -102,6 +102,7 @@ fun TitlePageHost(
 
         val resolved = when (target) {
             is TitleTarget.Tmdb -> target
+
             is TitleTarget.Release, is TitleTarget.Resume -> {
                 val tmdbId = runCatchingCancellable { titleService.tmdbTargetOf(target) }.getOrNull()
                 if (tmdbId == null) {

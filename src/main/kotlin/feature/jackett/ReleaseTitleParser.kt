@@ -76,5 +76,3 @@ object ReleaseTitleParser {
 
     private fun isYearOnly(value: String): Boolean = value.length == 4 && value.all { it.isDigit() }
 }
-
-/** What a release title says about the title it offers. */

@@ -35,13 +35,11 @@ fun httpClientModule() = module {
     single { DownloadSpeedMeter() }
     single { ProxyHealthService(get(), get(), get(), get()) }
 
-    /**
-     * The client every API client uses: route decided per request by the selector.
-     *
-     * The factory owns it and closes it in [HttpClientFactory.close], so this
-     * registration does not add a second `onClose`: closing the same engine twice is
-     * at best redundant and at worst a race with requests still finishing.
-     */
+    // The client every API client uses: route decided per request by the selector.
+    //
+    // The factory owns it and closes it in [HttpClientFactory.close], so this
+    // registration does not add a second `onClose`: closing the same engine twice is
+    // at best redundant and at worst a race with requests still finishing.
     single {
         // Every engine we create carries its own selector, so a JVM-wide -Dhttps.proxyHost
         // cannot route a request behind the app's back.

@@ -20,11 +20,7 @@ import androidx.compose.ui.unit.dp
  * being read as "always through a proxy".
  */
 @Composable
-fun <T> SettingChoice(
-    options: List<Choice<T>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-) {
+fun <T> SettingChoice(options: List<Choice<T>>, selected: T, onSelect: (T) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         options.forEach { option ->
             Row(

@@ -2,7 +2,6 @@ package com.github.korurg.feature.playback
 
 import com.github.korurg.feature.playback.domain.VlcAudioStream
 import com.github.korurg.feature.playback.domain.VlcStatus
-import com.github.korurg.feature.playback.nextAudioSelection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -17,9 +16,11 @@ import kotlin.test.assertNull
  */
 class PlaybackAudioRulesTest {
 
-    private fun stream(index: Int, title: String, decoded: Boolean = false) = VlcAudioStream(streamIndex = index, title = title, language = "Russian", codec = "aac", decoded = decoded)
+    private fun stream(index: Int, title: String, decoded: Boolean = false) =
+        VlcAudioStream(streamIndex = index, title = title, language = "Russian", codec = "aac", decoded = decoded)
 
-    private fun status(vararg streams: VlcAudioStream) = VlcStatus(state = "playing", time = 10, length = 100, position = 0.1f, audioStreams = streams.toList())
+    private fun status(vararg streams: VlcAudioStream) =
+        VlcStatus(state = "playing", time = 10, length = 100, position = 0.1f, audioStreams = streams.toList())
 
     @Test
     fun `the first decoded stream is the selection`() {

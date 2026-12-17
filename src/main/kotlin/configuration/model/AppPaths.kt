@@ -30,7 +30,8 @@ data class AppPaths(val root: String = DEFAULT_ROOT) {
         const val DEFAULT_ROOT = "~/.kmovie"
 
         /** `/abs`, `~/home` and `C:/drive` are absolute; anything else is under the root. */
-        fun isAbsolute(path: String): Boolean = path.startsWith("/") || path.startsWith("~") || (path.length > 2 && path[1] == ':')
+        fun isAbsolute(path: String): Boolean =
+            path.startsWith("/") || path.startsWith("~") || (path.length > 2 && path[1] == ':')
 
         /** `~` is not expanded by `Path.of`, and Docker needs a real absolute path. */
         fun expandHome(path: String): String = when {

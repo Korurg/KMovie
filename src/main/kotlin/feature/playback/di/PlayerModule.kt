@@ -20,7 +20,8 @@ private class AudioSelectionPortAdapter(private val audio: AudioService) : Audio
     override suspend fun preferredStudioForTitle(titleId: Long): Long? = audio.preferredForTitle(titleId)?.id
     override suspend fun studioForStreamTitle(title: String?): Long? = audio.findStudioForTitle(title)?.id
     override suspend fun rememberStudioForStreamTitle(title: String?): Long? = audio.rememberStreamTitle(title)?.id
-    override suspend fun rememberTitleChoice(titleId: Long, studioId: Long) = audio.rememberTitleChoice(titleId, studioId)
+    override suspend fun rememberTitleChoice(titleId: Long, studioId: Long) =
+        audio.rememberTitleChoice(titleId, studioId)
 }
 
 fun playerModule() = module {

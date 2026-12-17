@@ -191,7 +191,8 @@ class TorrServerService(
         )
     }
 
-    private fun nearestExisting(path: Path): Path = generateSequence(path) { it.parent }.firstOrNull { Files.exists(it) } ?: path
+    private fun nearestExisting(path: Path): Path =
+        generateSequence(path) { it.parent }.firstOrNull { Files.exists(it) } ?: path
 
     /** Fallback for when the server reported nothing (all torrents are only in the DB). */
     private fun directorySize(root: Path): Long {
@@ -231,20 +232,23 @@ class TorrServerService(
     )
 
     /** A meaningful difference from the running container: image, port or mounts. */
-    private fun containerDrifted(snapshot: ContainerSnapshot, cfg: TorrServerConfig): Boolean = snapshot.image != cfg.image ||
-        !snapshot.portBindings.contains(PortBinding(hostIp = "127.0.0.1", hostPort = cfg.port, containerPort = cfg.port)) ||
-        !snapshot.mountPoints.contains(
-            MountPoint(
-                configuration.paths.resolve(cfg.configPath),
-                CONFIG_IN_CONTAINER,
-            ),
-        ) ||
-        !snapshot.mountPoints.contains(
-            MountPoint(
-                configuration.paths.resolve(cfg.cachePath),
-                CACHE_IN_CONTAINER,
-            ),
-        )
+    private fun containerDrifted(snapshot: ContainerSnapshot, cfg: TorrServerConfig): Boolean =
+        snapshot.image != cfg.image ||
+            !snapshot.portBindings.contains(
+                PortBinding(hostIp = "127.0.0.1", hostPort = cfg.port, containerPort = cfg.port),
+            ) ||
+            !snapshot.mountPoints.contains(
+                MountPoint(
+                    configuration.paths.resolve(cfg.configPath),
+                    CONFIG_IN_CONTAINER,
+                ),
+            ) ||
+            !snapshot.mountPoints.contains(
+                MountPoint(
+                    configuration.paths.resolve(cfg.cachePath),
+                    CACHE_IN_CONTAINER,
+                ),
+            )
 
     private suspend fun ensureImage(image: String) {
         if (docker.imagePresent(image)) return
@@ -291,9 +295,11 @@ class TorrServerService(
         return failed("torrServerStartTimeout", logs.lineSequence().lastOrNull { it.isNotBlank() })
     }
 
-    private fun preparing(key: String, detail: String? = null): TorrServerState = TorrServerState.Preparing(key, detail).also { _state.value = it }
+    private fun preparing(key: String, detail: String? = null): TorrServerState =
+        TorrServerState.Preparing(key, detail).also { _state.value = it }
 
-    private fun failed(key: String, detail: String? = null): TorrServerState = TorrServerState.Failed(key, detail).also { _state.value = it }
+    private fun failed(key: String, detail: String? = null): TorrServerState =
+        TorrServerState.Failed(key, detail).also { _state.value = it }
 
     companion object {
         const val CONFIG_IN_CONTAINER = "/opt/ts/config"

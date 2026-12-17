@@ -59,11 +59,7 @@ fun CategoryChips(categories: List<String>, selected: String?, onSelect: (String
 }
 
 @Composable
-fun QualityChips(
-    selected: VideoQuality?,
-    available: Set<VideoQuality>,
-    onSelect: (VideoQuality?) -> Unit,
-) {
+fun QualityChips(selected: VideoQuality?, available: Set<VideoQuality>, onSelect: (VideoQuality?) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AllChip(selected == null) { onSelect(null) }
         VideoQuality.entries
@@ -82,12 +78,7 @@ fun QualityChips(
 }
 
 @Composable
-fun VoiceChips(
-    voices: List<String>,
-    available: List<String>,
-    selected: String?,
-    onSelect: (String?) -> Unit,
-) {
+fun VoiceChips(voices: List<String>, available: List<String>, selected: String?, onSelect: (String?) -> Unit) {
     // A long list of voices is not usable as chips, so only the first are shown.
     val visible = remember(voices) { voices.take(MAX_VOICE_CHIPS) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -107,12 +98,7 @@ fun VoiceChips(
 }
 
 @Composable
-fun SeasonChips(
-    seasons: List<Int>,
-    available: Set<Int>,
-    selected: Int?,
-    onSelect: (Int?) -> Unit,
-) {
+fun SeasonChips(seasons: List<Int>, available: Set<Int>, selected: Int?, onSelect: (Int?) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AllChip(selected == null) { onSelect(null) }
         seasons.forEach { season ->
@@ -129,11 +115,7 @@ fun SeasonChips(
 }
 
 @Composable
-fun SortChips(
-    selected: SortOption,
-    descending: Boolean,
-    onSortSelect: (SortOption) -> Unit,
-) {
+fun SortChips(selected: SortOption, descending: Boolean, onSortSelect: (SortOption) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,

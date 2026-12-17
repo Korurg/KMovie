@@ -39,10 +39,7 @@ private val logger = KotlinLogging.logger {}
  * crash mid-write cannot leave a truncated config behind. Fields this version does
  * not know (written by a newer build) are carried across the rewrite.
  */
-class ConfigurationService(
-    val json: Json,
-    val configPath: Path = defaultConfigPath(),
-) {
+class ConfigurationService(val json: Json, val configPath: Path = defaultConfigPath()) {
     /** Last config known to be good; replaced only after a successful write. */
     @Volatile
     var appConfig: AppConfig = AppConfig()
@@ -89,7 +86,8 @@ class ConfigurationService(
         // missing keys in memory, but the file itself should show them too. Fields of
         // a newer version that this one does not declare are kept by [persist].
         val needsRewrite = runCatching {
-            json.parseToJsonElement(text) != json.parseToJsonElement(json.encodeToString(AppConfig.serializer(), loaded))
+            json.parseToJsonElement(text) !=
+                json.parseToJsonElement(json.encodeToString(AppConfig.serializer(), loaded))
         }.getOrDefault(false)
         unknownFields = runCatching { unknownOf(json.parseToJsonElement(text).jsonObject, loaded) }
             .getOrDefault(JsonObject(emptyMap()))

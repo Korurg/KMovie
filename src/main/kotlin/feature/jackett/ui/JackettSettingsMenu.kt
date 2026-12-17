@@ -111,7 +111,11 @@ fun JackettSettingsMenu(
                 if (current != null) {
                     val merged = JackettConnections.mergeIndexerOrder(current.indexerPriority.order, list.map { it.id })
                     if (merged != current.indexerPriority.order) {
-                        val updated = JackettConnections.withIndexerPriority(current, current.indexerPriority.copy(order = merged))
+                        val updated =
+                            JackettConnections.withIndexerPriority(
+                                current,
+                                current.indexerPriority.copy(order = merged),
+                            )
                         persist(connections.map { if (it.id == updated.id) updated else it })
                     }
                 }
@@ -132,7 +136,8 @@ fun JackettSettingsMenu(
             dockerService.scheduleRestart(connection.id)
         }
         if (!connection.indexerPriority.enabled && previous?.indexerPriority?.enabled == true) return
-        val canAutoLoad = connection !is DockerJackettConnection || states[connection.id] is JackettConnectionState.Running
+        val canAutoLoad =
+            connection !is DockerJackettConnection || states[connection.id] is JackettConnectionState.Running
         if (connection.indexerPriority.enabled &&
             connection.indexerPriority.order.isEmpty() &&
             connection.id !in indexerErrors &&
@@ -158,7 +163,8 @@ fun JackettSettingsMenu(
 
     LaunchedEffect(connections, states) {
         connections.filter { it.indexerPriority.enabled }.forEach { connection ->
-            val canAutoLoad = connection !is DockerJackettConnection || states[connection.id] is JackettConnectionState.Running
+            val canAutoLoad =
+                connection !is DockerJackettConnection || states[connection.id] is JackettConnectionState.Running
             if (canAutoLoad &&
                 indexersByConnection[connection.id] == null &&
                 connection.id !in loadingIndexers &&
@@ -283,14 +289,19 @@ private fun ConnectionEditor(
                 onDragEnd = onDragEnd,
             )
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(
                         text = "${index + 1}. ${connection.name.ifBlank { localizedText("jackettConnection") }}",
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = localizedText(if (connection is DockerJackettConnection) "jackettDocker" else "jackettRemote"),
+                        text = localizedText(
+                            if (connection is DockerJackettConnection) "jackettDocker" else "jackettRemote",
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -316,6 +327,7 @@ private fun ConnectionEditor(
             is RemoteJackettInstance -> SettingBlock(localizedText("jackettSectionRemote")) {
                 RemoteFields(connection, onChange)
             }
+
             is DockerJackettConnection -> {
                 SettingBlock(localizedText("jackettSectionDocker")) {
                     DockerFields(connection, onChange)
@@ -395,11 +407,7 @@ private fun SettingBlock(
 }
 
 @Composable
-private fun DragHandle(
-    onDragStart: () -> Unit,
-    onDragTo: (Float) -> Unit,
-    onDragEnd: () -> Unit,
-) {
+private fun DragHandle(onDragStart: () -> Unit, onDragTo: (Float) -> Unit, onDragEnd: () -> Unit) {
     val currentStart by rememberUpdatedState(onDragStart)
     val currentMove by rememberUpdatedState(onDragTo)
     val currentEnd by rememberUpdatedState(onDragEnd)
@@ -453,10 +461,7 @@ private fun RemoteFields(connection: RemoteJackettInstance, onChange: (RemoteJac
 }
 
 @Composable
-private fun DockerFields(
-    connection: DockerJackettConnection,
-    onChange: (DockerJackettConnection) -> Unit,
-) {
+private fun DockerFields(connection: DockerJackettConnection, onChange: (DockerJackettConnection) -> Unit) {
     OutlinedTextField(
         value = connection.name,
         onValueChange = { onChange(connection.copy(name = it)) },
@@ -548,7 +553,9 @@ private fun ProxyFields(
             modifier = Modifier.padding(top = 4.dp),
         )
         val selectedProxy = proxyServers.firstOrNull { it.id == selectedId }
-        if (selectedProxy != null && JackettProxyRules.isLoopback(selectedProxy.host) && !JackettProxyRules.supportsHostNetwork()) {
+        if (selectedProxy != null && JackettProxyRules.isLoopback(selectedProxy.host) &&
+            !JackettProxyRules.supportsHostNetwork()
+        ) {
             Text(
                 text = localizedText("jackettLocalProxyHint"),
                 style = MaterialTheme.typography.bodySmall,
@@ -576,10 +583,16 @@ private fun FlareSolverrFields(fs: FlareSolverrConfig, onChange: (FlareSolverrCo
         modifier = Modifier.padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        OutlinedButton(onClick = { onChange(fs.copy(mode = FlareSolverrMode.DOCKER)) }, enabled = fs.mode != FlareSolverrMode.DOCKER) {
+        OutlinedButton(
+            onClick = { onChange(fs.copy(mode = FlareSolverrMode.DOCKER)) },
+            enabled = fs.mode != FlareSolverrMode.DOCKER,
+        ) {
             Text(localizedText("flaresolverrModeDocker"))
         }
-        OutlinedButton(onClick = { onChange(fs.copy(mode = FlareSolverrMode.REMOTE)) }, enabled = fs.mode != FlareSolverrMode.REMOTE) {
+        OutlinedButton(
+            onClick = { onChange(fs.copy(mode = FlareSolverrMode.REMOTE)) },
+            enabled = fs.mode != FlareSolverrMode.REMOTE,
+        ) {
             Text(localizedText("flaresolverrModeRemote"))
         }
     }
@@ -798,10 +811,14 @@ private fun IndexerRow(
                             val pos = order.indexOf(id)
                             val threshold = rowHeightPx * 0.55f
                             if (dragY > threshold && pos >= 0 && pos < order.lastIndex) {
-                                currentOnChange(currentPriority.copy(order = JackettConnections.moveIndexerDown(order, id)))
+                                currentOnChange(
+                                    currentPriority.copy(order = JackettConnections.moveIndexerDown(order, id)),
+                                )
                                 dragY = 0f
                             } else if (dragY < -threshold && pos > 0) {
-                                currentOnChange(currentPriority.copy(order = JackettConnections.moveIndexerUp(order, id)))
+                                currentOnChange(
+                                    currentPriority.copy(order = JackettConnections.moveIndexerUp(order, id)),
+                                )
                                 dragY = 0f
                             }
                         },
@@ -895,15 +912,22 @@ private fun StatusRow(state: JackettConnectionState, modifier: Modifier = Modifi
         is JackettConnectionState.Preparing -> MaterialTheme.colorScheme.tertiary
         JackettConnectionState.Idle -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier,
+    ) {
         Box(Modifier.size(8.dp).background(color, RoundedCornerShape(50)))
         if (state is JackettConnectionState.Preparing) {
             CircularProgressIndicator(Modifier.size(11.dp), strokeWidth = 2.dp)
         }
         val text = when (state) {
             JackettConnectionState.Idle -> localizedText("jackettIdle")
+
             is JackettConnectionState.Running -> localizedText("jackettRunning")
+
             is JackettConnectionState.Preparing -> localizedText(state.messageKey)
+
             is JackettConnectionState.Failed -> localizedText(state.messageKey) +
                 (state.detail?.takeIf { it.isNotBlank() }?.let { " — $it" } ?: "")
         }

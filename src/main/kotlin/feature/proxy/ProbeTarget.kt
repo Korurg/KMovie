@@ -7,9 +7,4 @@ package com.github.korurg.feature.proxy
  * appears without any registration. [local] marks entries no proxy can reach: they are
  * still checked, so the panel can say "reachable, direct only" instead of hiding the row.
  */
-data class ProbeTarget(
-    val label: String,
-    val host: String,
-    val url: String,
-    val local: Boolean,
-)
+data class ProbeTarget(val label: String, val host: String, val url: String, val local: Boolean)

@@ -55,7 +55,12 @@ class JackettConnectionsTest {
     @Test
     fun `web url points to the local port or the remote url`() {
         assertEquals("http://127.0.0.1:9117", JackettConnections.webUrl(d))
-        assertEquals("https://jackett.example.com", JackettConnections.webUrl(RemoteJackettInstance(id = "r", url = "https://jackett.example.com/", apiKey = "k")))
+        assertEquals(
+            "https://jackett.example.com",
+            JackettConnections.webUrl(
+                RemoteJackettInstance(id = "r", url = "https://jackett.example.com/", apiKey = "k"),
+            ),
+        )
         assertTrue(JackettConnections.webUrl(d).startsWith("http://"))
     }
 

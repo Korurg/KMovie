@@ -1,5 +1,8 @@
 package com.github.korurg.shared.language
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /**
  * Languages the app is localized in.
  *
@@ -8,12 +11,12 @@ package com.github.korurg.shared.language
  * afterwards. Storage uses [storageCode] (`ru`), TMDB uses [tmdbCode] (`ru-RU`) and
  * the UI bundle uses [localeTag].
  */
-@kotlinx.serialization.Serializable
+@Serializable
 enum class Language(val storageCode: String, private val tmdbCode: String, val localeTag: String) {
-    @kotlinx.serialization.SerialName("en")
+    @SerialName("en")
     EN("en", "en-US", "en"),
 
-    @kotlinx.serialization.SerialName("ru")
+    @SerialName("ru")
     RU("ru", "ru-RU", "ru"),
     ;
 

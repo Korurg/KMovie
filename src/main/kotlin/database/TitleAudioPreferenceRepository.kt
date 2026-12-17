@@ -2,7 +2,6 @@ package com.github.korurg.database
 
 import com.github.korurg.database.entity.TitleAudioPreference
 import com.github.korurg.database.entity.id
-import com.github.korurg.database.entity.studio
 import com.github.korurg.database.entity.title
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.eq

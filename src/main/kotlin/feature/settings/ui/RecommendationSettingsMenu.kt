@@ -117,7 +117,10 @@ fun RecommendationSettingsMenu(
                         val digits = text.filter(Char::isDigit)
                         speedText = digits
                         val value = digits.toIntOrNull()
-                        if (value != null && value in RecommendationConfig.MIN_DOWNLOAD_SPEED_MBPS..RecommendationConfig.MAX_DOWNLOAD_SPEED_MBPS) {
+                        if (value != null &&
+                            value in
+                            RecommendationConfig.MIN_DOWNLOAD_SPEED_MBPS..RecommendationConfig.MAX_DOWNLOAD_SPEED_MBPS
+                        ) {
                             save(currentConfig().copy(downloadSpeedMbps = value))
                         }
                     },

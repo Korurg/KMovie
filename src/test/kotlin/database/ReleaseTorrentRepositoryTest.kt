@@ -1,6 +1,5 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import com.zaxxer.hikari.HikariConfig

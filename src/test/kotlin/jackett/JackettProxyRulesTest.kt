@@ -20,7 +20,15 @@ class JackettProxyRulesTest {
 
     @Test
     fun `a configured proxy keeps its protocol and credentials`() {
-        val socks = ProxyServer(id = "p", type = ProxyServer.TYPE_SOCKS5, host = "127.0.0.1", port = 10808, username = "u", password = "p")
+        val socks =
+            ProxyServer(
+                id = "p",
+                type = ProxyServer.TYPE_SOCKS5,
+                host = "127.0.0.1",
+                port = 10808,
+                username = "u",
+                password = "p",
+            )
 
         val config = JackettProxyRules.toConfig(socks)
 

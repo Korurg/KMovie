@@ -46,28 +46,25 @@ class PopularTmdbService(
      * A failed refresh without a usable stale entry rethrows: the caller must show
      * the error and retry instead of mistaking the outage for an empty list.
      */
-    suspend fun popular(
-        media: MediaType,
-        language: Language,
-        force: Boolean = false,
-    ): List<TmdbTitle> = withContext(Dispatchers.IO) {
-        val cached = repository.find(media, language)
-        if (!force && cached != null && isFresh(cached)) {
-            decode(cached.payload)?.let { return@withContext it }
+    suspend fun popular(media: MediaType, language: Language, force: Boolean = false): List<TmdbTitle> =
+        withContext(Dispatchers.IO) {
+            val cached = repository.find(media, language)
+            if (!force && cached != null && isFresh(cached)) {
+                decode(cached.payload)?.let { return@withContext it }
+            }
+            val fetched = try {
+                fetchPopular(media, language)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warn(e) { "tmdb: cannot refresh the ${media.apiValue} popular list" }
+                // Stale data beats no data: the rail stays populated while TMDB is down.
+                val stale = cached?.let { decode(it.payload) }
+                if (stale != null) return@withContext stale
+                throw e
+            }
+            return@withContext persist(media, language, fetched)
         }
-        val fetched = try {
-            fetchPopular(media, language)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logger.warn(e) { "tmdb: cannot refresh the ${media.apiValue} popular list" }
-            // Stale data beats no data: the rail stays populated while TMDB is down.
-            val stale = cached?.let { decode(it.payload) }
-            if (stale != null) return@withContext stale
-            throw e
-        }
-        return@withContext persist(media, language, fetched)
-    }
 
     /** Drops the cached list of [media], so the next call fetches it again. */
     fun invalidate(media: MediaType) = repository.clearAll(media)
@@ -80,9 +77,11 @@ class PopularTmdbService(
         return titles
     }
 
-    private fun decode(payload: String): List<TmdbTitle>? = runCatching { json.decodeFromString(titlesSerializer, payload) }
-        .onFailure { logger.warn(it) { "tmdb: cannot read the cached popular list" } }
-        .getOrNull()
+    private fun decode(payload: String): List<TmdbTitle>? =
+        runCatching { json.decodeFromString(titlesSerializer, payload) }
+            .onFailure { logger.warn(it) { "tmdb: cannot read the cached popular list" } }
+            .getOrNull()
 
-    private fun isFresh(cached: TmdbPopularCacheRecord): Boolean = System.currentTimeMillis() - cached.fetchedAt < POPULAR_TTL_MILLIS
+    private fun isFresh(cached: TmdbPopularCacheRecord): Boolean =
+        System.currentTimeMillis() - cached.fetchedAt < POPULAR_TTL_MILLIS
 }

@@ -17,7 +17,8 @@ fun formatSize(bytes: Long): String {
 }
 
 /** Speed in bytes per second; zero renders as `0`. */
-fun formatSpeed(bytesPerSecond: Double): String = if (bytesPerSecond < 1) "0" else formatSize(bytesPerSecond.toLong()) + "/s"
+fun formatSpeed(bytesPerSecond: Double): String =
+    if (bytesPerSecond < 1) "0" else formatSize(bytesPerSecond.toLong()) + "/s"
 
 /** `1:42:19` or `42:19`. */
 fun formatDuration(seconds: Long): String {

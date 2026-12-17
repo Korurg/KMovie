@@ -6,6 +6,7 @@ import com.github.korurg.shared.speed.SpeedResult
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Tag
+import java.net.InetSocketAddress
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -78,6 +79,6 @@ class ProxyHealthLiveTest {
      * ICMP, which most hosts drop.
      */
     private fun hasNetwork(): Boolean = runCatching {
-        java.net.Socket().use { it.connect(java.net.InetSocketAddress("api.themoviedb.org", 443), 2_000) }
+        java.net.Socket().use { it.connect(InetSocketAddress("api.themoviedb.org", 443), 2_000) }
     }.isSuccess
 }

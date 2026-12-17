@@ -51,11 +51,15 @@ class RouteLearningStore(
 
         return when (cfg.mode) {
             ProxyMode.DIRECT_ONLY -> listOf(direct)
+
             ProxyMode.PROXY_PREFERRED -> proxies + direct
+
             ProxyMode.AUTO -> when (val learned = fresh(host)) {
                 null -> listOf(direct) + proxies
+
                 else -> when {
                     learned.direct -> listOf(direct) + proxies
+
                     else -> {
                         val first = learned.proxyId
                             ?.let(cfg::serverById)

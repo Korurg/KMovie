@@ -1,10 +1,15 @@
+import dev.detekt.gradle.Detekt
+import dev.detekt.gradle.DetektCreateBaselineTask
+import org.gradle.api.tasks.TaskProvider
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.spotless)
+    alias(libs.plugins.detekt)
+    alias(libs.plugins.ktlint)
 }
 
 group = "com.github.korurg"
@@ -57,26 +62,45 @@ compose.desktop {
     }
 }
 
-/**
- * Formatting is enforced, not left to habit: the review found wildcard imports and
- * fully-qualified names creeping back. `./gradlew spotlessApply` fixes, `check` fails.
- */
-spotless {
-    kotlin {
-        target("src/**/*.kt")
-        ktlint(libs.versions.ktlint.get()).editorConfigOverride(
-            mapOf(
-                "ktlint_standard_no-wildcard-imports" to "enabled",
-                "ktlint_standard_function-naming" to "disabled",
-                "ktlint_standard_property-naming" to "disabled",
-                "ktlint_standard_filename" to "disabled",
-                "max_line_length" to "off",
-            ),
-        )
-    }
-    kotlinGradle {
-        target("*.gradle.kts")
-        ktlint(libs.versions.ktlint.get())
+// Static analysis and formatting are enforced, not left to habit: the review found
+// wildcard imports and fully-qualified names creeping back.
+//
+// ktlint owns formatting and naming (`./gradlew ktlintFormat` fixes, `ktlintCheck`
+// fails); detekt runs static analysis. Their settings are aligned in `.editorconfig`
+// and `config/detekt/detekt.yml`.
+detekt {
+    config.setFrom("config/detekt/detekt.yml")
+    baseline = file("config/detekt/baseline.xml")
+    buildUponDefaultConfig = true
+    parallel = true
+}
+
+tasks.withType<Detekt>().configureEach {
+    // Jimmer/KSP generates sources under build/; they are not ours to analyze.
+    exclude { element -> element.file.invariantSeparatorsPath.contains("/build/generated/") }
+}
+
+tasks.withType<DetektCreateBaselineTask>().configureEach {
+    exclude { element -> element.file.invariantSeparatorsPath.contains("/build/generated/") }
+}
+
+tasks.named("check").configure {
+    // Type resolution is required for UnnecessaryFullyQualifiedName and other type-aware rules.
+    dependsOn("detektMain", "detektTest")
+    setDependsOn(
+        dependsOn.filterNot { dependency ->
+            dependency is TaskProvider<*> && dependency.name == "detekt"
+        },
+    )
+}
+
+val ktlintToolVersion = libs.versions.ktlint.tool.get()
+
+ktlint {
+    version.set(ktlintToolVersion)
+    filter {
+        // Jimmer/KSP generates sources under build/; they are not ours to format.
+        exclude { element -> element.file.invariantSeparatorsPath.contains("/build/generated/") }
     }
 }
 
@@ -87,7 +111,7 @@ tasks.test {
     }
 }
 
-/** Tests that hit the network; run by hand when a real connection is available. */
+// Tests that hit the network; run by hand when a real connection is available.
 tasks.register<Test>("liveTest") {
     description = "Runs the tests tagged 'live' (they need network access)."
     group = "verification"

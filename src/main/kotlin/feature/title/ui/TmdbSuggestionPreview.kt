@@ -1,5 +1,6 @@
 package com.github.korurg.feature.title.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,11 +35,7 @@ import com.github.korurg.ui.widgets.RatingBadge
  * overview. The overview is the only long text, so the panel scrolls on its own.
  */
 @Composable
-fun TmdbSuggestionPreview(
-    title: TmdbTitle,
-    onOpen: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun TmdbSuggestionPreview(title: TmdbTitle, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         color = colors.surface,
@@ -107,7 +104,7 @@ fun TmdbSuggestionPreviewHint(modifier: Modifier = Modifier) {
     Surface(
         color = Color.Transparent,
         shape = MaterialTheme.shapes.medium,
-        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
         modifier = modifier,
     ) {
         Column(
