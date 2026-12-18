@@ -56,6 +56,19 @@ class JackettNativeClientTest {
     }
 
     @Test
+    fun `a caps response confirms the api key over the torznab endpoint`() = runBlocking {
+        server.createContext("/api/v2.0/indexers/all/results/torznab/api") { exchange ->
+            val body = """<caps><server title="Jackett" version="0.22" /></caps>""".toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/xml")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+
+        assertTrue(native.apiKeyValid(baseUrl(), "key"))
+    }
+
+    @Test
     fun `a slow search outlives the default http timeout`() = runBlocking {
         server.createContext("/api/v2.0/indexers/all/results") { exchange ->
             Thread.sleep(300)
