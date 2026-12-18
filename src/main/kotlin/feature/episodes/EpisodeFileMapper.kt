@@ -88,7 +88,7 @@ class EpisodeFileMapper(
                 episodes.pruneOrphanSeasonRows(titleId, watched)
             }
             written
-        }.onFailure { logger.warn(it) { "database: cannot map torrent files to episodes" } }
+        }.onFailure { logger.error(it) { "database: cannot map torrent files to episodes" } }
         mapped.getOrDefault(0)
     }
 
@@ -111,12 +111,15 @@ class EpisodeFileMapper(
         continued: EpisodeRef? = null,
     ): TorrentFile? = withContext(ioDispatcher) {
         runCatchingCancellable { mapFiles(titleId, torrentHash, files) }
+            .onFailure { logger.error(it) { "episodes: cannot map files before picking the start file" } }
         val mappings = runCatching { episodes.fileMappings(listOf(torrentHash))[torrentHash.lowercase()] }
+            .onFailure { logger.error(it) { "database: cannot read episode file mappings" } }
             .getOrDefault(emptyList())
             .orEmpty()
         if (mappings.isEmpty()) return@withContext null
 
         val rows = runCatching { episodes.episodesOf(titleId) }
+            .onFailure { logger.error(it) { "database: cannot read episodes of title $titleId" } }
             .getOrDefault(emptyList())
             .associateBy { it.id }
         // The episode to start from: the continued one, else the earliest the torrent

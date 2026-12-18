@@ -18,9 +18,13 @@ import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.tmdb.ReleaseQuery
 import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
 import com.github.korurg.feature.torrserver.client.TorrServerClient
+import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.ui.MessageKey
+import io.github.oshai.kotlinlogging.KotlinLogging
+
+private val logger = KotlinLogging.logger {}
 
 @Composable
 internal fun TitleLoadEffects(state: TitlePageState, target: TitleTarget, cardServices: TitleCardServices) {
@@ -99,7 +103,16 @@ internal fun TitlePlaybackEffects(
         state.resumeFileIndex = runCatchingCancellable {
             cardServices.torrServer.status(resume.torrentHash)?.allFiles
                 ?.firstOrNull { it.path == resume.filePath }?.id
+        }.onFailure { error ->
+            if (error is TorrServerUnavailableException) {
+                logger.debug(error) { "torrserver: cannot resolve the resume file" }
+            } else {
+                logger.error(error) { "torrserver: cannot resolve the resume file" }
+            }
         }.getOrNull() ?: 0
+        if (state.resumeFileIndex == 0) {
+            logger.debug { "torrserver: resume file not found in torrent" }
+        }
     }
 }
 
@@ -161,10 +174,16 @@ private suspend fun loadTitleDetails(state: TitlePageState, target: TitleTarget,
     runCatchingCancellable { services.tmdbService.details(resolved.type, resolved.id) }
         .onSuccess { state.details = it }
         .onFailure { error ->
-            state.detailsError = if (error is TmdbUnreachableException) {
-                MessageKey.TMDB_UNREACHABLE
+            if (error is TmdbUnreachableException) {
+                logger.warn(error) {
+                    "tmdb: cannot load details for ${resolved.type.apiValue}/${resolved.id.value}"
+                }
+                state.detailsError = MessageKey.TMDB_UNREACHABLE
             } else {
-                MessageKey.TMDB_DETAILS_FAILED
+                logger.error(error) {
+                    "tmdb: details request failed for ${resolved.type.apiValue}/${resolved.id.value}"
+                }
+                state.detailsError = MessageKey.TMDB_DETAILS_FAILED
             }
         }
     state.detailsLoading = false
@@ -225,8 +244,13 @@ private suspend fun searchReleases(
     }.onFailure { error ->
         state.releasesError = when (error) {
             is JackettNotConfiguredException -> MessageKey.SEARCH_CONFIGURE_JACKETT
+
             is JackettAllUnavailableException -> MessageKey.SEARCH_JACKETT_UNAVAILABLE
-            else -> MessageKey.SEARCH_FAILED
+
+            else -> {
+                logger.error(error) { "jackett: release search failed unexpectedly" }
+                MessageKey.SEARCH_FAILED
+            }
         }
     }
     state.releasesLoading = false
@@ -248,7 +272,19 @@ private suspend fun filesOf(
     if (hashes.isEmpty()) return emptyMap()
     val result = mutableMapOf<String, List<TorrentFile>>()
     hashes.forEach { hash ->
-        val files = runCatchingCancellable { client.status(hash)?.files }.getOrNull().orEmpty()
+        val status = runCatchingCancellable { client.status(hash) }
+            .onFailure { error ->
+                if (error is TorrServerUnavailableException) {
+                    logger.debug(error) { "torrserver: cannot read files of torrent" }
+                } else {
+                    logger.error(error) { "torrserver: cannot read files of torrent" }
+                }
+            }
+            .getOrNull()
+        if (status == null) {
+            logger.debug { "torrserver: torrent is not loaded" }
+        }
+        val files = status?.files.orEmpty()
         // The parser needs the whole list, including samples: skipping a small video
         // is what leaves an episode without a file.
         if (files.isNotEmpty()) result[hash] = files

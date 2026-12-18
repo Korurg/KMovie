@@ -7,9 +7,13 @@ import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.feature.episodes.domain.TitleTarget
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
+import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
+import io.github.oshai.kotlinlogging.KotlinLogging
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Matches a release-born title to its TMDB entry.
@@ -34,7 +38,16 @@ class TmdbTitleMatcher(
     suspend fun find(target: TitleTarget): TmdbTitle? {
         val name = target.name.takeIf { it.isNotBlank() } ?: return null
         if (!tmdb.available) return null
-        val results = runCatchingCancellable { tmdb.search(name) }.getOrNull().orEmpty()
+        val results = runCatchingCancellable { tmdb.search(name) }
+            .onFailure { error ->
+                if (error is TmdbUnreachableException) {
+                    logger.warn(error) { "tmdb: cannot search for a title match" }
+                } else {
+                    logger.error(error) { "tmdb: title match search failed unexpectedly" }
+                }
+            }
+            .getOrNull()
+            .orEmpty()
         return choose(name, target.type, target.year, results)
     }
 
@@ -61,7 +74,7 @@ class TmdbTitleMatcher(
                     voteAverage = found.voteAverage,
                 ),
             )
-        }
+        }.onFailure { logger.error(it) { "database: cannot save the TMDB match" } }
     }
 }
 

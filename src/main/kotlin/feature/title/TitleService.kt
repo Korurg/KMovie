@@ -88,7 +88,7 @@ class TitleService(
                             language = language(),
                         )
                 }
-            }.onFailure { logger.warn(it) { "database: cannot store the open title" } }
+            }.onFailure { logger.error(it) { "database: cannot store the open title" } }
                 .getOrNull()
         }
 
@@ -117,15 +117,18 @@ class TitleService(
                     voteAverage = details.voteAverage,
                 ),
             )
-        }.onFailure { logger.warn(it) { "database: cannot attach TMDB metadata" } }
+        }.onFailure { logger.error(it) { "database: cannot attach TMDB metadata" } }
             .getOrDefault(title)
     }
 
     /** Torrent hashes behind a title, which is how its episode list is found. */
     suspend fun hashesOf(titleId: Long): List<String> = withContext(ioDispatcher) {
-        val releaseIds = titles.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
-        if (releaseIds.isEmpty()) return@withContext emptyList()
-        runCatchingCancellable { releases.hashesForReleases(releaseIds) }.getOrDefault(emptyList())
+        runCatchingCancellable {
+            val releaseIds = titles.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
+            if (releaseIds.isEmpty()) return@runCatchingCancellable emptyList()
+            releases.hashesForReleases(releaseIds)
+        }.onFailure { logger.error(it) { "database: cannot read torrent hashes for title $titleId" } }
+            .getOrDefault(emptyList())
     }
 
     /**
@@ -154,7 +157,7 @@ class TitleService(
                     )
                 }
                 .sortedByDescending { it.addedAt ?: 0L }
-        }.onFailure { logger.warn(it) { "database: cannot read the torrents of a title" } }
+        }.onFailure { logger.error(it) { "database: cannot read the torrents of a title" } }
             .getOrDefault(emptyList())
     }
 
@@ -169,7 +172,8 @@ class TitleService(
             val releases = releases.releasesByHashes(listOf(torrentHash))[torrentHash.lowercase()].orEmpty()
             if (releases.isEmpty()) return@runCatching null
             titles.titlesByReleaseIds(releases.map { it.id }).values.firstOrNull()
-        }.getOrNull()
+        }.onFailure { logger.error(it) { "database: cannot find the title of the torrent" } }
+            .getOrNull()
     }
 
     /**
@@ -200,7 +204,8 @@ class TitleService(
                     releaseYear = row?.releaseYear ?: target.year,
                 )
             }
-        }.getOrNull()
+        }.onFailure { logger.error(it) { "database: cannot resolve the TMDB target" } }
+            .getOrNull()
     }
 
     // A release-born title nobody matched yet: the name it was stored under is what
@@ -214,7 +219,9 @@ class TitleService(
 
     /** A stored title by its row id, used when the card watches a release. */
     suspend fun titleById(id: Long) = withContext(ioDispatcher) {
-        runCatchingCancellable { titles.titleById(id) }.getOrNull()
+        runCatchingCancellable { titles.titleById(id) }
+            .onFailure { logger.error(it) { "database: cannot read title $id" } }
+            .getOrNull()
     }
 
     /** The stored title is release-born: TMDB has not described it yet. */
