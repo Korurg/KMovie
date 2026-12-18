@@ -10,13 +10,17 @@ import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbStatus
 import com.github.korurg.feature.tmdb.posters.PosterCacheStats
 import com.github.korurg.feature.tmdb.posters.TmdbPosterCache
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.language.Language
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+
+private val logger = KotlinLogging.logger {}
 
 private const val MIB = 1024.0 * 1024.0
 private const val CACHE_LIMIT_DIGITS = 6
@@ -101,16 +105,26 @@ class TmdbSettingsState(
         scope.launch {
             checking = true
             messageKey = null
-            // The key might have been typed a moment ago; the save is immediate, so
-            // the check reads what is stored now.
-            status = service.checkConnection()
-            checking = false
-            // A working integration loads the genre catalog right away, so the
-            // search screen can name genres without waiting for a restart.
-            if (status == TmdbStatus.Ok) {
-                val loaded = genreLoader.refresh()
-                messageKey = if (loaded) null else "tmdbGenresFailed"
-                messageIsError = !loaded
+            try {
+                // The key might have been typed a moment ago; the save is immediate, so
+                // the check reads what is stored now.
+                val result = runCatchingCancellable { service.checkConnection() }
+                    .onFailure { logger.error(it) { "tmdb: connection check failed unexpectedly" } }
+                    .getOrNull()
+                if (result != null) {
+                    status = result
+                    // A working integration loads the genre catalog right away, so the
+                    // search screen can name genres without waiting for a restart.
+                    if (result == TmdbStatus.Ok) {
+                        val loaded = runCatchingCancellable { genreLoader.refresh() }
+                            .onFailure { logger.error(it) { "tmdb: genre refresh failed unexpectedly" } }
+                            .getOrDefault(false)
+                        messageKey = if (loaded) null else "tmdbGenresFailed"
+                        messageIsError = !loaded
+                    }
+                }
+            } finally {
+                checking = false
             }
         }
     }
@@ -118,20 +132,29 @@ class TmdbSettingsState(
     fun reloadGenres() {
         scope.launch {
             loading = true
-            val ok = genreLoader.refresh(force = true)
-            messageKey = if (ok) null else "tmdbGenresFailed"
-            messageIsError = !ok
-            loading = false
-            // The count comes from the database and changed just now.
-            genreRefresh++
+            try {
+                val ok = runCatchingCancellable { genreLoader.refresh(force = true) }
+                    .onFailure { logger.error(it) { "tmdb: genre refresh failed unexpectedly" } }
+                    .getOrDefault(false)
+                messageKey = if (ok) null else "tmdbGenresFailed"
+                messageIsError = !ok
+                // The count comes from the database and changed just now.
+                genreRefresh++
+            } finally {
+                loading = false
+            }
         }
     }
 
     fun clearCache() {
         scope.launch {
-            withContext(ioDispatcher) { stats = cache.clear() }
-            messageKey = "tmdbPosterCacheCleared"
-            messageIsError = false
+            runCatchingCancellable { withContext(ioDispatcher) { cache.clear() } }
+                .onSuccess { cleared ->
+                    stats = cleared
+                    messageKey = "tmdbPosterCacheCleared"
+                    messageIsError = false
+                }
+                .onFailure { logger.error(it) { "tmdb: cannot clear the poster cache" } }
         }
     }
 

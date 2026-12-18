@@ -1,7 +1,13 @@
 package com.github.korurg.shared.speed
 
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
@@ -11,7 +17,10 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 import java.nio.ByteBuffer
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Measures a real download once, in one place.
@@ -34,8 +43,17 @@ class DownloadSpeedMeter(
 ) {
 
     suspend fun measure(url: String, client: HttpClient): SpeedResult = withContext(ioDispatcher) {
-        if (url.isBlank()) return@withContext SpeedResult.Failed("empty URL")
+        if (url.isBlank()) {
+            logger.warn { "speedtest: URL is not configured" }
+            return@withContext SpeedResult.Failed("empty URL")
+        }
         runCatchingCancellable { measureOrFail(url, client) }.getOrElse { error ->
+            val expected = error.isExpectedSpeedFailure()
+            if (expected) {
+                logger.warn { "speedtest: download failed (${error::class.simpleName})" }
+            } else {
+                logger.error(error) { "speedtest: download failed unexpectedly" }
+            }
             SpeedResult.Failed(error.message ?: error::class.simpleName)
         }
     }
@@ -53,7 +71,9 @@ class DownloadSpeedMeter(
         return try {
             val measured = if (warmup(channel, buffer)) measureWindow(channel, buffer) else null
             if (measured == null || measured.first <= 0 || measured.second <= 0) {
-                SpeedResult.Failed(if (measured == null) "response ended during warm-up" else "empty response")
+                val detail = if (measured == null) "response ended during warm-up" else "empty response"
+                logger.warn { "speedtest: $detail" }
+                SpeedResult.Failed(detail)
             } else {
                 val (measuredBytes, elapsedNanos) = measured
                 val millis = (elapsedNanos / NANOS_PER_MILLI).coerceAtLeast(1)
@@ -71,17 +91,19 @@ class DownloadSpeedMeter(
     private fun HttpResponse.validationFailure(): SpeedResult.Failed? {
         val contentType = headers[HttpHeaders.ContentType].orEmpty().lowercase()
         val contentLength = headers[HttpHeaders.ContentLength]?.toLongOrNull()
-        return when {
-            status.value !in SUCCESS_MIN..SUCCESS_MAX -> SpeedResult.Failed("HTTP ${status.value}")
+        val detail = when {
+            status.value !in SUCCESS_MIN..SUCCESS_MAX -> "HTTP ${status.value}"
 
             contentType.startsWith("text/html") || contentType.startsWith("application/xhtml") ->
-                SpeedResult.Failed("not a file: $contentType")
+                "not a file: $contentType"
 
             contentLength != null && contentLength < config.minTargetBytes ->
-                SpeedResult.Failed("target too small: $contentLength bytes")
+                "target too small: $contentLength bytes"
 
             else -> null
-        }
+        } ?: return null
+        logger.warn { "speedtest: target rejected: $detail" }
+        return SpeedResult.Failed(detail)
     }
 
     private suspend fun warmup(channel: ByteReadChannel, buffer: ByteBuffer): Boolean {
@@ -136,3 +158,10 @@ class DownloadSpeedMeter(
         private const val SUCCESS_MAX = 299
     }
 }
+
+private fun Throwable.isExpectedSpeedFailure(): Boolean = this is IOException ||
+    this is HttpRequestTimeoutException ||
+    this is ConnectTimeoutException ||
+    this is SocketTimeoutException ||
+    this is ClientRequestException ||
+    this is ServerResponseException

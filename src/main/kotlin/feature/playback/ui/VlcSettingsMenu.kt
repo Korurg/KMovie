@@ -27,9 +27,13 @@ import com.github.korurg.feature.settings.ui.SettingsDivider
 import com.github.korurg.feature.settings.ui.SettingsItem
 import com.github.korurg.feature.settings.ui.SettingsPage
 import com.github.korurg.feature.settings.ui.SettingsSection
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.ui.localizedText
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Path to the VLC executable.
@@ -76,14 +80,17 @@ fun VlcSettingsMenu(configurationService: ConfigurationService = koinInject(), l
                             detecting = true
                             messageKey = null
                             messageDetail = null
-                            val found = locator.detect()
-                            detecting = false
-                            if (found != null) {
-                                path = found
-                                persist(found)
-                                messageKey = "vlcPathDetected"
-                            } else {
-                                messageKey = "vlcPathNotFound"
+                            try {
+                                val found = detectVlc(locator)
+                                if (found != null) {
+                                    path = found
+                                    persist(found)
+                                    messageKey = "vlcPathDetected"
+                                } else {
+                                    messageKey = "vlcPathNotFound"
+                                }
+                            } finally {
+                                detecting = false
                             }
                         }
                     },
@@ -103,6 +110,10 @@ fun VlcSettingsMenu(configurationService: ConfigurationService = koinInject(), l
         }
     }
 }
+
+private suspend fun detectVlc(locator: VlcLocator): String? = runCatchingCancellable { locator.detect() }
+    .onFailure { logger.error(it) { "vlc: detection failed unexpectedly" } }
+    .getOrNull()
 
 @Composable
 private fun VlcPathEditor(state: VlcPathUiState, onPathChange: (String) -> Unit, onDetect: () -> Unit) {

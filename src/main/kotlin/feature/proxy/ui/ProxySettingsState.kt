@@ -11,9 +11,13 @@ import com.github.korurg.feature.proxy.AddressHealth
 import com.github.korurg.feature.proxy.HttpClientFactory
 import com.github.korurg.feature.proxy.ProxyHealthService
 import com.github.korurg.feature.proxy.ProxyRouter
+import com.github.korurg.shared.coroutines.runCatchingCancellable
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.UUID
+
+private val logger = KotlinLogging.logger {}
 
 /** Hoisted state and actions of the proxy settings screen. */
 class ProxySettingsState(
@@ -79,9 +83,14 @@ class ProxySettingsState(
     fun checkAll() {
         scope.launch {
             checking = true
-            availability = health.checkAll()
-            checkedOnce = true
-            checking = false
+            try {
+                runCatchingCancellable { health.checkAll() }
+                    .onSuccess { availability = it }
+                    .onFailure { logger.error(it) { "proxy: availability check failed unexpectedly" } }
+                checkedOnce = true
+            } finally {
+                checking = false
+            }
         }
     }
 

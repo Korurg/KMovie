@@ -11,9 +11,12 @@ import com.github.korurg.feature.speedtest.speedLimitFromMeasurement
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.speed.SpeedResult
 import com.github.korurg.shared.video.VideoQuality
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+private val logger = KotlinLogging.logger {}
 
 internal const val CUSTOM_PRESET_ID = "custom"
 
@@ -122,7 +125,14 @@ class RecommendationSettingsState(
             limitApplied = false
             save(currentConfig().copy(speedTestUrl = url))
             val result = runCatchingCancellable { speedTest.measure(url) }.getOrElse { error ->
+                logger.error(error) { "speedtest: measurement failed unexpectedly" }
                 SpeedResult.Failed(error.message ?: error::class.simpleName)
+            }
+            when (result) {
+                is SpeedResult.Measured ->
+                    logger.info { "speedtest: measured ${result.bytes} bytes in ${result.millis} ms" }
+
+                is SpeedResult.Failed -> logger.debug { "speedtest: measurement failed" }
             }
             if (generation == measureGeneration) {
                 measured = result

@@ -1,8 +1,11 @@
 package com.github.korurg.ui.widgets
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Decoded poster images for Compose.
@@ -28,8 +31,11 @@ object PosterImages {
     fun load(path: String): BufferedImage? = synchronized(decoded) {
         val file = File(path)
         val key = Key(path, file.lastModified())
-        decoded[key] ?: runCatching { ImageIO.read(file) }
-            .getOrNull()
-            ?.also { decoded[key] = it }
+        decoded[key]?.let { return it }
+        val loaded = runCatching { ImageIO.read(file) }
+        loaded.exceptionOrNull()?.let { logger.warn(it) { "ui: cannot read poster $path" } }
+        val image = loaded.getOrNull()
+        if (image == null && loaded.isSuccess) logger.warn { "ui: cannot decode poster $path" }
+        image?.also { decoded[key] = it }
     }
 }

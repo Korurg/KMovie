@@ -11,9 +11,13 @@ import com.github.korurg.configuration.model.JackettConnection
 import com.github.korurg.feature.jackett.JackettDockerService
 import com.github.korurg.feature.jackett.domain.JackettConnectionState
 import com.github.korurg.feature.jackett.domain.JackettIndexerInfo
+import com.github.korurg.feature.jackett.isExpectedJackettFailure
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+private val logger = KotlinLogging.logger {}
 
 /** Hoisted state and actions of the Jackett settings screen. */
 class JackettSettingsState(
@@ -70,7 +74,14 @@ class JackettSettingsState(
                 val latest = connections.firstOrNull { it.id == connectionId } ?: return@launch
                 runCatchingCancellable { dockerService.loadIndexers(latest) }
                     .onSuccess { list -> onIndexersLoaded(connectionId, list) }
-                    .onFailure { error -> indexerErrors = indexerErrors + (connectionId to error.message.orEmpty()) }
+                    .onFailure { error ->
+                        if (error.isExpectedJackettFailure()) {
+                            logger.warn(error) { "jackett: cannot load indexers for $connectionId" }
+                        } else {
+                            logger.error(error) { "jackett: cannot load indexers for $connectionId" }
+                        }
+                        indexerErrors = indexerErrors + (connectionId to error.message.orEmpty())
+                    }
             } finally {
                 loadingIndexers = loadingIndexers - connectionId
             }
@@ -126,7 +137,16 @@ class JackettSettingsState(
     }
 
     fun checkConnection(connection: JackettConnection) {
-        scope.launch { dockerService.check(connection) }
+        scope.launch {
+            runCatchingCancellable { dockerService.check(connection) }
+                .onFailure { error ->
+                    if (error.isExpectedJackettFailure()) {
+                        logger.warn(error) { "jackett: connection check failed for ${connection.id}" }
+                    } else {
+                        logger.error(error) { "jackett: connection check failed unexpectedly" }
+                    }
+                }
+        }
     }
 
     private fun canAutoLoad(connection: JackettConnection): Boolean =
