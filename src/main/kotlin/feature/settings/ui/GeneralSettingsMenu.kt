@@ -20,26 +20,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppPaths
+import com.github.korurg.configuration.model.LogLevel
+import com.github.korurg.logging.LoggingService
 import com.github.korurg.shared.language.Language
 import com.github.korurg.ui.localizedText
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.compose.koinInject
 
+private val logger = KotlinLogging.logger {}
+
 /**
- * General settings: the UI language and the data root.
+ * General settings: the UI language, the data root and the log level.
  *
  * Only the root is editable; the caches and the database are stored relative to it
  * (`tmdb/posters`, `torrserver/cache`, `kmovie.db`), so one field moves them all. A new
  * root is stored immediately but takes effect on the next start, which the hint below
  * the field says.
+ *
+ * The log level is stored and applied immediately through [LoggingService].
  */
 @Composable
 fun GeneralSettingsMenu(
     language: Language,
     onLanguageChange: (Language) -> Unit,
     configurationService: ConfigurationService = koinInject(),
+    loggingService: LoggingService = koinInject(),
 ) {
     val savedRoot = configurationService.appConfig.paths.root
     var root by remember { mutableStateOf(savedRoot) }
+    var logLevel by remember { mutableStateOf(configurationService.appConfig.generalConfig.logLevel) }
 
     SettingsPage(
         title = localizedText("generalSettings"),
@@ -72,7 +81,62 @@ fun GeneralSettingsMenu(
                 )
             }
         }
+        LoggingSection(
+            level = logLevel,
+            onLevelChange = { level ->
+                logLevel = level
+                configurationService.save(
+                    appConfig = configurationService.appConfig.copy(
+                        generalConfig = configurationService.appConfig.generalConfig.copy(logLevel = level),
+                    ),
+                )
+                loggingService.setLevel(level)
+                logger.info { "logging: level changed to ${level.name}" }
+            },
+        )
     }
+}
+
+@Composable
+private fun LoggingSection(level: LogLevel, onLevelChange: (LogLevel) -> Unit) {
+    SettingsSection(title = localizedText("logging")) {
+        SettingsItem(
+            title = localizedText("logLevel"),
+            description = localizedText("logLevelDescription"),
+        ) {
+            SettingChoice(
+                options = LogLevel.entries.map { option ->
+                    Choice(
+                        value = option,
+                        title = localizedText(logLevelTitleKey(option)),
+                        description = localizedText(logLevelDescriptionKey(option)),
+                    )
+                },
+                selected = level,
+                onSelect = onLevelChange,
+            )
+        }
+        Text(
+            text = localizedText("logFilesHint"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
+}
+
+private fun logLevelTitleKey(level: LogLevel): String = when (level) {
+    LogLevel.DEBUG -> "logLevelDebug"
+    LogLevel.INFO -> "logLevelInfo"
+    LogLevel.WARN -> "logLevelWarn"
+    LogLevel.ERROR -> "logLevelError"
+}
+
+private fun logLevelDescriptionKey(level: LogLevel): String = when (level) {
+    LogLevel.DEBUG -> "logLevelDebugDescription"
+    LogLevel.INFO -> "logLevelInfoDescription"
+    LogLevel.WARN -> "logLevelWarnDescription"
+    LogLevel.ERROR -> "logLevelErrorDescription"
 }
 
 @Composable
