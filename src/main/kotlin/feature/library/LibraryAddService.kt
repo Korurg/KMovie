@@ -11,6 +11,7 @@ import com.github.korurg.feature.torrserver.api.response.TorrentStatus
 import com.github.korurg.feature.torrserver.client.TorrServerClient
 import com.github.korurg.feature.torrserver.domain.AddTorrentResult
 import com.github.korurg.feature.torrserver.domain.InProgress
+import com.github.korurg.feature.torrserver.exception.TorrServerRequestException
 import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.torrent.TorrentFile
@@ -83,7 +84,7 @@ class LibraryAddService(
             // the add succeeds; a plain search result passes none.
             if (release != null && title != null) {
                 runCatchingCancellable { linkTitle(title, release) }
-                    .onFailure { logger.warn(it) { "database: cannot link release to title" } }
+                    .onFailure { logger.error(it) { "database: cannot link release to title" } }
             }
             resolveAdded(link, result, release, pick)
         } finally {
@@ -136,24 +137,40 @@ class LibraryAddService(
         pick: suspend (TorrentStatus, List<TorrentFile>) -> TorrentFile?,
     ): AddTorrentResult {
         val files = runCatchingCancellable { client.awaitFiles(added.hash) }
-            .onFailure { logger.warn(it) { "torrserver: metadata wait failed" } }
+            .onFailure { error ->
+                if (error is TorrServerUnavailableException || error is TorrServerRequestException) {
+                    logger.warn(error) { "torrserver: metadata wait failed" }
+                } else {
+                    logger.error(error) { "torrserver: metadata wait failed unexpectedly" }
+                }
+            }
             .getOrNull()
         val video = files?.let { pick(added, it) }
         return if (video == null) {
+            logger.info { "torrserver: torrent added, no video file found" }
             AddTorrentResult.NoVideo(added)
         } else {
+            logger.info { "torrserver: torrent added and ready (file id ${video.id})" }
             AddTorrentResult.Ready(added, video, client.playUrl(added.hash, video.id))
         }
     }
 
-    private fun failureFor(message: String, error: Throwable): AddTorrentResult =
-        if (error is TorrServerUnavailableException) {
+    private fun failureFor(message: String, error: Throwable): AddTorrentResult = when (error) {
+        is TorrServerUnavailableException -> {
             logger.warn(error) { "torrserver: unavailable while adding" }
             AddTorrentResult.Failed("torrServerUnavailable")
-        } else {
+        }
+
+        is TorrServerRequestException -> {
             logger.warn(error) { message }
             AddTorrentResult.Failed("torrServerAddFailed")
         }
+
+        else -> {
+            logger.error(error) { message }
+            AddTorrentResult.Failed("torrServerAddFailed")
+        }
+    }
 
     private suspend fun storeRelease(result: SearchResult, link: String): ReleaseRecord? = withContext(ioDispatcher) {
         runCatching {
@@ -172,7 +189,7 @@ class LibraryAddService(
                 ),
             )
         }
-            .onFailure { logger.warn(it) { "database: cannot store release" } }
+            .onFailure { logger.error(it) { "database: cannot store release" } }
             .getOrNull()
     }
 
@@ -189,6 +206,6 @@ class LibraryAddService(
                 ),
             )
             if (release != null) repository.link(release, torrent)
-        }.onFailure { logger.warn(it) { "database: cannot store torrent" } }
+        }.onFailure { logger.error(it) { "database: cannot store torrent" } }
     }
 }

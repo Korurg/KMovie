@@ -8,9 +8,12 @@ import com.github.korurg.feature.playback.domain.PlaybackRequest
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.pickVideo
 import com.github.korurg.ui.MessageKey
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * "Watch this release", in one place.
@@ -80,18 +83,24 @@ class WatchRelease(
     private suspend fun loadDecision(added: LibraryResult.Added, result: SearchResult, titleId: Long?): AudioStart {
         // Remembered for this file first, then for the title, then a fresh choice.
         val remembered = withContext(ioDispatcher) {
-            runCatching { services.progress.find(added.torrentHash, added.filePath) }.getOrNull()
+            runCatching { services.progress.find(added.torrentHash, added.filePath) }
+                .onFailure { logger.error(it) { "database: cannot read the remembered audio choice" } }
+                .getOrNull()
         }
         val preferred = if (remembered?.audioStudioId == null && titleId != null) {
             withContext(ioDispatcher) {
-                runCatching { services.audio.preferredForTitle(titleId) }.getOrNull()
+                runCatching { services.audio.preferredForTitle(titleId) }
+                    .onFailure { logger.error(it) { "database: cannot read the title's audio choice" } }
+                    .getOrNull()
             }
         } else {
             null
         }
         val options = if (remembered?.audioStudioId == null && preferred == null) {
             withContext(ioDispatcher) {
-                runCatching { services.audio.optionsFor(result) }.getOrDefault(emptyList())
+                runCatching { services.audio.optionsFor(result) }
+                    .onFailure { logger.warn(it) { "audio: cannot read the audio options" } }
+                    .getOrDefault(emptyList())
             }
         } else {
             emptyList()
@@ -137,7 +146,9 @@ class WatchRelease(
             return
         }
         val studio = withContext(ioDispatcher) {
-            runCatching { services.audio.ensureStudio(option.matchedName) }.getOrNull()
+            runCatching { services.audio.ensureStudio(option.matchedName) }
+                .onFailure { logger.error(it) { "database: cannot save the audio studio" } }
+                .getOrNull()
         }
         start(added, titleId, studio?.id ?: option.studioId, option.audioTrackIndex)
     }

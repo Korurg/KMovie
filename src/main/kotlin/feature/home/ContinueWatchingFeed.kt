@@ -34,7 +34,7 @@ class ContinueWatchingFeed(
 ) {
     suspend fun load(limit: Int = 8): List<ContinueWatchingItem> = withContext(ioDispatcher) {
         val history = runCatching { progress.history(limit = limit * 3) }
-            .onFailure { logger.warn(it) { "database: cannot read watch history" } }
+            .onFailure { logger.error(it) { "database: cannot read watch history" } }
             .getOrDefault(emptyList())
         // One row per torrent: a series' episodes share a poster, and eight episodes
         // of the same show would fill the whole rail.
@@ -44,15 +44,18 @@ class ContinueWatchingFeed(
         val hashes = perTorrent.map { it.torrentHash }
         val language = language()
         val linked = runCatching { releases.linkedByHashes(hashes) }
+            .onFailure { logger.error(it) { "database: cannot read linked releases" } }
             .getOrDefault(emptyMap())
         // Posters are searched across every release behind a torrent, not only the
         // one the torrent list happens to show: the TMDB link may sit on another.
         val torrentReleases = runCatching { releases.releasesByHashes(hashes) }
+            .onFailure { logger.error(it) { "database: cannot read releases by torrent hash" } }
             .getOrDefault(emptyMap())
         val releaseIds = torrentReleases.mapValues { (_, list) -> list.map { it.id } }
         // The link rows already carry the title's own columns (paths, year), which is
         // what the poster needs; only the localized name comes from translations.
         val titles = runCatching { tmdb.titlesByReleaseIds(releaseIds.values.flatten()) }
+            .onFailure { logger.error(it) { "database: cannot read titles by release" } }
             .getOrDefault(emptyMap())
         // One query for every language of every poster title, then one lookup per
         // card: the current language, with the fallback language standing in when the
@@ -60,7 +63,9 @@ class ContinueWatchingFeed(
         val translations = if (titles.isEmpty()) {
             emptyMap()
         } else {
-            runCatching { tmdb.translations(titles.values.map { it.id }) }.getOrDefault(emptyMap())
+            runCatching { tmdb.translations(titles.values.map { it.id }) }
+                .onFailure { logger.error(it) { "database: cannot read title translations" } }
+                .getOrDefault(emptyMap())
         }
 
         val cards = perTorrent.map { row ->
