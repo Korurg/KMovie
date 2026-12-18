@@ -9,7 +9,10 @@ import com.github.korurg.feature.playback.PlaybackHooks
 import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.playback.ResumePoints
 import com.github.korurg.feature.playback.VlcLocator
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.dsl.module
+
+private val playerLogger = KotlinLogging.logger {}
 
 /**
  * Wires the audio feature into the player's minimal port.
@@ -40,11 +43,17 @@ fun playerModule() = module {
                 // player only reads it back, and an unmapped file writes no episode.
                 episodeResolver = { request ->
                     runCatching { get<EpisodeRepository>().fileMapping(request.torrentHash, request.filePath) }
+                        .onFailure {
+                            playerLogger.error(it) { "database: cannot resolve episode mapping for playback" }
+                        }
                         .getOrNull()?.episodeId
                 },
                 audio = AudioSelectionPortAdapter(get()),
                 titleResolver = { request ->
                     runCatching { get<EpisodeRepository>().fileMapping(request.torrentHash, request.filePath) }
+                        .onFailure {
+                            playerLogger.error(it) { "database: cannot resolve title mapping for playback" }
+                        }
                         .getOrNull()?.episodeId?.let { id -> null }
                 },
             ),

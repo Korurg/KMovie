@@ -88,6 +88,7 @@ class PlaybackService(
     fun play(request: PlaybackRequest) {
         val executable = hooks.executableProvider().trim()
         if (executable.isEmpty()) {
+            logger.warn { "vlc: executable is not configured" }
             notice(MessageKey.VLC_NOT_CONFIGURED)
             return
         }
@@ -122,7 +123,7 @@ class PlaybackService(
         if (running != null) {
             runCatching {
                 runBlocking { running.store() }
-            }.onFailure { logger.warn(it) { "database: cannot save watch position on exit" } }
+            }.onFailure { logger.error(it) { "database: cannot save watch position on exit" } }
             running.stop()
         }
     }
@@ -138,7 +139,7 @@ class PlaybackService(
         val running = session.getAndSet(null) ?: return
         withContext(ioDispatcher) {
             runCatchingCancellable { running.store() }
-                .onFailure { cause -> logger.warn(cause) { "database: cannot save watch position" } }
+                .onFailure { cause -> logger.error(cause) { "database: cannot save watch position" } }
         }
         running.stop()
     }

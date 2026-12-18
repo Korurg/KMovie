@@ -86,6 +86,7 @@ class PlaybackSession(
                     selectedAudio = nextAudio
                     if (nextAudio != null) recordAudio(nextAudio)
                 }
+                logger.debug { "vlc: position ${playhead.position}s of ${playhead.duration}s" }
                 if (System.currentTimeMillis() - lastPersistedAt >= options.persistEveryMs) {
                     store()
                     lastPersistedAt = System.currentTimeMillis()
@@ -103,13 +104,13 @@ class PlaybackSession(
     /** Writes the current playhead through [storage]; failures never break playback. */
     suspend fun store() {
         runCatchingCancellable { storage(playhead) }
-            .onFailure { logger.warn(it) { "database: cannot save watch position" } }
+            .onFailure { logger.error(it) { "database: cannot save watch position" } }
     }
 
     /** Hands one audio selection to [audioStorage]; failures never break playback. */
     private suspend fun recordAudio(stream: VlcAudioStream) {
         runCatchingCancellable { options.audioStorage(stream) }
-            .onFailure { logger.warn(it) { "database: cannot save chosen dubbing" } }
+            .onFailure { logger.error(it) { "database: cannot save chosen dubbing" } }
     }
 
     /**

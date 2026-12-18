@@ -1,9 +1,12 @@
 package com.github.korurg.feature.playback
 
 import com.github.korurg.database.WatchProgressRepository
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Resume points for the players on screen, not the raw history table.
@@ -28,6 +31,7 @@ class ResumePoints(
                 progress.byHashes(torrentHashes).mapValues { (_, rows) ->
                     rows.associate { it.filePath to it.positionSeconds }
                 }
-            }.getOrDefault(emptyMap())
+            }.onFailure { logger.error(it) { "database: cannot read resume points" } }
+                .getOrDefault(emptyMap())
         }
 }

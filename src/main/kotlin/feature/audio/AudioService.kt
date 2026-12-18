@@ -5,6 +5,9 @@ import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.database.domain.AudioStudioRecord
 import com.github.korurg.feature.audio.domain.AudioOption
 import com.github.korurg.feature.jackett.domain.SearchResult
+import io.github.oshai.kotlinlogging.KotlinLogging
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Dubbing studios, their aliases and what to prefer.
@@ -29,7 +32,9 @@ class AudioService(
      */
     fun ensureStudio(name: String): AudioStudioRecord? {
         if (isGenericAudioName(name)) return null
-        return resolve(name) ?: studios.createStudio(
+        resolve(name)?.let { return it }
+        logger.debug { "audio: learned a new studio \"${name.trim()}\"" }
+        return studios.createStudio(
             canonicalName = name.trim(),
             normalizedKey = normalizeAudioName(name),
         )
@@ -43,6 +48,7 @@ class AudioService(
         return studios.allAliases().firstOrNull { namesMatch(it.normalizedKey, key) }
             ?.let {
                 studios.addAlias(it.studio.id, name.trim(), key)
+                logger.debug { "audio: learned alias \"${name.trim()}\" for studio ${it.studio.id}" }
                 studios.findById(it.studio.id)
             }
     }

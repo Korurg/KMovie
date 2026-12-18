@@ -20,8 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.audio.domain.AudioOption
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.ui.localizedText
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.launch
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * The first-watch dubbing picker.
@@ -60,7 +64,13 @@ fun AudioChoiceDialog(
                         option = option,
                         onPick = { onPick(option) },
                         onRatingChange = { delta ->
-                            scope.launch { onRatingChange(option, option.rating + delta) }
+                            scope.launch {
+                                runCatchingCancellable {
+                                    onRatingChange(option, option.rating + delta)
+                                }.onFailure {
+                                    logger.error(it) { "audio: cannot update the audio rating" }
+                                }
+                            }
                         },
                     )
                 }

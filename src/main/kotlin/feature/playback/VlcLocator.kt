@@ -28,9 +28,13 @@ class VlcLocator(
     /** Absolute path of a working VLC, or `null` when nothing was found. */
     suspend fun detect(): String? = withContext(ioDispatcher) {
         val candidates = (knownLocations() + pathCandidates()).distinct()
-        candidates.firstOrNull(::isExecutable)?.also {
-            logger.info { "vlc: detected at $it" }
+        val detected = candidates.firstOrNull(::isExecutable)
+        if (detected == null) {
+            logger.warn { "vlc: executable not found" }
+        } else {
+            logger.info { "vlc: detected at $detected" }
         }
+        detected
     }
 
     /** Checks a user-supplied path: it must exist and be executable. */

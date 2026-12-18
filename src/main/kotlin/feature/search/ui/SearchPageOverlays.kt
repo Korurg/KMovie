@@ -7,10 +7,13 @@ import com.github.korurg.feature.audio.ui.AudioPickerDialogHost
 import com.github.korurg.feature.recommendation.domain.MonitorSize
 import com.github.korurg.feature.title.ui.TitlePageHost
 import com.github.korurg.feature.title.ui.TitlePageState
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
+
+private val logger = KotlinLogging.logger {}
 
 @Composable
 internal fun SearchTitleOverlay(titlePage: TitlePageState, monitorSize: MonitorSize?) {
@@ -38,9 +41,12 @@ internal fun SearchAudioPicker(
         picker = audioPicker,
         onRatingChange = { option, rating ->
             val updated = withContext(ioDispatcher) {
-                runCatching { audioService.rate(option, rating) }.getOrNull()
+                runCatching { audioService.rate(option, rating) }
+                    .onFailure { logger.error(it) { "audio: cannot save the audio rating" } }
                 val result = actions.currentAudioResult ?: return@withContext emptyList()
-                runCatching { audioService.optionsFor(result) }.getOrDefault(emptyList())
+                runCatching { audioService.optionsFor(result) }
+                    .onFailure { logger.error(it) { "audio: cannot read the audio options" } }
+                    .getOrDefault(emptyList())
             }
             state.rankingRevision++
             updated

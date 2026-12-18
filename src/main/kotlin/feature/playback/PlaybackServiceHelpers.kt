@@ -6,6 +6,8 @@ import com.github.korurg.database.domain.WatchStartRequest
 import com.github.korurg.feature.playback.domain.PlaybackRequest
 import com.github.korurg.feature.playback.domain.Playhead
 import com.github.korurg.feature.playback.domain.VlcLaunch
+import com.github.korurg.feature.torrserver.exception.TorrServerRequestException
+import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.ui.MessageKey
@@ -18,7 +20,7 @@ private val logger = KotlinLogging.logger {}
 internal suspend fun PlaybackService.loadResume(hash: String, request: PlaybackRequest): WatchProgressRecord? =
     withContext(ioDispatcher) {
         runCatchingCancellable { progress.find(hash, request.filePath) }
-            .onFailure { logger.warn(it) { "database: cannot read watch progress" } }
+            .onFailure { logger.error(it) { "database: cannot read watch progress" } }
             .getOrNull()
     }
 
@@ -28,7 +30,10 @@ internal suspend fun PlaybackService.resolvePlayableFile(request: PlaybackReques
         return null
     }
     val file = resolveFile(request)
-    if (file == null) notice(MessageKey.TORRSERVER_FILE_MISSING)
+    if (file == null) {
+        logger.warn { "vlc: file is not in the torrent: ${request.filePath}" }
+        notice(MessageKey.TORRSERVER_FILE_MISSING)
+    }
     return file
 }
 
@@ -37,7 +42,7 @@ internal suspend fun PlaybackService.resolvePlayableFile(request: PlaybackReques
 internal suspend fun PlaybackService.resolveTitleId(request: PlaybackRequest): Long? =
     request.titleId ?: withContext(ioDispatcher) {
         runCatchingCancellable { hooks.titleResolver(request) }
-            .onFailure { logger.warn(it) { "database: cannot read title for dubbing" } }
+            .onFailure { logger.error(it) { "database: cannot read title for dubbing" } }
             .getOrNull()
     }
 
@@ -60,7 +65,7 @@ internal suspend fun PlaybackService.markWatched(
                     audioTrackIndex = preferred.trackIndex,
                 ),
             )
-        }.onFailure { logger.warn(it) { "database: cannot mark watched" } }
+        }.onFailure { logger.error(it) { "database: cannot mark watched" } }
     }
 }
 
@@ -98,7 +103,15 @@ internal suspend fun PlaybackService.store(
  * server persisted in `data`.
  */
 internal suspend fun PlaybackService.resolveFile(request: PlaybackRequest): TorrentFile? {
-    val status = runCatchingCancellable { client.status(request.torrentHash) }.getOrNull()
+    val status = runCatchingCancellable { client.status(request.torrentHash) }
+        .onFailure { error ->
+            if (error is TorrServerUnavailableException || error is TorrServerRequestException) {
+                logger.debug(error) { "torrserver: cannot read the file list for playback" }
+            } else {
+                logger.error(error) { "torrserver: cannot read the file list for playback" }
+            }
+        }
+        .getOrNull()
     return pickFile(status?.allFiles.orEmpty(), request)
 }
 
@@ -109,7 +122,15 @@ internal suspend fun PlaybackService.resolveFile(request: PlaybackRequest): Torr
  * by hash — `add` returns the existing library torrent instead of duplicating it.
  */
 internal suspend fun PlaybackService.ensurePlayable(hash: String): Boolean {
-    val status = runCatchingCancellable { client.status(hash) }.getOrNull()
+    val status = runCatchingCancellable { client.status(hash) }
+        .onFailure { error ->
+            if (error is TorrServerUnavailableException || error is TorrServerRequestException) {
+                logger.debug(error) { "torrserver: cannot check the torrent before playback" }
+            } else {
+                logger.error(error) { "torrserver: cannot check the torrent before playback" }
+            }
+        }
+        .getOrNull()
     if (status?.state?.inMemory == true) return true
     return runCatchingCancellable {
         val woken = client.add(hash, saveToDb = true)
@@ -117,6 +138,11 @@ internal suspend fun PlaybackService.ensurePlayable(hash: String): Boolean {
         // exists. Waiting keeps `/play` from answering 500 to VLC's first request.
         client.awaitFiles(woken.hash)
         true
-    }.onFailure { logger.warn(it) { "torrserver: cannot wake $hash for playback" } }
-        .getOrDefault(false)
+    }.onFailure { error ->
+        if (error is TorrServerUnavailableException || error is TorrServerRequestException) {
+            logger.warn(error) { "torrserver: cannot wake $hash for playback" }
+        } else {
+            logger.error(error) { "torrserver: cannot wake $hash for playback" }
+        }
+    }.getOrDefault(false)
 }
