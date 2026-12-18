@@ -5,7 +5,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -13,11 +12,9 @@ import java.nio.file.StandardCopyOption
 /** Reads the API key from Jackett's `ServerConfig.json` and patches managed fields. */
 class JackettServerConfigFile(private val json: Json) {
 
-    fun apiKey(path: Path): String? =
-        readObject(path)?.get("APIKey")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+    fun apiKey(path: Path): String? = readConfig(path)?.apiKey?.takeIf { it.isNotBlank() }
 
-    fun flareSolverrUrl(path: Path): String? =
-        readObject(path)?.get("FlareSolverrUrl")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+    fun flareSolverrUrl(path: Path): String? = readConfig(path)?.flareSolverrUrl?.takeIf { it.isNotBlank() }
 
     /**
      * Writes [url] and timeout into the existing config while keeping every other field.
@@ -38,18 +35,18 @@ class JackettServerConfigFile(private val json: Json) {
     }
 
     fun proxy(path: Path): JackettProxyConfig? {
-        val current = readObject(path) ?: return null
-        val type = current["ProxyType"]?.jsonPrimitive?.content?.toIntOrNull() ?: PROXY_HTTP
+        val config = readConfig(path) ?: return null
+        val type = config.proxyType ?: PROXY_HTTP
         if (type == JackettProxyConfig.TYPE_DISABLED) return null
-        val host = current["ProxyUrl"]?.jsonPrimitive?.content?.trim().orEmpty()
+        val host = config.proxyUrl.trim()
         if (host.isBlank()) return null
-        val port = current["ProxyPort"]?.jsonPrimitive?.content?.toIntOrNull() ?: return null
+        val port = config.proxyPort ?: return null
         return JackettProxyConfig(
             host = host,
             port = port,
             type = type,
-            username = current["ProxyUsername"]?.jsonPrimitive?.content.orEmpty(),
-            password = current["ProxyPassword"]?.jsonPrimitive?.content.orEmpty(),
+            username = config.proxyUsername,
+            password = config.proxyPassword,
         )
     }
 
@@ -78,13 +75,22 @@ class JackettServerConfigFile(private val json: Json) {
         writeAtomically(path, JsonObject(current + fields))
     }
 
-    private fun readObject(path: Path): JsonObject? {
-        if (!Files.exists(path)) return null
-        val text = runCatching { Files.readString(path) }
-            .onFailure { logger.warn(it) { "jackett: cannot read $path" } }
-            .getOrNull() ?: return null
-        return runCatching { json.parseToJsonElement(text) as? JsonObject }
+    private fun readConfig(path: Path): JackettServerConfig? = readText(path)?.let { text ->
+        runCatching { json.decodeFromString<JackettServerConfig>(text) }
             .onFailure { logger.warn(it) { "jackett: cannot parse $path" } }
+            .getOrNull()
+    }
+
+    private fun readObject(path: Path): JsonObject? = readText(path)?.let { text ->
+        runCatching { json.parseToJsonElement(text) as? JsonObject }
+            .onFailure { logger.warn(it) { "jackett: cannot parse $path" } }
+            .getOrNull()
+    }
+
+    private fun readText(path: Path): String? {
+        if (!Files.exists(path)) return null
+        return runCatching { Files.readString(path) }
+            .onFailure { logger.warn(it) { "jackett: cannot read $path" } }
             .getOrNull()
     }
 

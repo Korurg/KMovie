@@ -68,7 +68,7 @@ class JackettNativeClient(private val client: HttpClient, private val json: Json
             parameter("apikey", apiKey)
             parameter("t", "caps")
         }.bodyAsText()
-        text.contains("<caps", ignoreCase = true) && !text.contains("Invalid API Key", ignoreCase = true)
+        return JackettCapsParser.acceptsApiKey(text)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
