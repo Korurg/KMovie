@@ -1,6 +1,7 @@
 package com.github.korurg.feature.playback
 
 import com.github.korurg.feature.playback.domain.VlcLaunch
+import com.github.korurg.feature.playback.domain.VlcStatusXml
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,7 @@ object VlcTrackSwitcher {
                 connection.getInputStream().bufferedReader().use { it.readText() }
             }.onFailure { logger.debug(it) { "vlc: audio track switch failed" } }.getOrNull()
         }
-        body?.contains("<root>") == true
+        body?.let(VlcStatusXml::isStatusResponse) == true
     }
 
     /** Builds the switch URL for [streamIndex]; exported for tests. */

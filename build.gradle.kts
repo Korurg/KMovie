@@ -24,6 +24,7 @@ val skikoVersion = libs.versions.skiko.get()
 
 dependencies {
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.ktor.serialization.kotlinx.xml)
     implementation(compose.desktop.currentOs)
     // Compose Desktop brings only the current OS Skiko runtime; the nightly uber JAR
     // must run on every supported desktop OS, so include all native runtimes.
