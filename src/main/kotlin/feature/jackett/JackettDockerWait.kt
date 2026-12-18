@@ -7,11 +7,13 @@ import java.nio.file.Path
 
 internal suspend fun JackettDockerService.waitUntilReady(connection: DockerJackettConnection) {
     val url = "http://127.0.0.1:${connection.port}"
+    logger.debug { "jackett ${connection.id}: waiting for Jackett at $url" }
     val ready = waitFor(JACKETT_READY_TIMEOUT_MS) { clients.nativeClient.reachable(url) }
     if (!ready) throw DockerUnavailableException("Jackett did not become ready at $url")
 }
 
 internal suspend fun JackettDockerService.waitForApiKey(configPath: Path): String {
+    logger.debug { "jackett: waiting for ${configPath.fileName}" }
     val deadline = System.currentTimeMillis() + API_KEY_TIMEOUT_MS
     while (System.currentTimeMillis() < deadline) {
         val key = clients.serverConfigFile.apiKey(configPath)

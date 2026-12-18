@@ -31,6 +31,7 @@ internal suspend fun JackettDockerService.applyManagedConfigIfChanged(
     val fsChanged = clients.serverConfigFile.flareSolverrUrl(configPath).orEmpty() != managed.desiredUrl
     val proxyChanged = clients.serverConfigFile.proxy(configPath) != managed.desiredProxy
     if (!fsChanged && !proxyChanged) return false
+    logger.debug { "jackett ${connection.id}: managed config changed, updating the container" }
     val snapshot = docker.inspect(JackettContainers.jackettName(connection.id))
     if (snapshot != null && snapshot.running) {
         publish(connection.id, JackettConnectionState.Preparing("jackettRecreating", null))
@@ -103,6 +104,7 @@ internal suspend fun JackettDockerService.seedPublicIndexersIfNeeded(connection:
     val created = JackettPublicIndexers.seed(indexersDir, ids)
     Files.writeString(marker, ids.size.toString())
     if (created > 0) {
+        logger.info { "jackett ${connection.id}: seeded $created public indexers" }
         // A running container read indexers on start; drop it so the next step recreates it.
         val snapshot = docker.inspect(JackettContainers.jackettName(connection.id))
         if (snapshot != null && snapshot.running && JackettContainers.ownsJackett(snapshot, connection.id)) {
@@ -113,6 +115,7 @@ internal suspend fun JackettDockerService.seedPublicIndexersIfNeeded(connection:
 
 internal suspend fun JackettDockerService.ensureImage(image: String, connectionId: String) {
     if (docker.imagePresent(image)) return
+    logger.info { "jackett $connectionId: pulling image $image" }
     publish(connectionId, JackettConnectionState.Preparing("jackettPulling", image))
     docker.pull(image).collect { line ->
         publish(connectionId, JackettConnectionState.Preparing("jackettPulling", line.take(PULL_LINE_MAX_LENGTH)))

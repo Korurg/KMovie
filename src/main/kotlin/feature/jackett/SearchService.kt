@@ -72,15 +72,20 @@ class SearchService(
         generation: Int = 0,
     ): SearchResponse {
         val connections = connectionsProvider()
-        if (connections.isEmpty()) throw JackettNotConfiguredException()
+        if (connections.isEmpty()) {
+            logger.warn { "jackett: no connections are configured" }
+            throw JackettNotConfiguredException()
+        }
         val key = CacheKey(connections, query.trim())
         val deferred = synchronized(lock) {
             val cached = cache[key]
             if (cached != null && cached.generation >= generation) {
+                logger.debug { "jackett: returning cached results for \"${key.query}\"" }
                 return@synchronized CompletableDeferred(cached.results)
             }
             pending[key] ?: CompletableDeferred<SearchResults>().also { request ->
                 pending[key] = request
+                logger.debug { "jackett: searching for \"${key.query}\" across ${connections.size} connections" }
                 scope.launch {
                     runCatchingCancellable { fetchWithPriority(connections, key.query) }
                         .onSuccess { response ->
@@ -89,6 +94,10 @@ class SearchService(
                                     pending.remove(key)
                                     cache[key] = Cached(generation, response)
                                 }
+                            }
+                            logger.info {
+                                "jackett: search finished: ${response.items.size} results, " +
+                                    "${response.failedIndexers.size} indexers failed"
                             }
                             request.complete(response)
                         }
@@ -114,9 +123,19 @@ class SearchService(
                 fetchWithIndexerPriority(connection, prepared, query)
             }
             if (outcome.isSuccess) return outcome.getOrThrow()
-            lastError = outcome.exceptionOrNull()
+            val error = outcome.exceptionOrNull() ?: IllegalStateException("search failed without an error")
+            if (error.isExpectedJackettFailure()) {
+                logger.warn(error) { "jackett: connection ${connection.id} is unavailable" }
+            } else {
+                logger.error(error) { "jackett: connection ${connection.id} failed unexpectedly" }
+            }
+            lastError = error
         }
-        if (!attempted) throw JackettNotConfiguredException()
+        if (!attempted) {
+            logger.warn { "jackett: no connections are configured" }
+            throw JackettNotConfiguredException()
+        }
+        logger.warn(lastError) { "jackett: no connection could serve the search" }
         throw JackettAllUnavailableException(lastError?.message)
     }
 
@@ -137,9 +156,11 @@ class SearchService(
         val batchSize = IndexerPriorityConfig.normalizedBatchSize(priority.batchSize)
         val failed = mutableListOf<String>()
         for (batch in ids.chunked(batchSize)) {
+            logger.debug { "jackett: querying ${batch.size} indexers" }
             val result = fetch(prepared, query, batch)
             failed += result.failedIndexers
             if (result.items.isNotEmpty()) {
+                logger.debug { "jackett: batch returned ${result.items.size} results" }
                 return result.copy(failedIndexers = failed.distinct())
             }
         }

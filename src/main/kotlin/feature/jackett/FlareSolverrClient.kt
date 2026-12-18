@@ -17,6 +17,7 @@ class FlareSolverrClient(private val client: HttpClient, private val json: Json)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
+        logger.debug { "jackett: FlareSolverr health check failed" }
         false
     }
 }

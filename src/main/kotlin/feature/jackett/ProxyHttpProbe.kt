@@ -29,6 +29,7 @@ object ProxyHttpProbe {
             statusLine.startsWith("HTTP/")
         }
     } catch (_: Exception) {
+        logger.debug { "jackett: proxy ${host.trim()}:$port did not answer the HTTP probe" }
         false
     }
 

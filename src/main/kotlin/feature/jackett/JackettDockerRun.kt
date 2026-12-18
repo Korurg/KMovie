@@ -18,6 +18,7 @@ import com.github.korurg.feature.jackett.domain.PreparedJackett
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 
 internal suspend fun JackettDockerService.ensureRunning(connection: DockerJackettConnection): PreparedJackett {
+    logger.debug { "jackett ${connection.id}: preparing Docker connection" }
     prepareDocker(connection)
     val selectedProxy = selectedProxy(connection)
     val hostNetwork = usesHostNetwork(selectedProxy)
@@ -79,6 +80,7 @@ internal suspend fun JackettDockerService.recreateJackett(
     proxy: JackettProxyConfig?,
     hostNetwork: Boolean,
 ) {
+    logger.info { "jackett ${connection.id}: recreating Jackett container" }
     publish(connection.id, JackettConnectionState.Preparing("jackettStarting", null))
     docker.run(jackettSpec(connection, proxy, hostNetwork))
 }
@@ -103,6 +105,7 @@ internal suspend fun JackettDockerService.stopContainer(
 ) {
     val snapshot = docker.inspect(name) ?: return
     if (!owns(snapshot, id)) return
+    logger.info { "jackett $id: stopping container $name" }
     if (snapshot.running) docker.stop(name)
     docker.remove(name)
 }
@@ -132,17 +135,24 @@ private suspend fun JackettDockerService.prepareFlareSolverrDocker(
     if (!hostNetwork) docker.ensureNetwork(network)
     if (snapshot == null || flareSolverrDrifted(snapshot, connection, hostNetwork)) {
         if (snapshot != null) {
+            logger.info { "jackett ${connection.id}: recreating FlareSolverr container" }
             publish(connection.id, JackettConnectionState.Preparing("jackettRecreating", null))
             docker.remove(name)
+        } else {
+            logger.info { "jackett ${connection.id}: creating FlareSolverr container" }
         }
         ensureImage(fs.image, connection.id)
         publish(connection.id, JackettConnectionState.Preparing("jackettStarting", null))
         docker.run(flareSolverrSpec(connection, hostNetwork))
     } else if (!snapshot.running) {
+        logger.info { "jackett ${connection.id}: starting FlareSolverr container" }
         publish(connection.id, JackettConnectionState.Preparing("jackettStarting", null))
         docker.start(name)
+    } else {
+        logger.debug { "jackett ${connection.id}: reusing the running FlareSolverr container" }
     }
     val url = "http://127.0.0.1:${fs.port}"
+    logger.debug { "jackett ${connection.id}: waiting for FlareSolverr at $url" }
     val ready = waitFor(FLARE_SOLVERR_READY_TIMEOUT_MS) { clients.flareSolverrClient.healthy(url) }
     if (!ready) throw DockerUnavailableException("FlareSolverr did not become ready at $url")
 }
@@ -158,16 +168,21 @@ private suspend fun JackettDockerService.ensureJackettContainer(
     val snapshot = docker.inspect(name)
     if (snapshot == null || jackettDrifted(snapshot, connection, hostNetwork)) {
         if (snapshot != null) {
+            logger.info { "jackett ${connection.id}: recreating Jackett container" }
             publish(connection.id, JackettConnectionState.Preparing("jackettRecreating", null))
             docker.remove(name)
+        } else {
+            logger.info { "jackett ${connection.id}: creating Jackett container" }
         }
         ensureImage(connection.image, connection.id)
         publish(connection.id, JackettConnectionState.Preparing("jackettStarting", null))
         docker.run(jackettSpec(connection, proxy, hostNetwork))
     } else if (!snapshot.running) {
+        logger.info { "jackett ${connection.id}: starting Jackett container" }
         publish(connection.id, JackettConnectionState.Preparing("jackettStarting", null))
         docker.start(name)
     } else {
+        logger.debug { "jackett ${connection.id}: reusing the running Jackett container" }
         publish(connection.id, JackettConnectionState.Preparing("jackettConnecting", null))
     }
 }

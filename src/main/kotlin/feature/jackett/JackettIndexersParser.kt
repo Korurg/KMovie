@@ -13,8 +13,12 @@ object JackettIndexersParser {
         if (xml.isBlank()) return emptyList()
         val factory = DocumentBuilderFactory.newInstance()
         runCatching { factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            .onFailure { logger.debug(it) { "jackett: cannot harden the XML parser" } }
         runCatching { factory.isExpandEntityReferences = false }
-        val document = runCatching { factory.newDocumentBuilder().parse(InputSource(StringReader(xml))) }.getOrNull()
+            .onFailure { logger.debug(it) { "jackett: cannot disable external entities" } }
+        val document = runCatching { factory.newDocumentBuilder().parse(InputSource(StringReader(xml))) }
+            .onFailure { logger.debug(it) { "jackett: cannot parse the indexers response" } }
+            .getOrNull()
             ?: return emptyList()
         val nodes = document.getElementsByTagName("indexer")
         return (0 until nodes.length).mapNotNull { index ->

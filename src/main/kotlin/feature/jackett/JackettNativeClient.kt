@@ -72,6 +72,7 @@ class JackettNativeClient(private val client: HttpClient, private val json: Json
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
+        logger.debug { "jackett: API key check failed" }
         false
     }
 
@@ -86,6 +87,7 @@ class JackettNativeClient(private val client: HttpClient, private val json: Json
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
+        logger.debug { "jackett: health check failed" }
         false
     }
 
