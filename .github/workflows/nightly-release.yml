@@ -1,0 +1,88 @@
+name: Nightly release
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly-release
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check for changes since last nightly tag
+        id: changes
+        run: |
+          set -euo pipefail
+          last_tag="$(git tag --list 'nightly-*' --sort=-v:refname | sed -n '1p')"
+          if [ -z "$last_tag" ]; then
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            echo "last_tag=" >> "$GITHUB_OUTPUT"
+            echo "No previous nightly tag; release will be created."
+          else
+            commits="$(git rev-list --count "$last_tag..HEAD")"
+            echo "last_tag=$last_tag" >> "$GITHUB_OUTPUT"
+            if [ "$commits" -gt 0 ]; then
+              echo "has_changes=true" >> "$GITHUB_OUTPUT"
+              echo "$commits commit(s) since $last_tag; release will be created."
+            else
+              echo "has_changes=false" >> "$GITHUB_OUTPUT"
+              echo "No commits since $last_tag; skipping release."
+            fi
+          fi
+
+      - name: Set up JDK 25
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: gradle/actions/setup-gradle@v6.5.0
+
+      - name: Run checks
+        if: steps.changes.outputs.has_changes == 'true'
+        run: ./gradlew compileKotlin test ktlintCheck detektMain detektTest
+
+      - name: Build uber JAR
+        if: steps.changes.outputs.has_changes == 'true'
+        run: ./gradlew packageUberJarForCurrentOS
+
+      - name: Publish nightly release
+        if: steps.changes.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="nightly-$(date -u +%F)"
+          jar_path="$(find build/compose/jars -maxdepth 1 -type f -name '*.jar' -print -quit)"
+          if [ -z "$jar_path" ]; then
+            echo "No JAR found in build/compose/jars" >&2
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "Tag $tag already exists; refusing to overwrite existing nightly release." >&2
+            exit 1
+          fi
+          asset="kmovie-nightly-${tag#nightly-}.jar"
+          cp "$jar_path" "$asset"
+          gh release create "$tag" "$asset" \
+            --target "$GITHUB_SHA" \
+            --title "Nightly $tag" \
+            --generate-notes \
+            --prerelease
