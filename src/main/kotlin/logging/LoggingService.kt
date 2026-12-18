@@ -12,6 +12,7 @@ import ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy
 import ch.qos.logback.core.util.FileSize
 import com.github.korurg.configuration.model.LogLevel
 import org.slf4j.LoggerFactory
+import org.slf4j.bridge.SLF4JBridgeHandler
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -44,6 +45,7 @@ class LoggingService(
             root.addAppender(rollingFileAppender(ERROR_LOG_FILE, ERROR_ARCHIVE_PREFIX, minimumLevel = "ERROR"))
         }
         setLevel(level)
+        installJulBridge()
     }
 
     /** Changes the root logger level immediately. */
@@ -61,6 +63,16 @@ class LoggingService(
         LogLevel.INFO -> Level.INFO
         LogLevel.WARN -> Level.WARN
         LogLevel.ERROR -> Level.ERROR
+    }
+
+    /**
+     * Sends `java.util.logging` (used by Liquibase's default LogService) into the same
+     * Logback context, so its lines get the app format and the app log level.
+     */
+    private fun installJulBridge() {
+        if (SLF4JBridgeHandler.isInstalled()) return
+        SLF4JBridgeHandler.removeHandlersForRootLogger()
+        SLF4JBridgeHandler.install()
     }
 
     private fun ensureLogsDirectory(): Boolean = try {

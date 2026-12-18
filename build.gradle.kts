@@ -36,6 +36,7 @@ dependencies {
     implementation(libs.sqlite.jdbc)
     implementation(libs.liquibase.core)
     implementation(libs.kotlin.logging)
+    implementation(libs.jul.to.slf4j)
     implementation(libs.logback.classic)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)

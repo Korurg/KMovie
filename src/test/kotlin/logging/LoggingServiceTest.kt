@@ -3,6 +3,7 @@ package com.github.korurg.logging
 import com.github.korurg.configuration.model.LogLevel
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.nio.file.Files
+import java.util.logging.Logger
 import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -50,6 +51,21 @@ class LoggingServiceTest {
         assertTrue(
             Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} INFO\s+\[.*] .* - info-marker""").matches(infoLine),
             infoLine,
+        )
+    }
+
+    @Test
+    fun `java util logging is bridged into the app log format`() {
+        val logging = configure(LogLevel.INFO)
+        Logger.getLogger("liquibase.changelog").info("jul-marker")
+        logging.stop()
+
+        val main = directory.resolve("kmovie.log").readText()
+
+        val line = main.lineSequence().first { it.contains("jul-marker") }
+        assertTrue(
+            Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} INFO\s+\[.*] .* - jul-marker""").matches(line),
+            line,
         )
     }
 
