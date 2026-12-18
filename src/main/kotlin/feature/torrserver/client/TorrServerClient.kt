@@ -8,12 +8,17 @@ import com.github.korurg.feature.torrserver.domain.TorrentState
 import com.github.korurg.feature.torrserver.exception.TorrServerRequestException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.torrent.TorrentFile
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+
+private val logger = KotlinLogging.logger {}
+
+private const val HASH_PREFIX_LENGTH = 10
 
 /**
  * Minimal TorrServer REST client.
@@ -85,9 +90,13 @@ class TorrServerClient(
                 if (error is NotFound) null else throw error
             }
             current?.files?.takeIf { it.isNotEmpty() }?.let { return it }
-            if (current?.state == TorrentState.CLOSED) return null
+            if (current?.state == TorrentState.CLOSED) {
+                logger.debug { "torrserver: ${hash.take(HASH_PREFIX_LENGTH)} is closed before files appeared" }
+                return null
+            }
             if (attempt < attempts - 1) delay(delayMillis)
         }
+        logger.debug { "torrserver: metadata did not arrive for ${hash.take(HASH_PREFIX_LENGTH)}" }
         return null
     }
 

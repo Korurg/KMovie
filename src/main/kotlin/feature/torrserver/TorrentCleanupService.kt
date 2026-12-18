@@ -2,6 +2,8 @@ package com.github.korurg.feature.torrserver
 
 import com.github.korurg.configuration.model.TorrServerConfig
 import com.github.korurg.feature.torrserver.client.TorrServerClient
+import com.github.korurg.feature.torrserver.exception.TorrServerRequestException
+import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
@@ -34,10 +36,17 @@ class TorrentCleanupService(
 
     fun start() {
         if (job?.isActive == true) return
+        logger.debug { "torrserver: cleanup started" }
         job = scope.launch(ioDispatcher) {
             while (isActive) {
                 runCatchingCancellable { tick() }
-                    .onFailure { logger.warn(it) { "torrserver: cleanup tick failed" } }
+                    .onFailure { error ->
+                        if (error is TorrServerUnavailableException || error is TorrServerRequestException) {
+                            logger.warn(error) { "torrserver: cleanup tick failed" }
+                        } else {
+                            logger.error(error) { "torrserver: cleanup tick failed" }
+                        }
+                    }
                 delay(TICK_MS)
             }
         }
@@ -46,6 +55,7 @@ class TorrentCleanupService(
     fun stop() {
         job?.cancel()
         job = null
+        logger.debug { "torrserver: cleanup stopped" }
     }
 
     /** One pass; internal for tests. */
