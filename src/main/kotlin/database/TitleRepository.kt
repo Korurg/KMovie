@@ -43,23 +43,26 @@ class TitleRepository(private val client: KSqlClient) {
      * TMDB id, and records the id itself in [TitleExternalId].
      */
     fun saveTitle(request: TitleSaveRequest): TitleRecord {
-        val now = System.currentTimeMillis()
-        val existing = titleEntityByExternalId(request.mediaType, request.tmdbId.toString())
-        val draft = Title {
-            existing?.let { id = it.id }
-            mediaType = request.mediaType
-            origin = TitleOrigin.TMDB
-            nameKey = nameKey(request.translation.title)
-            releaseYear = request.releaseYear
-            posterPath = request.posterPath
-            backdropPath = request.backdropPath
-            voteAverage = request.voteAverage
-            createdAt = existing?.createdAt ?: now
-            updatedAt = now
+        val saved = sql.transaction {
+            val now = System.currentTimeMillis()
+            val existing = titleEntityByExternalId(request.mediaType, request.tmdbId.toString())
+            val draft = Title {
+                existing?.let { id = it.id }
+                mediaType = request.mediaType
+                origin = TitleOrigin.TMDB
+                nameKey = nameKey(request.translation.title)
+                releaseYear = request.releaseYear
+                posterPath = request.posterPath
+                backdropPath = request.backdropPath
+                voteAverage = request.voteAverage
+                createdAt = existing?.createdAt ?: now
+                updatedAt = now
+            }
+            val saved = sql.saveOrInsert(existing, draft)
+            saveTranslation(saved.id, request.translation, now)
+            linkExternalId(saved.id, request.mediaType, EXTERNAL_SOURCE_TMDB, request.tmdbId.toString(), now)
+            saved
         }
-        val saved = sql.saveOrInsert(existing, draft)
-        saveTranslation(saved.id, request.translation, now)
-        linkExternalId(saved.id, request.mediaType, EXTERNAL_SOURCE_TMDB, request.tmdbId.toString(), now)
         return saved.toRecord()
     }
 
