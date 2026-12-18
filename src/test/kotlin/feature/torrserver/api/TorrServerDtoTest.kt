@@ -2,6 +2,7 @@ package com.github.korurg.feature.torrserver.api
 
 import com.github.korurg.feature.torrserver.api.request.SettingsRequest
 import com.github.korurg.feature.torrserver.api.request.TorrentsRequest
+import com.github.korurg.feature.torrserver.api.response.TorrServerSettings
 import com.github.korurg.feature.torrserver.api.response.TorrentStatus
 import com.github.korurg.shared.serialization.AppJson
 import kotlinx.serialization.json.jsonObject
@@ -98,6 +99,66 @@ class TorrServerDtoTest {
 
         assertEquals("S01E01.mkv", status.allFiles.single().path)
         assertEquals(42, status.allFiles.single().length)
+    }
+
+    @Test
+    fun `settings read the server keys and encode only managed non-null fields`() {
+        val wire = """
+            {
+              "CacheSize": 123,
+              "PreloadCache": 50,
+              "ReaderReadAHead": 95,
+              "UseDisk": true,
+              "TorrentsSavePath": "/opt/ts/torrents",
+              "RemoveCacheOnDrop": false,
+              "TorrentDisconnectTimeout": 15,
+              "DisableUpload": false,
+              "ResponsiveMode": false,
+              "TrackTimecode": false,
+              "FutureSetting": 42
+            }
+        """.trimIndent()
+
+        val settings = json.decodeFromString(TorrServerSettings.serializer(), wire)
+
+        assertEquals(123L, settings.cacheSize)
+        assertEquals(50, settings.preloadCache)
+        assertEquals(95, settings.readerReadAHead)
+        assertEquals(true, settings.useDisk)
+        assertEquals("/opt/ts/torrents", settings.torrentsSavePath)
+        assertEquals(false, settings.removeCacheOnDrop)
+        assertEquals(15, settings.torrentDisconnectTimeout)
+        assertEquals(false, settings.disableUpload)
+        assertEquals(false, settings.responsiveMode)
+        assertEquals(false, settings.trackTimecode)
+        assertEquals(
+            setOf(
+                "CacheSize",
+                "PreloadCache",
+                "ReaderReadAHead",
+                "UseDisk",
+                "TorrentsSavePath",
+                "RemoveCacheOnDrop",
+                "TorrentDisconnectTimeout",
+                "DisableUpload",
+                "ResponsiveMode",
+                "TrackTimecode",
+            ),
+            settings.asJsonFields().keys,
+        )
+        assertEquals(emptyMap(), TorrServerSettings().asJsonFields())
+    }
+
+    @Test
+    fun `get and list requests omit unset fields`() {
+        assertEquals(
+            """{"action":"get"}""",
+            json.encodeToString(SettingsRequest.serializer(), SettingsRequest(action = "get")),
+        )
+        assertEquals(
+            """{"action":"list"}""",
+            json.encodeToString(TorrentsRequest.serializer(), TorrentsRequest(action = "list")),
+        )
     }
 
     @Test

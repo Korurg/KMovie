@@ -1,8 +1,11 @@
 package com.github.korurg.feature.torrserver.api.response
 
+import com.github.korurg.shared.serialization.AppJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Subset of `BTSets` that kmovie actually manages. Unset fields are `null` on
@@ -43,19 +46,9 @@ data class TorrServerSettings(
     @SerialName("TrackTimecode")
     val trackTimecode: Boolean? = null,
 ) {
-    /** Enumerates the non-null fields as JSON-ready key/value pairs. */
-    fun asJsonFields(): Map<String, JsonPrimitive> = buildMap {
-        cacheSize?.let { put("CacheSize", JsonPrimitive(it)) }
-        preloadCache?.let { put("PreloadCache", JsonPrimitive(it)) }
-        readerReadAHead?.let { put("ReaderReadAHead", JsonPrimitive(it)) }
-        useDisk?.let { put("UseDisk", JsonPrimitive(it)) }
-        torrentsSavePath?.let { put("TorrentsSavePath", JsonPrimitive(it)) }
-        removeCacheOnDrop?.let { put("RemoveCacheOnDrop", JsonPrimitive(it)) }
-        torrentDisconnectTimeout?.let { put("TorrentDisconnectTimeout", JsonPrimitive(it)) }
-        disableUpload?.let { put("DisableUpload", JsonPrimitive(it)) }
-        responsiveMode?.let { put("ResponsiveMode", JsonPrimitive(it)) }
-        trackTimecode?.let { put("TrackTimecode", JsonPrimitive(it)) }
-    }
+    /** Encodes the managed fields with their `@SerialName` keys, omitting unset ones. */
+    fun asJsonFields(): Map<String, JsonPrimitive> = AppJson.network.encodeToJsonElement(serializer(), this).jsonObject
+        .mapValues { it.value.jsonPrimitive }
 
     /**
      * Compares only the fields [other] manages. `this` is the server response,

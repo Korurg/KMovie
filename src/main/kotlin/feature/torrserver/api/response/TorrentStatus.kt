@@ -3,8 +3,11 @@ package com.github.korurg.feature.torrserver.api.response
 import com.github.korurg.feature.torrserver.domain.TorrentState
 import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.shared.torrent.TorrentFile
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+private val logger = KotlinLogging.logger {}
 
 /** Torrent status from `POST /torrents` (`state.TorrentStatus` on the server). */
 @Serializable
@@ -76,7 +79,8 @@ data class TorrentStatus(
         } else {
             runCatching {
                 AppJson.cache.decodeFromString<TorrentDataCache>(data).torrServer.files
-            }.getOrDefault(emptyList())
+            }.onFailure { logger.error(it) { "torrserver: cannot parse the cached file list" } }
+                .getOrDefault(emptyList())
         }
     }
 
