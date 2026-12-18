@@ -59,7 +59,7 @@ dependencies {
 }
 
 kotlin {
-    jvmToolchain(26)
+    jvmToolchain(25)
     compilerOptions {
         // The two warnings that survived review (a lost safe call and a useless Elvis)
         // were invisible among the noise; a warning is now a build failure.
