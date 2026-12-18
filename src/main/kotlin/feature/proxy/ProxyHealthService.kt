@@ -7,12 +7,19 @@ import com.github.korurg.feature.proxy.domain.Route
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.speed.DownloadSpeedMeter
 import com.github.korurg.shared.speed.SpeedResult
+import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.get
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * The checks the settings screen offers.
@@ -67,7 +74,17 @@ class ProxyHealthService(
         runCatchingCancellable { client.get(target.url) }
             .fold(
                 onSuccess = { Reachability.Reachable(System.currentTimeMillis() - startedAt) },
-                onFailure = { Reachability.Unreachable(mask(it)) },
+                onFailure = { error ->
+                    val detail = mask(error)
+                    if (error.isExpectedProxyFailure()) {
+                        logger.debug { "proxy: ${routeLabel(route)} probe for ${target.host} failed: $detail" }
+                    } else {
+                        logger.error(error) {
+                            "proxy: ${routeLabel(route)} probe for ${target.host} failed unexpectedly"
+                        }
+                    }
+                    Reachability.Unreachable(detail)
+                },
             )
     }
 
@@ -79,9 +96,13 @@ class ProxyHealthService(
      * and comes out as 0 ms when the stack is fast or the name was already cached.
      */
     suspend fun ping(server: ProxyServer): Reachability = withContext(ioDispatcher) {
-        val address = runCatching { InetSocketAddress(server.host, server.port) }.getOrNull()
+        val address = runCatching { InetSocketAddress(server.host, server.port) }
+            .onFailure {
+                logger.warn(it) { "proxy: invalid address ${server.host}:${server.port} for ${server.displayName}" }
+            }
+            .getOrNull()
             ?: return@withContext Reachability.Unreachable("bad address")
-        val samples = (1..PING_ATTEMPTS).mapNotNull {
+        val samples = (1..PING_ATTEMPTS).mapNotNull { attempt ->
             // A failed attempt is not timing information; measuring a refused connect would
             // report a suspiciously good 0 ms instead of a failure.
             runCatching {
@@ -90,9 +111,12 @@ class ProxyHealthService(
                     socket.connect(address, PING_TIMEOUT_MILLIS)
                     (System.nanoTime() - startedAt) / 1_000_000
                 }
+            }.onFailure { error ->
+                logger.debug(error) { "proxy: ping attempt $attempt to ${server.displayName} failed" }
             }.getOrNull()
         }
         if (samples.isEmpty()) {
+            logger.warn { "proxy: ping failed for ${server.displayName} at ${server.host}:${server.port}" }
             Reachability.Unreachable("connect failed")
         } else {
             Reachability.Reachable(samples.min())
@@ -111,7 +135,12 @@ class ProxyHealthService(
         val client = factory.forRoute(route, expectSuccess = false)
         when (val result = speedMeter.measure(speedTarget(), client)) {
             is SpeedResult.Measured -> result
-            is SpeedResult.Failed -> SpeedResult.Failed(mask(result.detail))
+
+            is SpeedResult.Failed -> {
+                val detail = mask(result.detail)
+                logger.warn { "proxy: ${routeLabel(route)} speed test failed: $detail" }
+                SpeedResult.Failed(detail)
+            }
         }
     }
 
@@ -140,3 +169,10 @@ class ProxyHealthService(
         private const val MASK = "***"
     }
 }
+
+private fun routeLabel(route: Route?): String = route?.proxy?.let { "proxy ${it.displayName}" } ?: "direct"
+
+private fun Throwable.isExpectedProxyFailure(): Boolean = this is IOException ||
+    this is HttpRequestTimeoutException ||
+    this is ConnectTimeoutException ||
+    this is SocketTimeoutException

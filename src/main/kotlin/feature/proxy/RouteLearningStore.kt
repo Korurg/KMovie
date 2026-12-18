@@ -4,10 +4,13 @@ import com.github.korurg.configuration.model.ProxyConfig
 import com.github.korurg.configuration.model.ProxyMode
 import com.github.korurg.feature.proxy.domain.Route
 import com.github.korurg.feature.proxy.domain.RouteOutcome
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Picks the order of routes for a host and remembers what worked.
@@ -87,6 +90,7 @@ class RouteLearningStore(
             // Everything failed: forget the old answer, so the next request starts from the
             // default order instead of repeating a route that just did not work.
             if (entries.remove(outcome.host) != null) {
+                logger.debug { "proxy: forgot the learned route for ${outcome.host} after a failure" }
                 persist()
             }
             return
@@ -101,6 +105,8 @@ class RouteLearningStore(
         if (known?.direct == next.direct && known.proxyId == next.proxyId) return
 
         entries[outcome.host] = next
+        val route = if (next.direct) "direct" else "proxy ${next.proxyId}"
+        logger.debug { "proxy: learned $route for ${outcome.host}" }
         persist()
     }
 
@@ -108,6 +114,7 @@ class RouteLearningStore(
     fun clear() {
         if (entries.isEmpty()) return
         entries.clear()
+        logger.debug { "proxy: cleared learned routes" }
         persist()
     }
 
@@ -125,6 +132,7 @@ class RouteLearningStore(
         val learning = entries[host] ?: return null
         if (clock() - learning.learnedAt > ttlMillis) {
             entries.remove(host)
+            logger.debug { "proxy: the learned route for $host expired" }
             return null
         }
         return learning
@@ -134,7 +142,8 @@ class RouteLearningStore(
         val loaded = runCatching {
             if (!Files.isRegularFile(statePath)) return
             json.decodeFromString<Map<String, RouteLearning>>(Files.readString(statePath))
-        }.getOrNull() ?: return
+        }.onFailure { logger.warn(it) { "proxy: cannot read learned routes from $statePath" } }
+            .getOrNull() ?: return
         entries.putAll(loaded)
     }
 
@@ -142,7 +151,7 @@ class RouteLearningStore(
         runCatching {
             statePath.parent?.let { Files.createDirectories(it) }
             Files.writeString(statePath, json.encodeToString(entries.toMap()))
-        }
+        }.onFailure { logger.error(it) { "proxy: cannot save learned routes to $statePath" } }
     }
 
     companion object {
