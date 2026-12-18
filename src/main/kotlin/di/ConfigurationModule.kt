@@ -1,15 +1,12 @@
 package com.github.korurg.di
 
 import com.github.korurg.configuration.ConfigurationService
-import kotlinx.serialization.json.Json
+import com.github.korurg.shared.serialization.AppJson
 import org.koin.dsl.module
 import java.nio.file.Path
 
 fun configurationModule(configurationPath: Path = ConfigurationService.defaultConfigPath()) = module {
     single(createdAtStart = true) {
-        val json = get<Json>()
-        val configurationService = ConfigurationService(json, configurationPath)
-
-        configurationService
+        ConfigurationService(AppJson.file, configurationPath)
     }
 }

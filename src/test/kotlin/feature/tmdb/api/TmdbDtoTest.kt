@@ -2,7 +2,7 @@ package com.github.korurg.feature.tmdb.api
 
 import com.github.korurg.feature.tmdb.api.response.RawTitle
 import com.github.korurg.feature.tmdb.api.response.RawTitleDetails
-import kotlinx.serialization.json.Json
+import com.github.korurg.shared.serialization.AppJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -15,10 +15,7 @@ import kotlin.test.assertNull
  * against a payload that looks like TMDB's own.
  */
 class TmdbDtoTest {
-    private val json = Json {
-        ignoreUnknownKeys = true
-        coerceInputValues = true
-    }
+    private val json = AppJson.network
 
     @Test
     fun `a search result reads the underscore names`() {

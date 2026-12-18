@@ -2,9 +2,9 @@ package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.shared.speed.SpeedResult
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Tag
 import java.net.InetSocketAddress
 import java.nio.file.Files
@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 @Tag("live")
 class ProxyHealthLiveTest {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson.file
     private val directory = Files.createTempDirectory("kmovie-live")
 
     @AfterTest
@@ -39,7 +39,7 @@ class ProxyHealthLiveTest {
             config = { configuration.appConfig.proxyConfig },
             classifier = { HostClassifier() },
             statePath = directory.resolve(RouteLearningStore.STATE_FILE_NAME),
-            json = json,
+            json = AppJson.cache,
         )
         val router = ProxyRouter(configuration, learning)
         return ProxyHealthService(configuration, HttpClientFactory(router), router)

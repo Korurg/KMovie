@@ -5,11 +5,11 @@ import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.ProxyConfig
 import com.github.korurg.configuration.model.ProxyMode
 import com.github.korurg.configuration.model.ProxyServer
+import com.github.korurg.shared.serialization.AppJson
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import okhttp3.Dns
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 class ProxyTransportTest {
 
     private val directory = Files.createTempDirectory("kmovie-transport")
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson.file
     private val origin = FakeOrigin("hello")
     private val proxy = FakeHttpProxy()
 
@@ -63,7 +63,7 @@ class ProxyTransportTest {
             config = { configuration.appConfig.proxyConfig },
             classifier = { HostClassifier(configuration.appConfig.proxyConfig.excludePatterns) },
             statePath = directory.resolve(RouteLearningStore.STATE_FILE_NAME),
-            json = json,
+            json = AppJson.cache,
         )
         val factory = HttpClientFactory(
             router = ProxyRouter(configuration, learning),

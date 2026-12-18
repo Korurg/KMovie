@@ -1,7 +1,7 @@
 package com.github.korurg.feature.jackett
 
 import com.github.korurg.feature.jackett.domain.JackettProxyConfig
-import kotlinx.serialization.json.Json
+import com.github.korurg.shared.serialization.AppJson
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -11,7 +11,7 @@ import kotlin.test.assertFailsWith
 /** ServerConfig.json is patched in place, keeping every field kmovie does not manage. */
 class JackettServerConfigFileTest {
 
-    private val json = Json { prettyPrint = true }
+    private val json = AppJson.file
     private val config = JackettServerConfigFile(json)
     private val directory = Files.createTempDirectory("kmovie-jackett-config")
     private val path = directory.resolve("ServerConfig.json")

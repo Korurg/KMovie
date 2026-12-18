@@ -13,8 +13,8 @@ import com.github.korurg.configuration.model.RecommendationConfig
 import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.configuration.model.TorrServerConfig
 import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.shared.video.VideoQuality
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
 import kotlin.io.path.readText
@@ -30,11 +30,7 @@ import kotlin.test.assertTrue
  */
 class ConfigurationServiceTest {
 
-    private val json = Json {
-        prettyPrint = true
-        encodeDefaults = true
-        ignoreUnknownKeys = true
-    }
+    private val json = AppJson.file
     private val directory = Files.createTempDirectory("kmovie-config")
     private val path = directory.resolve("config.json")
 

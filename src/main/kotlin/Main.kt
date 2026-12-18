@@ -7,7 +7,6 @@ import com.github.korurg.di.configurationModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
 import com.github.korurg.di.loggingModule
-import com.github.korurg.di.serializationModule
 import com.github.korurg.feature.audio.di.audioModule
 import com.github.korurg.feature.home.di.homeModule
 import com.github.korurg.feature.jackett.JackettDockerService
@@ -44,7 +43,6 @@ fun main(args: Array<String>) {
             loggingModule(logging),
             databaseModule(),
             configurationModule(),
-            serializationModule(),
             httpClientModule(),
             jackettModule(),
             torrServerModule(),

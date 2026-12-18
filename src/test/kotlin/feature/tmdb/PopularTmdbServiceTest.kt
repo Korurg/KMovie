@@ -7,11 +7,11 @@ import com.github.korurg.feature.tmdb.popular.PopularTmdbService
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
+import com.github.korurg.shared.serialization.AppJson
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import liquibase.Contexts
 import liquibase.LabelExpression
 import liquibase.Liquibase
@@ -53,7 +53,7 @@ class PopularTmdbServiceTest {
 
     private val sql: KSqlClient
     private val repository: TmdbPopularCacheRepository
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson.cache
 
     private var fetches = 0
     private var failure: Throwable? = null

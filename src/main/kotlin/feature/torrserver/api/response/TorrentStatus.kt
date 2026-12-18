@@ -1,6 +1,7 @@
 package com.github.korurg.feature.torrserver.api.response
 
 import com.github.korurg.feature.torrserver.domain.TorrentState
+import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.shared.torrent.TorrentFile
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -74,7 +75,7 @@ data class TorrentStatus(
             emptyList()
         } else {
             runCatching {
-                cacheJson.decodeFromString<TorrentDataCache>(data).torrServer.files
+                AppJson.cache.decodeFromString<TorrentDataCache>(data).torrServer.files
             }.getOrDefault(emptyList())
         }
     }

@@ -20,6 +20,7 @@ import com.github.korurg.shared.coroutines.testIoDispatcher
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
+import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.ui.MessageKey
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -31,7 +32,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import liquibase.Contexts
 import liquibase.LabelExpression
 import liquibase.Liquibase
@@ -61,10 +61,6 @@ class HomeControllerTest {
 
     private val directory = Files.createTempDirectory("kmovie-home-controller")
     private val databasePath = directory.resolve("kmovie.db")
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
 
     private val dataSource = HikariDataSource(
         HikariConfig().apply {
@@ -100,12 +96,12 @@ class HomeControllerTest {
         val configPath = directory.resolve("config.json")
         Files.writeString(
             configPath,
-            json.encodeToString(
+            AppJson.file.encodeToString(
                 AppConfig.serializer(),
                 AppConfig(paths = AppPaths(root = directory.toString()), tmdbConfig = TmdbConfig(apiKey = "key")),
             ),
         )
-        configuration = ConfigurationService(json, configPath)
+        configuration = ConfigurationService(AppJson.file, configPath)
     }
 
     @AfterTest
@@ -134,10 +130,10 @@ class HomeControllerTest {
         val popular = PopularTmdbService(
             fetchPopular = { media, language -> fetch(media, language) },
             repository = TmdbPopularCacheRepository(sql),
-            json = json,
+            json = AppJson.cache,
         )
         val tmdbService = TmdbService(
-            client = TmdbClient(httpClient, json),
+            client = TmdbClient(httpClient, AppJson.network),
             configuration = configuration,
             languageProvider = { Language.RU },
         )
