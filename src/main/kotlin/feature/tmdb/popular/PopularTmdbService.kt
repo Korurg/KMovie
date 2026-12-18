@@ -5,6 +5,9 @@ import com.github.korurg.database.domain.POPULAR_TTL_MILLIS
 import com.github.korurg.database.domain.TmdbPopularCacheRecord
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
+import com.github.korurg.feature.tmdb.exception.TmdbApiException
+import com.github.korurg.feature.tmdb.exception.TmdbAuthException
+import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
@@ -55,10 +58,21 @@ class PopularTmdbService(
                 decode(cached.payload)?.let { return@withContext it }
             }
             val fetched = runCatchingCancellable { fetchPopular(media, language) }.getOrElse { error ->
-                logger.warn(error) { "tmdb: cannot refresh the ${media.apiValue} popular list" }
+                if (
+                    error is TmdbUnreachableException ||
+                    error is TmdbAuthException ||
+                    error is TmdbApiException
+                ) {
+                    logger.warn(error) { "tmdb: cannot refresh the ${media.apiValue} popular list" }
+                } else {
+                    logger.error(error) { "tmdb: cannot refresh the ${media.apiValue} popular list" }
+                }
                 // Stale data beats no data: the rail stays populated while TMDB is down.
                 val stale = cached?.let { decode(it.payload) }
-                if (stale != null) return@withContext stale
+                if (stale != null) {
+                    logger.warn { "tmdb: using the stale popular list for ${media.apiValue}" }
+                    return@withContext stale
+                }
                 throw error
             }
             return@withContext persist(media, language, fetched)
@@ -69,7 +83,7 @@ class PopularTmdbService(
 
     private fun persist(media: MediaType, language: Language, titles: List<TmdbTitle>): List<TmdbTitle> {
         val payload = runCatching { json.encodeToString(titlesSerializer, titles) }
-            .onFailure { logger.warn(it) { "tmdb: cannot serialize the popular list" } }
+            .onFailure { logger.error(it) { "tmdb: cannot serialize the popular list" } }
             .getOrNull() ?: return titles
         repository.save(media, language, payload, System.currentTimeMillis())
         return titles
@@ -77,7 +91,7 @@ class PopularTmdbService(
 
     private fun decode(payload: String): List<TmdbTitle>? =
         runCatching { json.decodeFromString(titlesSerializer, payload) }
-            .onFailure { logger.warn(it) { "tmdb: cannot read the cached popular list" } }
+            .onFailure { logger.error(it) { "tmdb: cannot read the cached popular list" } }
             .getOrNull()
 
     private fun isFresh(cached: TmdbPopularCacheRecord): Boolean =

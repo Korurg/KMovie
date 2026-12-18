@@ -144,41 +144,71 @@ class TmdbClient(
             throw mapRequestFailure(error, request.path)
         }
         return runCatching { json.decodeFromString(request.deserializer, body) }.getOrElse { error ->
-            logger.warn(error) { "tmdb: cannot parse ${request.path}" }
+            logger.error(error) { "tmdb: cannot parse ${request.path}" }
             throw TmdbUnreachableException("unexpected response", error)
         }
     }
 
-    private suspend fun mapRequestFailure(error: Throwable, path: String): Throwable = when (error) {
-        is ClientRequestException -> {
-            if (error.response.status == HttpStatusCode.Unauthorized) {
-                TmdbAuthException(error)
-            } else {
-                TmdbApiException(error.response.status.value, describe(error.response.bodyAsText()), error)
-            }
+    private suspend fun mapRequestFailure(error: Throwable, path: String): Throwable {
+        // Ktor exceptions carry the full request URL in their message, and a v3 key
+        // travels in the `api_key` query parameter: only a stack trace without the
+        // original message is kept as the cause.
+        val cause = RuntimeException("${error::class.simpleName} on $path", null).apply {
+            stackTrace = error.stackTrace
         }
+        return when (error) {
+            is ClientRequestException -> {
+                val status = error.response.status
+                if (status == HttpStatusCode.Unauthorized) {
+                    logger.warn { "tmdb: key rejected for $path" }
+                    TmdbAuthException(cause)
+                } else {
+                    logger.warn { "tmdb: request to $path rejected with ${status.value}" }
+                    TmdbApiException(status.value, describe(error.response.bodyAsText()), cause)
+                }
+            }
 
-        is ServerResponseException ->
-            TmdbApiException(error.response.status.value, describe(error.response.bodyAsText()), error)
+            is ServerResponseException -> {
+                val status = error.response.status
+                logger.warn { "tmdb: server answered ${status.value} for $path" }
+                TmdbApiException(status.value, describe(error.response.bodyAsText()), cause)
+            }
 
-        is HttpRequestTimeoutException -> TmdbUnreachableException(error.message ?: "timeout", error)
+            is HttpRequestTimeoutException -> {
+                logger.warn { "tmdb: request to $path timed out" }
+                TmdbUnreachableException("timeout", cause)
+            }
 
-        is ConnectTimeoutException -> TmdbUnreachableException(error.message ?: "connect timeout", error)
+            is ConnectTimeoutException -> {
+                logger.warn { "tmdb: connection timed out for $path" }
+                TmdbUnreachableException("connect timeout", cause)
+            }
 
-        is SocketTimeoutException -> TmdbUnreachableException(error.message ?: "socket timeout", error)
+            is SocketTimeoutException -> {
+                logger.warn { "tmdb: socket timed out for $path" }
+                TmdbUnreachableException("socket timeout", cause)
+            }
 
-        is IOException -> TmdbUnreachableException(error.message ?: error::class.simpleName, error)
+            is IOException -> {
+                val detail = error::class.simpleName ?: "network error"
+                logger.warn { "tmdb: network error for $path ($detail)" }
+                TmdbUnreachableException(detail, cause)
+            }
 
-        else -> {
-            // An HTML page instead of JSON, a reset connection, a TLS failure: all of
-            // these are "TMDB did not answer" rather than "TMDB rejected the request".
-            logger.warn(error) { "tmdb: request to $path failed" }
-            TmdbUnreachableException(error.message ?: error::class.simpleName, error)
+            else -> {
+                // An HTML page instead of JSON, a reset connection, a TLS failure: all of
+                // these are "TMDB did not answer" rather than "TMDB rejected the request".
+                val detail = error::class.simpleName ?: "unexpected failure"
+                logger.warn { "tmdb: request to $path failed ($detail)" }
+                TmdbUnreachableException(detail, cause)
+            }
         }
     }
 
     private fun describe(body: String): String? =
-        runCatching { json.decodeFromString(RawError.serializer(), body).statusMessage }.getOrNull()
+        runCatching { json.decodeFromString(RawError.serializer(), body).statusMessage }
+            .onFailure { logger.debug(it) { "tmdb: cannot parse the error response" } }
+            .getOrNull()
 
     companion object {
         /** Default base URL. */

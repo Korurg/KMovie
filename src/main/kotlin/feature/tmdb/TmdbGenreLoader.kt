@@ -51,7 +51,11 @@ class TmdbGenreLoader(
 
     /** Languages that already have genres in the database. */
     fun loadedLanguages(): Set<Language> = Language.ALL
-        .filter { repository.genreCount(it) > 0 }
+        .filter { language ->
+            runCatching { repository.genreCount(language) }
+                .onFailure { logger.error(it) { "database: cannot count genres for ${language.storageCode}" } }
+                .getOrDefault(0) > 0
+        }
         .toSet()
 
     /** `true` when every supported language is stored. */
@@ -81,17 +85,34 @@ class TmdbGenreLoader(
         if (!service.available) return@withContext false
         _loading.value = true
         _error.value = null
+        logger.debug { "tmdb: refreshing genres (force=$force)" }
         try {
             for (language in Language.ALL) {
-                if (force || repository.genreCount(language) == 0) {
+                val stored = runCatching { repository.genreCount(language) }
+                    .onFailure { logger.error(it) { "database: cannot count genres for ${language.storageCode}" } }
+                    .getOrDefault(0)
+                if (force || stored == 0) {
                     val rows = runCatchingCancellable { service.genreNamesByMedia(language) }
                         .onFailure { logger.warn(it) { "tmdb: cannot load ${language.storageCode} genres" } }
                         .getOrNull()
-                    if (rows != null) repository.replaceGenres(language, rows.toGenreRows())
+                    if (rows != null) {
+                        logger.debug {
+                            "tmdb: loaded ${rows.values.sumOf { it.size }} genres for ${language.storageCode}"
+                        }
+                        runCatching { repository.replaceGenres(language, rows.toGenreRows()) }
+                            .onFailure {
+                                logger.error(it) { "database: cannot save genres for ${language.storageCode}" }
+                            }
+                    }
                 }
             }
             val complete = isComplete()
-            if (!complete) _error.value = "tmdbGenresFailed"
+            if (complete) {
+                logger.info { "tmdb: genre catalog is complete" }
+            } else {
+                _error.value = "tmdbGenresFailed"
+                logger.debug { "tmdb: genre catalog is still incomplete" }
+            }
             complete
         } finally {
             _loading.value = false
@@ -100,10 +121,14 @@ class TmdbGenreLoader(
 
     /** Stored genre names of [language], keyed by TMDB genre id. */
     fun genreNames(language: Language): Map<Int, String> {
-        val direct = repository.genres(language)
+        val direct = readGenres(language)
         if (direct.isNotEmpty()) return direct
-        return repository.genres(Language.FALLBACK)
+        return readGenres(Language.FALLBACK)
     }
+
+    private fun readGenres(language: Language): Map<Int, String> = runCatching { repository.genres(language) }
+        .onFailure { logger.error(it) { "database: cannot read genres for ${language.storageCode}" } }
+        .getOrDefault(emptyMap())
 }
 
 private fun Map<MediaType, List<TmdbGenre>>.toGenreRows(): List<GenreRow> = flatMap { (media, genres) ->

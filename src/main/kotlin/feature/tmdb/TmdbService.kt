@@ -12,9 +12,12 @@ import com.github.korurg.feature.tmdb.exception.TmdbAuthException
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Direct access to TMDB: search, popular lists, details, genres and the connection
@@ -46,14 +49,26 @@ class TmdbService(
      */
     suspend fun checkConnection(): TmdbStatus {
         if (!available) {
+            logger.debug { "tmdb: connection check skipped, the integration is not configured" }
             _status.value = TmdbStatus.Unknown
             return TmdbStatus.Unknown
         }
         _status.value = TmdbStatus.Checking
         val result = when (val probe = client.probe(apiKey())) {
-            TmdbProbe.Connected -> TmdbStatus.Ok
-            TmdbProbe.Unauthorized -> TmdbStatus.Unauthorized
-            is TmdbProbe.Unreachable -> TmdbStatus.Unreachable(probe.detail)
+            TmdbProbe.Connected -> {
+                logger.info { "tmdb: connection check succeeded" }
+                TmdbStatus.Ok
+            }
+
+            TmdbProbe.Unauthorized -> {
+                logger.warn { "tmdb: connection check failed: the key was rejected" }
+                TmdbStatus.Unauthorized
+            }
+
+            is TmdbProbe.Unreachable -> {
+                logger.warn { "tmdb: connection check failed: ${probe.detail.orEmpty()}" }
+                TmdbStatus.Unreachable(probe.detail)
+            }
         }
         _status.value = result
         return result
