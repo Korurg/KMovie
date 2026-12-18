@@ -22,10 +22,13 @@ import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.tmdb.ReleaseQuery
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.torrserver.client.TorrServerClient
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Loads a title card and renders it.
@@ -112,9 +115,12 @@ private fun TitleAudioPickerHost(
         picker = audioPicker,
         onRatingChange = { option, rating ->
             val updated = withContext(ioDispatcher) {
-                runCatching { audioService.rate(option, rating) }.getOrNull()
+                runCatching { audioService.rate(option, rating) }
+                    .onFailure { logger.error(it) { "audio: cannot save the audio rating" } }
                 val result = callbacks.currentAudioResult ?: return@withContext emptyList()
-                runCatching { audioService.optionsFor(result) }.getOrDefault(emptyList())
+                runCatching { audioService.optionsFor(result) }
+                    .onFailure { logger.error(it) { "audio: cannot read the audio options" } }
+                    .getOrDefault(emptyList())
             }
             state.rankingRevision++
             updated

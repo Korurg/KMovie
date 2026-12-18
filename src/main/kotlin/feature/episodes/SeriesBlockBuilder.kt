@@ -14,9 +14,12 @@ import com.github.korurg.feature.episodes.domain.TitleEpisodes
 import com.github.korurg.feature.tmdb.domain.TmdbSeason
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.torrent.TorrentFile
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * The series block of a title: seasons from the catalog merged with what the torrents
@@ -60,12 +63,18 @@ class SeriesBlockBuilder(
         filesByHash: Map<String, List<TorrentFile>>,
         language: Language,
     ): SeriesBlockData {
-        val rows = runCatching { episodes.episodesOf(titleId) }.getOrDefault(emptyList())
-        val mappings = runCatching { episodes.fileMappings(filesByHash.keys) }.getOrDefault(emptyMap())
+        val rows = runCatching { episodes.episodesOf(titleId) }
+            .onFailure { logger.error(it) { "database: cannot read episodes of title $titleId" } }
+            .getOrDefault(emptyList())
+        val mappings = runCatching { episodes.fileMappings(filesByHash.keys) }
+            .onFailure { logger.error(it) { "database: cannot read episode file mappings" } }
+            .getOrDefault(emptyMap())
         val progressByEpisode = runCatching {
             progress.byEpisodes(rows.map { it.id })
-        }.getOrDefault(emptyMap())
+        }.onFailure { logger.error(it) { "database: cannot read watch progress of title $titleId" } }
+            .getOrDefault(emptyMap())
         val texts = runCatching { episodes.texts(rows.map { it.id }, language) }
+            .onFailure { logger.error(it) { "database: cannot read episode texts of title $titleId" } }
             .getOrDefault(emptyMap())
         return SeriesBlockData(rows, catalog, mappings, filesByHash, progressByEpisode, texts)
     }

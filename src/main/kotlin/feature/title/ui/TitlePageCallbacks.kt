@@ -4,10 +4,14 @@ import com.github.korurg.feature.audio.ui.AudioPicker
 import com.github.korurg.feature.episodes.domain.EpisodeRow
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.playback.domain.PlaybackRequest
+import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.torrent.TorrentFile
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+private val logger = KotlinLogging.logger {}
 
 /** Turns title page events into state changes and service calls. */
 class TitlePageCallbacks(
@@ -44,6 +48,12 @@ class TitlePageCallbacks(
             } else {
                 runCatchingCancellable {
                     cardServices.torrServer.status(hash)?.files?.firstOrNull { it.path == path }
+                }.onFailure { error ->
+                    if (error is TorrServerUnavailableException) {
+                        logger.debug(error) { "torrserver: cannot resolve the episode file" }
+                    } else {
+                        logger.error(error) { "torrserver: cannot resolve the episode file" }
+                    }
                 }.getOrNull() ?: TorrentFile(0, path)
             }
             playServices.playService.play(

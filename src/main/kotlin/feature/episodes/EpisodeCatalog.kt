@@ -41,7 +41,9 @@ class EpisodeCatalog(
         files: List<TorrentFile>,
         continued: EpisodeRef?,
     ): TorrentFile? = withContext(ioDispatcher) {
-        runCatchingCancellable { torrentEpisodes.startFile(titleId, torrentHash, files, continued) }.getOrNull()
+        runCatchingCancellable { torrentEpisodes.startFile(titleId, torrentHash, files, continued) }
+            .onFailure { logger.error(it) { "episodes: cannot pick the start file for title $titleId" } }
+            .getOrNull()
     }
 
     /**
@@ -59,6 +61,9 @@ class EpisodeCatalog(
     ): TitleEpisodes = withContext(ioDispatcher) {
         filesByHash.forEach { (hash, files) ->
             runCatchingCancellable { torrentEpisodes.mapFiles(titleId, hash, files) }
+                .onFailure {
+                    logger.error(it) { "database: cannot map files of torrent for title $titleId" }
+                }
         }
         torrentEpisodes.seriesBlock(
             titleId = titleId,
@@ -85,8 +90,11 @@ class EpisodeCatalog(
         if (seasons.isEmpty()) return@withContext
         val language = language()
 
-        val stored = runCatchingCancellable { episodes.episodesOf(titleId) }.getOrDefault(emptyList())
+        val stored = runCatchingCancellable { episodes.episodesOf(titleId) }
+            .onFailure { logger.error(it) { "database: cannot read episodes of title $titleId" } }
+            .getOrDefault(emptyList())
         val described = runCatchingCancellable { episodes.texts(stored.map { it.id }, language) }
+            .onFailure { logger.error(it) { "database: cannot read episode texts of title $titleId" } }
             .getOrDefault(emptyMap())
         val bySeason = stored.groupBy { it.seasonNumber }
 
@@ -103,25 +111,34 @@ class EpisodeCatalog(
                 .getOrDefault(emptyList())
             if (fetched.isEmpty()) return@forEach
 
-            val saved = episodes.saveEpisodes(
-                titleId = titleId,
-                refs = fetched.map {
-                    EpisodeKey(season = it.seasonNumber, episode = it.episodeNumber)
-                },
-            ).associateBy { it.episodeNumber }
+            val saved = runCatching {
+                episodes.saveEpisodes(
+                    titleId = titleId,
+                    refs = fetched.map {
+                        EpisodeKey(season = it.seasonNumber, episode = it.episodeNumber)
+                    },
+                )
+            }.onFailure { logger.error(it) { "database: cannot save episode rows for title $titleId" } }
+                .getOrNull()
+                ?.associateBy { it.episodeNumber }
+                ?: return@forEach
             fetched.forEach { episode ->
                 val row = saved[episode.episodeNumber] ?: return@forEach
-                episodes.saveText(
-                    EpisodeTextUpdate(
-                        episodeId = row.id,
-                        language = language,
-                        name = episode.name,
-                        overview = episode.overview,
-                        airDate = episode.airDate,
-                        runtimeMinutes = episode.runtimeMinutes,
-                        stillPath = episode.stillPath,
-                    ),
-                )
+                runCatching {
+                    episodes.saveText(
+                        EpisodeTextUpdate(
+                            episodeId = row.id,
+                            language = language,
+                            name = episode.name,
+                            overview = episode.overview,
+                            airDate = episode.airDate,
+                            runtimeMinutes = episode.runtimeMinutes,
+                            stillPath = episode.stillPath,
+                        ),
+                    )
+                }.onFailure {
+                    logger.error(it) { "database: cannot save episode text for title $titleId" }
+                }
             }
         }
     }
