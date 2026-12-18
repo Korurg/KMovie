@@ -4,8 +4,6 @@ import com.github.korurg.feature.docker.domain.ContainerSnapshot
 import com.github.korurg.feature.docker.domain.ContainerSpec
 import com.github.korurg.feature.docker.domain.DockerProblem
 import com.github.korurg.feature.docker.domain.ExecResult
-import com.github.korurg.feature.docker.domain.MountPoint
-import com.github.korurg.feature.docker.domain.PortBinding
 import com.github.korurg.feature.docker.exception.DockerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -17,11 +15,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -42,10 +35,12 @@ internal const val PROCESS_EXIT_TIMEOUT_SECONDS = 5L
  * labels that mark a container as ours are supplied by the caller, never here.
  */
 class DockerCli(
-    private val json: Json,
+    json: Json,
     internal val dockerBinary: String = "docker",
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    private val inspectParser = DockerInspectParser(json)
+
     /** Checks that the CLI exists and the daemon answers. */
     suspend fun available(): Boolean = runCatchingCancellable {
         exec(listOf(dockerBinary, "version", "--format", "{{.Server.Version}}")).exitCode == 0
@@ -119,55 +114,7 @@ class DockerCli(
             logger.debug { "docker: inspect $name exited with code ${result.exitCode}" }
             return null
         }
-        val parsed = runCatching {
-            (json.parseToJsonElement(result.output) as? JsonArray)?.firstOrNull()?.jsonObject
-        }.onFailure { logger.error(it) { "docker: cannot parse inspect output for $name" } }
-        val root = parsed.getOrNull() ?: run {
-            if (parsed.isSuccess) logger.error { "docker: unexpected inspect output for $name" }
-            return null
-        }
-
-        val config = root["Config"] as? JsonObject
-        val state = root["State"] as? JsonObject
-        val hostConfig = root["HostConfig"] as? JsonObject
-        val labels = (config?.get("Labels") as? JsonObject)
-            ?.mapValues { it.value.jsonPrimitive.content }
-            .orEmpty()
-        return ContainerSnapshot(
-            id = root["Id"]?.jsonPrimitive?.content.orEmpty(),
-            image = config?.get("Image")?.jsonPrimitive?.content.orEmpty(),
-            running = (state?.get("Running")?.jsonPrimitive?.booleanOrNull) == true,
-            status = state?.get("Status")?.jsonPrimitive?.content.orEmpty(),
-            mountPoints = (root["Mounts"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-                .mapNotNull { mount ->
-                    val source = mount["Source"]?.jsonPrimitive?.content ?: return@mapNotNull null
-                    val destination = mount["Destination"]?.jsonPrimitive?.content ?: return@mapNotNull null
-                    MountPoint(source, destination)
-                },
-            portBindings = (hostConfig?.get("PortBindings") as? JsonObject)
-                ?.mapNotNull { (containerPort, value) ->
-                    val binding = (value as? JsonArray)?.firstOrNull()?.jsonObject ?: return@mapNotNull null
-                    val hostPort = binding["HostPort"]?.jsonPrimitive?.content?.toIntOrNull() ?: return@mapNotNull null
-                    val port = containerPort.substringBefore('/').toIntOrNull() ?: return@mapNotNull null
-                    PortBinding(
-                        hostPort = hostPort,
-                        containerPort = port,
-                        hostIp = binding["HostIp"]?.jsonPrimitive?.content.orEmpty(),
-                    )
-                }
-                .orEmpty(),
-            labels = labels,
-            networks = ((root["NetworkSettings"] as? JsonObject)?.get("Networks") as? JsonObject)
-                ?.keys?.toList().orEmpty(),
-            environment = (config?.get("Env") as? JsonArray)
-                ?.mapNotNull { it.jsonPrimitive.content }
-                ?.mapNotNull { entry ->
-                    val separator = entry.indexOf('=')
-                    if (separator <= 0) null else entry.substring(0, separator) to entry.substring(separator + 1)
-                }
-                ?.toMap()
-                .orEmpty(),
-        )
+        return inspectParser.parse(result.output, name)
     }
 
     internal suspend fun exec(command: List<String>, timeoutSeconds: Long = 60): ExecResult =
