@@ -57,7 +57,7 @@ jobs:
 
       - name: Run checks
         if: steps.changes.outputs.has_changes == 'true'
-        run: ./gradlew compileKotlin test ktlintCheck detektMain detektTest
+        run: ./gradlew check
 
       - name: Build uber JAR
         if: steps.changes.outputs.has_changes == 'true'
