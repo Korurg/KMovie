@@ -11,6 +11,9 @@ import com.github.korurg.feature.torrserver.domain.AddTorrentResult
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.pickVideo
+import io.github.oshai.kotlinlogging.KotlinLogging
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Adds a release the user picked to the library.
@@ -81,6 +84,6 @@ class LibraryService(
                     voteAverage = details.voteAverage,
                 ),
             )
-        }
+        }.onFailure { logger.error(it) { "database: cannot save title details" } }
     }
 }

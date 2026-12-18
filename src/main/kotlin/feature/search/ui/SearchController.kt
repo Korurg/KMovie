@@ -11,10 +11,13 @@ import com.github.korurg.feature.title.ui.SearchSource
 import com.github.korurg.feature.title.ui.TmdbState
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.ui.MessageKey
-import kotlinx.coroutines.CancellationException
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+
+private val logger = KotlinLogging.logger {}
 
 internal const val MIN_QUERY_LENGTH = 3
 
@@ -78,31 +81,46 @@ class SearchController(
         state.appliedQuery = debouncedQuery
         state.loading = true
         state.error = null
-        try {
-            val response = service.search(
+        logger.debug { "jackett: search started for \"$debouncedQuery\"" }
+        val outcome = runCatchingCancellable {
+            service.search(
                 query = debouncedQuery,
                 filters = SearchFilters(state.category, state.voice, state.quality, state.season),
                 sort = state.sort,
                 descending = state.descending,
                 generation = state.refreshGeneration,
             )
-            if (recommender != null && profile != null) {
-                val ranking = recommender.rank(response.items, state.sort, state.descending, profile)
-                state.response = response.copy(items = ranking.ordered)
-                state.evaluations = ranking.evaluations
-                state.bestKey = ranking.bestKey
-            } else {
-                state.response = response
+        }
+        try {
+            outcome.onSuccess { response ->
+                logger.debug { "jackett: search returned ${response.items.size} results" }
+                if (recommender != null && profile != null) {
+                    val ranking = recommender.rank(response.items, state.sort, state.descending, profile)
+                    state.response = response.copy(items = ranking.ordered)
+                    state.evaluations = ranking.evaluations
+                    state.bestKey = ranking.bestKey
+                } else {
+                    state.response = response
+                }
+                state.searched = true
+            }.onFailure { error ->
+                when (error) {
+                    is JackettNotConfiguredException -> {
+                        logger.warn(error) { "jackett: search is not configured" }
+                        state.error = MessageKey.SEARCH_CONFIGURE_JACKETT
+                    }
+
+                    is JackettAllUnavailableException -> {
+                        logger.warn(error) { "jackett: no connection is available for the search" }
+                        state.error = MessageKey.SEARCH_JACKETT_UNAVAILABLE
+                    }
+
+                    else -> {
+                        logger.error(error) { "jackett: search failed unexpectedly" }
+                        state.error = MessageKey.SEARCH_FAILED
+                    }
+                }
             }
-            state.searched = true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: JackettNotConfiguredException) {
-            state.error = MessageKey.SEARCH_CONFIGURE_JACKETT
-        } catch (_: JackettAllUnavailableException) {
-            state.error = MessageKey.SEARCH_JACKETT_UNAVAILABLE
-        } catch (_: Exception) {
-            state.error = MessageKey.SEARCH_FAILED
         } finally {
             state.loading = false
         }
@@ -128,15 +146,22 @@ class SearchController(
         delay(500.milliseconds)
         tmdbState.searching = true
         tmdbState.searchError = null
+        logger.debug { "tmdb: loading suggestions for \"$query\"" }
+        val outcome = runCatchingCancellable { tmdbService?.search(query).orEmpty() }
         try {
-            tmdbState.suggestions = tmdbService?.search(query).orEmpty()
-            tmdbState.appliedQuery = query
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: TmdbUnreachableException) {
-            tmdbState.searchError = MessageKey.TMDB_UNREACHABLE
-        } catch (_: Exception) {
-            tmdbState.searchError = MessageKey.TMDB_SEARCH_FAILED
+            outcome.onSuccess { suggestions ->
+                tmdbState.suggestions = suggestions
+                tmdbState.appliedQuery = query
+                logger.debug { "tmdb: suggestions returned ${suggestions.size} titles" }
+            }.onFailure { error ->
+                if (error is TmdbUnreachableException) {
+                    logger.warn(error) { "tmdb: cannot load suggestions" }
+                    tmdbState.searchError = MessageKey.TMDB_UNREACHABLE
+                } else {
+                    logger.error(error) { "tmdb: suggestion search failed unexpectedly" }
+                    tmdbState.searchError = MessageKey.TMDB_SEARCH_FAILED
+                }
+            }
         } finally {
             tmdbState.searching = false
         }

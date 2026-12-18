@@ -6,11 +6,14 @@ import com.github.korurg.feature.tmdb.TmdbGenreLoader
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
 import com.github.korurg.feature.tmdb.popular.PopularTmdbService
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.ui.MessageKey
-import kotlinx.coroutines.CancellationException
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.atomic.AtomicLong
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * The home screen's data pipelines, apart from its layout.
@@ -53,27 +56,34 @@ class HomeController(
         if (!tmdbAvailable) return
         val generation = popularGeneration.incrementAndGet()
         tmdbState.popularLoading = true
-        try {
+        val outcome = runCatchingCancellable {
             if (tmdbState.popularLanguage != language) {
                 // A failed switch must not leave the previous language's rails on screen.
                 tmdbState.popularMovies = emptyList()
                 tmdbState.popularSeries = emptyList()
             }
-            val movies = popularService.popular(MediaType.MOVIE, language)
-            val series = popularService.popular(MediaType.TV, language)
-            if (generation != popularGeneration.get()) return
-            tmdbState.popularMovies = movies
-            tmdbState.popularSeries = series
-            tmdbState.popularLanguage = language
-            // Kept on failure until the retry succeeds: the error stays readable while
-            // the background retry is in flight instead of flickering away.
-            tmdbState.popularError = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: TmdbUnreachableException) {
-            if (generation == popularGeneration.get()) tmdbState.popularError = MessageKey.TMDB_UNREACHABLE
-        } catch (_: Exception) {
-            if (generation == popularGeneration.get()) tmdbState.popularError = MessageKey.TMDB_POPULAR_FAILED
+            popularService.popular(MediaType.MOVIE, language) to
+                popularService.popular(MediaType.TV, language)
+        }
+        try {
+            outcome.onSuccess { (movies, series) ->
+                if (generation != popularGeneration.get()) return@onSuccess
+                tmdbState.popularMovies = movies
+                tmdbState.popularSeries = series
+                tmdbState.popularLanguage = language
+                // Kept on failure until the retry succeeds: the error stays readable while
+                // the background retry is in flight instead of flickering away.
+                tmdbState.popularError = null
+            }.onFailure { error ->
+                val current = generation == popularGeneration.get()
+                if (error is TmdbUnreachableException) {
+                    logger.warn(error) { "tmdb: cannot load the popular rails" }
+                    if (current) tmdbState.popularError = MessageKey.TMDB_UNREACHABLE
+                } else {
+                    logger.error(error) { "tmdb: popular load failed unexpectedly" }
+                    if (current) tmdbState.popularError = MessageKey.TMDB_POPULAR_FAILED
+                }
+            }
         } finally {
             if (generation == popularGeneration.get()) tmdbState.popularLoading = false
         }
