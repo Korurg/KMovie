@@ -17,6 +17,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.FileTime
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 private val logger = KotlinLogging.logger {}
 
@@ -44,6 +45,9 @@ class TmdbPosterCache(
 
     /** One lock per cached file, so parallel requests for it download once. */
     private val locks = ConcurrentHashMap<String, Mutex>()
+
+    /** Throttles download failures: a broken network logs one warning, not one per poster. */
+    private val downloadFailing = AtomicBoolean(false)
 
     /**
      * Local file for [imagePath] at [size], downloading it when missing or stale.
@@ -84,14 +88,28 @@ class TmdbPosterCache(
     /** A fresh file, touched so eviction treats it as recently used. */
     private fun recentlyUsed(path: Path): Path? {
         if (!Files.isRegularFile(path)) return null
-        val lastModified = runCatching { Files.getLastModifiedTime(path).toMillis() }.getOrDefault(0L)
+        val lastModified = runCatching { Files.getLastModifiedTime(path).toMillis() }
+            .onFailure { logger.debug(it) { "tmdb: cannot read poster timestamp ${path.fileName}" } }
+            .getOrDefault(0L)
         if (!PosterCacheRules.isFresh(System.currentTimeMillis() - lastModified)) return null
         runCatching { Files.setLastModifiedTime(path, FileTime.fromMillis(System.currentTimeMillis())) }
+            .onFailure { logger.debug(it) { "tmdb: cannot touch poster ${path.fileName}" } }
         return path
     }
 
     private suspend fun download(url: String): ByteArray? = runCatchingCancellable { client.get(url).bodyAsBytes() }
-        .onFailure { logger.warn(it) { "tmdb: cannot download poster $url" } }
+        .onSuccess {
+            if (downloadFailing.compareAndSet(true, false)) {
+                logger.info { "tmdb: poster downloads recovered" }
+            }
+        }
+        .onFailure { error ->
+            if (downloadFailing.compareAndSet(false, true)) {
+                logger.warn(error) { "tmdb: cannot download poster $url" }
+            } else {
+                logger.debug(error) { "tmdb: poster download still failing" }
+            }
+        }
         .getOrNull()
 
     private fun store(target: Path, bytes: ByteArray): Path? {
@@ -106,7 +124,7 @@ class TmdbPosterCache(
             evictIfOverBudget(target)
             target
         }.onFailure { error ->
-            logger.warn(error) { "tmdb: cannot store poster ${target.fileName}" }
+            logger.error(error) { "tmdb: cannot store poster ${target.fileName}" }
         }.getOrNull()
     }
 
@@ -116,7 +134,7 @@ class TmdbPosterCache(
         // Never delete what was just written, even if it alone exceeds the budget.
         excess.filter { it.path != justWritten }.forEach { entry ->
             runCatching { Files.deleteIfExists(entry.path) }
-                .onFailure { logger.warn(it) { "tmdb: cannot delete cached poster ${entry.path}" } }
+                .onFailure { logger.error(it) { "tmdb: cannot delete cached poster ${entry.path}" } }
         }
     }
 
@@ -129,13 +147,17 @@ class TmdbPosterCache(
                     .map { path ->
                         PosterCacheEntry(
                             path = path,
-                            sizeBytes = runCatching { Files.size(path) }.getOrDefault(0L),
-                            lastUsedAt = runCatching { Files.getLastModifiedTime(path).toMillis() }.getOrDefault(0L),
+                            sizeBytes = runCatching { Files.size(path) }
+                                .onFailure { logger.debug(it) { "tmdb: cannot read poster size $path" } }
+                                .getOrDefault(0L),
+                            lastUsedAt = runCatching { Files.getLastModifiedTime(path).toMillis() }
+                                .onFailure { logger.debug(it) { "tmdb: cannot read poster timestamp $path" } }
+                                .getOrDefault(0L),
                         )
                     }
                     .toList()
             }
-        }.onFailure { logger.warn(it) { "tmdb: cannot list the poster cache" } }
+        }.onFailure { logger.error(it) { "tmdb: cannot list the poster cache" } }
             .getOrDefault(emptyList())
     }
 
@@ -151,7 +173,10 @@ class TmdbPosterCache(
 
     /** Empties the cache; used by the settings screen. Blocking, off the UI thread. */
     fun clear(): PosterCacheStats {
-        entries().forEach { entry -> runCatching { Files.deleteIfExists(entry.path) } }
+        entries().forEach { entry ->
+            runCatching { Files.deleteIfExists(entry.path) }
+                .onFailure { logger.error(it) { "tmdb: cannot delete cached poster ${entry.path}" } }
+        }
         return stats()
     }
 }
