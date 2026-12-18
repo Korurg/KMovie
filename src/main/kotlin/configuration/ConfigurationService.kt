@@ -94,8 +94,10 @@ class ConfigurationService(
         val needsRewrite = runCatching {
             json.parseToJsonElement(text) !=
                 json.parseToJsonElement(json.encodeToString(AppConfig.serializer(), loaded))
-        }.getOrDefault(false)
+        }.onFailure { logger.error(it) { "configuration: cannot compare $path with the current schema" } }
+            .getOrDefault(false)
         unknownFields = runCatching { unknownOf(json.parseToJsonElement(text).jsonObject, loaded) }
+            .onFailure { logger.error(it) { "configuration: cannot read unknown fields of $path" } }
             .getOrDefault(JsonObject(emptyMap()))
         return if (needsRewrite) persist(path, loaded) else loaded.also { appConfig = it }
     }
@@ -130,6 +132,7 @@ class ConfigurationService(
         } catch (e: IOException) {
             logger.error(e) { "configuration: cannot write $path" }
             runCatching { Files.deleteIfExists(temp) }
+                .onFailure { deleteError -> logger.error(deleteError) { "configuration: cannot delete $temp" } }
             return this.appConfig
         }
         this.appConfig = appConfig
@@ -166,7 +169,7 @@ class ConfigurationService(
                 path,
                 setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
             )
-        }
+        }.onFailure { logger.error(it) { "configuration: cannot restrict permissions of $path" } }
     }
 
     companion object {

@@ -38,6 +38,7 @@ private val logger = KotlinLogging.logger {}
 fun main(args: Array<String>) {
     val logging = LoggingService(LoggingService.logsDirFor(ConfigurationService.defaultConfigPath()))
     logging.configure(LogLevel.INFO)
+    installUncaughtExceptionHandler()
     startKoin {
         modules(
             loggingModule(logging),
@@ -77,9 +78,7 @@ fun main(args: Array<String>) {
         Thread({ playback.terminate() }, "kmovie-vlc-shutdown"),
     )
     Runtime.getRuntime().addShutdownHook(
-        Thread({
-            runBlocking { runCatchingCancellable { jackettDocker.stopAll() } }
-        }, "kmovie-jackett-shutdown"),
+        Thread({ stopJackettContainers(jackettDocker) }, "kmovie-jackett-shutdown"),
     )
     try {
         application {
@@ -89,9 +88,22 @@ fun main(args: Array<String>) {
         playback.terminate()
         cleanup.stop()
         torrServer.shutdown()
-        runBlocking { runCatchingCancellable { jackettDocker.stopAll() } }
+        stopJackettContainers(jackettDocker)
         stopKoin()
         logger.info { "app: stopped" }
         logging.stop()
+    }
+}
+
+private fun installUncaughtExceptionHandler() {
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        logger.error(error) { "app: uncaught exception in thread ${thread.name}" }
+    }
+}
+
+private fun stopJackettContainers(jackettDocker: JackettDockerService) {
+    runBlocking {
+        runCatchingCancellable { jackettDocker.stopAll() }
+            .onFailure { logger.error(it) { "app: failed to stop Jackett containers" } }
     }
 }

@@ -52,7 +52,7 @@ private fun rawText(key: String, language: Language): String {
     return if (bundle.containsKey(key)) {
         bundle.getString(key)
     } else {
-        logger.warn { "Localized text for key=$key not found" }
+        logger.error { "Localized text for key=$key not found" }
         "{$key}"
     }
 }
@@ -63,7 +63,7 @@ internal fun fill(template: String, args: Array<out Pair<String, Any?>>): String
     args.forEach { (name, value) -> result = result.replace("{$name}", value?.toString().orEmpty()) }
     val leftover = PLACEHOLDER.find(result)?.value
     if (leftover != null) {
-        logger.warn { "Localized text still holds $leftover after substitution: $template" }
+        logger.error { "Localized text still holds $leftover after substitution: $template" }
     }
     return result
 }
