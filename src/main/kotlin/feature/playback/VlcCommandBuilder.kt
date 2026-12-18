@@ -1,8 +1,11 @@
 package com.github.korurg.feature.playback
 
 import com.github.korurg.feature.playback.domain.VlcLaunch
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.net.ServerSocket
 import java.util.UUID
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Builds the command line for one playback session.
@@ -52,6 +55,7 @@ class VlcCommandBuilder(
         /** An ephemeral port bound and released right away, just as a hint for VLC. */
         fun freePort(): Int = runCatching {
             ServerSocket(0).use { it.localPort }
-        }.getOrDefault(FALLBACK_PORT)
+        }.onFailure { logger.warn(it) { "vlc: cannot pick a free port, using $FALLBACK_PORT" } }
+            .getOrDefault(FALLBACK_PORT)
     }
 }

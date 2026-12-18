@@ -10,9 +10,12 @@ import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
 import com.github.korurg.feature.recommendation.domain.ReleaseRanking
 import com.github.korurg.feature.recommendation.domain.StudioPriority
 import com.github.korurg.shared.video.VideoQuality
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Builds the scoring profile from live settings and evaluates a result page.
@@ -34,8 +37,14 @@ class ReleaseRecommender(
         targetSeason: Int? = null,
         titleId: Long? = null,
     ): RecommendationProfile = withContext(ioDispatcher) {
-        val studios = runCatching { audio.studios() }.getOrDefault(emptyList())
-        val preferred = titleId?.let { id -> runCatching { audio.preferredForTitle(id)?.id }.getOrNull() }
+        val studios = runCatching { audio.studios() }
+            .onFailure { logger.error(it) { "database: cannot read audio studios" } }
+            .getOrDefault(emptyList())
+        val preferred = titleId?.let { id ->
+            runCatching { audio.preferredForTitle(id)?.id }
+                .onFailure { logger.error(it) { "database: cannot read the title's audio preference" } }
+                .getOrNull()
+        }
         RecommendationProfile(
             downloadSpeedMbps = configuration.appConfig.recommendationConfig.downloadSpeedMbps,
             studios = studios.map { StudioPriority(it.id, it.canonicalName, it.rating) },

@@ -27,7 +27,7 @@ internal suspend fun PlaybackService.preferredAudio(
 
 private suspend fun PlaybackService.loadPreferredStudio(titleId: Long): Long? = withContext(ioDispatcher) {
     runCatchingCancellable { hooks.audio.preferredStudioForTitle(titleId) }
-        .onFailure { logger.warn(it) { "database: cannot read dubbing preference" } }
+        .onFailure { logger.error(it) { "database: cannot read dubbing preference" } }
         .getOrNull()
 }
 
@@ -46,11 +46,14 @@ internal suspend fun PlaybackService.applyPreferredAudio(target: AudioApplyTarge
         if (streams.isNotEmpty()) {
             val match = streams.firstOrNull { stream ->
                 withContext(ioDispatcher) {
-                    runCatchingCancellable { hooks.audio.studioFor(stream) }.getOrNull() == target.studioId
+                    runCatchingCancellable { hooks.audio.studioFor(stream) }
+                        .onFailure { logger.error(it) { "database: cannot resolve the studio of a VLC stream" } }
+                        .getOrNull() == target.studioId
                 }
             }
             if (match == null) return
             if (VlcTrackSwitcher.selectAudioTrack(target.launch, match.streamIndex)) {
+                logger.debug { "vlc: switched to the preferred audio track ${match.streamIndex}" }
                 persistChoice(
                     target.request.torrentHash.lowercase(),
                     target.request.filePath,
@@ -58,6 +61,8 @@ internal suspend fun PlaybackService.applyPreferredAudio(target: AudioApplyTarge
                     target.titleId,
                     match,
                 )
+            } else {
+                logger.debug { "vlc: preferred audio track ${match.streamIndex} did not apply" }
             }
             return
         }
@@ -81,7 +86,7 @@ internal suspend fun PlaybackService.persistChoice(
         val audioIndex = session.get()?.audioStreams?.indexOf(stream)?.takeIf { it >= 0 }
         progress.saveAudioChoice(hash, filePath, fileIndex, studioId, audioIndex)
         titleId?.let { hooks.audio.rememberTitleChoice(it, studioId) }
-    }.onFailure { logger.warn(it) { "database: cannot save chosen dubbing" } }
+    }.onFailure { logger.error(it) { "database: cannot save chosen dubbing" } }
 }
 
 private const val APPLY_PREFERRED_TIMEOUT_MS = 15_000L
