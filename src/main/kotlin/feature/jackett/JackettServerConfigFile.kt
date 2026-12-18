@@ -80,8 +80,12 @@ class JackettServerConfigFile(private val json: Json) {
 
     private fun readObject(path: Path): JsonObject? {
         if (!Files.exists(path)) return null
-        val text = runCatching { Files.readString(path) }.getOrNull() ?: return null
-        return runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()
+        val text = runCatching { Files.readString(path) }
+            .onFailure { logger.warn(it) { "jackett: cannot read $path" } }
+            .getOrNull() ?: return null
+        return runCatching { json.parseToJsonElement(text) as? JsonObject }
+            .onFailure { logger.warn(it) { "jackett: cannot parse $path" } }
+            .getOrNull()
     }
 
     private fun writeAtomically(path: Path, value: JsonObject) {

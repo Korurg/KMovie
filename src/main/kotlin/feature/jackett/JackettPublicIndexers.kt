@@ -23,12 +23,16 @@ object JackettPublicIndexers {
     const val LIST_SCRIPT = "grep -l '^type:[[:space:]]*public' /app/Jackett/Definitions/*.yml " +
         "| xargs -n1 grep -H -m1 '^id:[[:space:]]*' | sed 's/.*:id:[[:space:]]*//'"
 
-    fun parseIds(output: String): List<String> = output.lineSequence()
-        .map { it.trim() }
-        .filter { idPattern.matches(it) }
-        .distinct()
-        .sorted()
-        .toList()
+    fun parseIds(output: String): List<String> {
+        val ids = output.lineSequence()
+            .map { it.trim() }
+            .filter { idPattern.matches(it) }
+            .distinct()
+            .sorted()
+            .toList()
+        logger.debug { "jackett: parsed ${ids.size} public indexer ids" }
+        return ids
+    }
 
     /** Writes `[]` for each id that has no config file yet; returns how many were created. */
     fun seed(indexersDir: Path, ids: List<String>): Int {

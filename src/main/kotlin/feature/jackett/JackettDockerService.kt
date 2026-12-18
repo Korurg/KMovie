@@ -5,13 +5,22 @@ import com.github.korurg.configuration.model.DockerJackettConnection
 import com.github.korurg.configuration.model.JackettConnection
 import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.feature.docker.DockerCli
+import com.github.korurg.feature.docker.exception.DockerCommandException
+import com.github.korurg.feature.docker.exception.DockerUnavailableException
 import com.github.korurg.feature.docker.removeNetwork
 import com.github.korurg.feature.jackett.domain.JackettConnectionState
 import com.github.korurg.feature.jackett.domain.JackettContainers
 import com.github.korurg.feature.jackett.domain.JackettIndexerInfo
 import com.github.korurg.feature.jackett.domain.PreparedJackett
+import com.github.korurg.feature.jackett.exception.JackettAllUnavailableException
+import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.ServerResponseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 internal val logger = KotlinLogging.logger {}
@@ -58,12 +68,10 @@ class JackettDockerService(
     /** Starts the first-priority Docker connection on application startup when it is the top entry. */
     fun startInBackground() {
         val first = startupDockerConnection(configuration.appConfig.jackettConfig) ?: return
+        logger.debug { "jackett ${first.id}: preparing the first connection on startup" }
         scope.launch {
-            runCatchingCancellable { prepare(first) }.onFailure { error ->
-                if (error !is CancellationException) {
-                    logger.warn(error) { "jackett ${first.id}: startup failed" }
-                }
-            }
+            // prepare logs and publishes a failure itself.
+            runCatchingCancellable { prepare(first) }
         }
     }
 
@@ -87,7 +95,20 @@ class JackettDockerService(
         when (connection) {
             is RemoteJackettInstance -> {
                 publish(connection.id, JackettConnectionState.Preparing("jackettConnecting", null))
-                val ok = runCatchingCancellable { probeRemote(connection) }.getOrDefault(false)
+                val ok = runCatchingCancellable { probeRemote(connection) }
+                    .onFailure { error ->
+                        if (error.isExpectedJackettFailure()) {
+                            logger.warn(error) { "jackett ${connection.id}: remote check failed" }
+                        } else {
+                            logger.error(error) { "jackett ${connection.id}: remote check failed unexpectedly" }
+                        }
+                    }
+                    .getOrDefault(false)
+                if (ok) {
+                    logger.info { "jackett ${connection.id}: remote connection is available" }
+                } else {
+                    logger.warn { "jackett ${connection.id}: remote connection is unavailable" }
+                }
                 publish(
                     connection.id,
                     if (ok) {
@@ -120,7 +141,11 @@ class JackettDockerService(
                 runCatchingCancellable { ensureRunning(connection) }
                     .onFailure { error ->
                         if (error !is CancellationException) {
-                            logger.warn(error) { "jackett ${connection.id}: cannot start" }
+                            if (error.isExpectedJackettFailure()) {
+                                logger.warn(error) { "jackett ${connection.id}: cannot start" }
+                            } else {
+                                logger.error(error) { "jackett ${connection.id}: cannot start unexpectedly" }
+                            }
                             publish(connection.id, JackettConnectionState.Failed("jackettStartFailed", error.message))
                         }
                     }
@@ -140,27 +165,38 @@ class JackettDockerService(
             delay(RESTART_DELAY_MILLIS)
             val connection = configuration.appConfig.jackettConfig.normalized().ordered
                 .filterIsInstance<DockerJackettConnection>()
-                .firstOrNull { it.id == connectionId } ?: return@launch
+                .firstOrNull { it.id == connectionId }
+            if (connection == null) {
+                logger.debug { "jackett $connectionId: no longer configured, skip restart" }
+                return@launch
+            }
             val snapshot = runCatchingCancellable {
                 withContext(ioDispatcher) { docker.inspect(JackettContainers.jackettName(connectionId)) }
+            }.onFailure { error ->
+                if (error.isExpectedJackettFailure()) {
+                    logger.warn(error) { "jackett $connectionId: cannot inspect before restart" }
+                } else {
+                    logger.error(error) { "jackett $connectionId: cannot inspect before restart" }
+                }
             }.getOrNull()
             if (snapshot == null || !snapshot.running ||
                 !JackettContainers.ownsJackett(snapshot, connectionId)
             ) {
+                logger.debug { "jackett $connectionId: no running container to restart" }
                 return@launch
             }
-            runCatchingCancellable { prepare(connection) }.onFailure { error ->
-                if (error !is CancellationException) {
-                    logger.warn(error) { "jackett $connectionId: restart after settings change failed" }
-                }
-            }
+            logger.info { "jackett $connectionId: restarting after settings change" }
+            // prepare logs and publishes a failure itself.
+            runCatchingCancellable { prepare(connection) }
         }
     }
 
     /** Stops and removes every container this run started; idempotent and used on exit. */
     suspend fun stopAll() {
         withContext(ioDispatcher) {
-            startedConnectionIds.toList().forEach { id ->
+            val ids = startedConnectionIds.toList()
+            if (ids.isNotEmpty()) logger.info { "jackett: stopping ${ids.size} connection(s)" }
+            ids.forEach { id ->
                 stopConnection(id)
                 startedConnectionIds -= id
                 publish(id, JackettConnectionState.Idle)
@@ -185,17 +221,23 @@ class JackettDockerService(
                         JackettContainers.jackettName(connectionId),
                         JackettContainers::ownsJackett,
                     )
-                }.onFailure { logger.warn(it) { "jackett $connectionId: cannot stop Jackett container" } }
+                }.onFailure { error ->
+                    logStopFailure(error, "jackett $connectionId: cannot stop Jackett container")
+                }
                 runCatchingCancellable {
                     stopContainer(
                         connectionId,
                         JackettContainers.flareSolverrName(connectionId),
                         JackettContainers::ownsFlareSolverr,
                     )
-                }.onFailure { logger.warn(it) { "jackett $connectionId: cannot stop FlareSolverr container" } }
+                }.onFailure { error ->
+                    logStopFailure(error, "jackett $connectionId: cannot stop FlareSolverr container")
+                }
                 runCatchingCancellable {
                     docker.removeNetwork(JackettContainers.networkName(connectionId))
-                }.onFailure { logger.warn(it) { "jackett $connectionId: cannot remove network" } }
+                }.onFailure { error ->
+                    logStopFailure(error, "jackett $connectionId: cannot remove network")
+                }
                 startedConnectionIds -= connectionId
                 publish(connectionId, JackettConnectionState.Idle)
             }
@@ -207,3 +249,23 @@ class JackettDockerService(
         const val RESTART_DELAY_MILLIS = 2_000L
     }
 }
+
+private fun logStopFailure(error: Throwable, message: String) {
+    if (error.isExpectedJackettFailure()) {
+        logger.warn(error) { message }
+    } else {
+        logger.error(error) { message }
+    }
+}
+
+/** Network, Docker and Jackett-unavailable failures are expected; anything else is a bug or broken data. */
+internal fun Throwable.isExpectedJackettFailure(): Boolean = this is DockerUnavailableException ||
+    this is DockerCommandException ||
+    this is JackettNotConfiguredException ||
+    this is JackettAllUnavailableException ||
+    this is IOException ||
+    this is HttpRequestTimeoutException ||
+    this is ConnectTimeoutException ||
+    this is SocketTimeoutException ||
+    this is ClientRequestException ||
+    this is ServerResponseException
