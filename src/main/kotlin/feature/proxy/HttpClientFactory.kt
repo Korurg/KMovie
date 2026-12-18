@@ -2,6 +2,7 @@ package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.model.ProxyServer
 import com.github.korurg.feature.proxy.domain.Route
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.engine.okhttp.OkHttpConfig
@@ -12,6 +13,8 @@ import io.ktor.http.HttpHeaders
 import okhttp3.Dns
 import java.net.Proxy
 import java.util.concurrent.ConcurrentHashMap
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Builds the HTTP engines.
@@ -86,7 +89,10 @@ class HttpClientFactory(
      */
     @Synchronized
     fun invalidatePinned() {
-        pinned.values.forEach { runCatching { it.close() } }
+        pinned.values.forEach { client ->
+            runCatching { client.close() }
+                .onFailure { logger.debug(it) { "proxy: cannot close a pinned HTTP client" } }
+        }
         pinned.clear()
     }
 
@@ -128,7 +134,10 @@ class HttpClientFactory(
     /** Closes every engine; called from Koin when the graph shuts down. */
     @Synchronized
     fun close() {
-        routedClient?.let { runCatching { it.close() } }
+        routedClient?.let { client ->
+            runCatching { client.close() }
+                .onFailure { logger.warn(it) { "proxy: cannot close the routed HTTP client" } }
+        }
         routedClient = null
         invalidatePinned()
     }

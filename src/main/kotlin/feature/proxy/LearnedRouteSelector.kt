@@ -1,11 +1,14 @@
 package com.github.korurg.feature.proxy
 
 import com.github.korurg.feature.proxy.domain.Route
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.IOException
 import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URI
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Feeds OkHttp the route order for the host being requested.
@@ -23,6 +26,7 @@ class LearnedRouteSelector(private val router: ProxyRouter) : ProxySelector() {
     override fun select(uri: URI?): MutableList<Proxy> {
         val host = uri?.host ?: return mutableListOf(Proxy.NO_PROXY)
         val routes: List<Route> = runCatching { router.routes(host) }
+            .onFailure { logger.error(it) { "proxy: cannot select routes for $host, falling back to direct" } }
             .getOrElse { listOf(Route(null)) }
         return routes.map { it.proxy?.toJavaProxy() ?: Proxy.NO_PROXY }.toMutableList()
     }
