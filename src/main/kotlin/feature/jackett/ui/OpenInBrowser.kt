@@ -1,7 +1,10 @@
 package com.github.korurg.feature.jackett.ui
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.awt.Desktop
 import java.net.URI
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Opens an address in the system browser; returns whether a launcher was started.
@@ -11,8 +14,13 @@ import java.net.URI
  */
 fun openInBrowser(url: String): Boolean {
     val trimmed = url.trim()
-    val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
-    if (uri.scheme != "http" && uri.scheme != "https") return false
+    val uri = runCatching { URI(trimmed) }
+        .onFailure { logger.warn(it) { "app: invalid URL for the browser" } }
+        .getOrNull() ?: return false
+    if (uri.scheme != "http" && uri.scheme != "https") {
+        logger.warn { "app: unsupported URL scheme for the browser" }
+        return false
+    }
     val viaDesktop = runCatching {
         val desktop = Desktop.getDesktop()
         if (desktop.isSupported(Desktop.Action.BROWSE)) {
@@ -21,9 +29,12 @@ fun openInBrowser(url: String): Boolean {
         } else {
             false
         }
-    }.getOrDefault(false)
+    }.onFailure { logger.debug(it) { "app: desktop browser API failed, trying a platform opener" } }
+        .getOrDefault(false)
     if (viaDesktop) return true
-    return launchPlatformOpener(trimmed)
+    val opened = launchPlatformOpener(trimmed)
+    if (!opened) logger.warn { "app: cannot open the URL in the browser" }
+    return opened
 }
 
 private fun launchPlatformOpener(url: String): Boolean {
@@ -40,6 +51,7 @@ private fun launchPlatformOpener(url: String): Boolean {
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start()
             true
-        }.getOrDefault(false)
+        }.onFailure { logger.debug(it) { "app: platform opener ${command.firstOrNull()} failed" } }
+            .getOrDefault(false)
     }
 }

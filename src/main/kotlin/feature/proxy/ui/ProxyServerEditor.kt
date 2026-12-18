@@ -28,11 +28,15 @@ import com.github.korurg.feature.proxy.Reachability
 import com.github.korurg.feature.proxy.domain.Route
 import com.github.korurg.feature.settings.ui.Choice
 import com.github.korurg.feature.settings.ui.SettingPicker
+import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.speed.SpeedResult
 import com.github.korurg.shared.speed.formatMegabitsPerSecond
 import com.github.korurg.shared.speed.formatSpeedSampleMegabytes
 import com.github.korurg.ui.localizedText
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.launch
+
+private val logger = KotlinLogging.logger {}
 
 private const val PORT_MIN = 1
 private const val PORT_MAX = 65535
@@ -60,15 +64,25 @@ internal fun ProxyServerEditor(
             onPing = {
                 scope.launch {
                     busy = true
-                    ping = health.ping(server)
-                    busy = false
+                    try {
+                        runCatchingCancellable { health.ping(server) }
+                            .onSuccess { ping = it }
+                            .onFailure { logger.error(it) { "proxy: ping check failed unexpectedly" } }
+                    } finally {
+                        busy = false
+                    }
                 }
             },
             onSpeed = {
                 scope.launch {
                     busy = true
-                    speed = health.speed(Route(server))
-                    busy = false
+                    try {
+                        runCatchingCancellable { health.speed(Route(server)) }
+                            .onSuccess { speed = it }
+                            .onFailure { logger.error(it) { "proxy: speed check failed unexpectedly" } }
+                    } finally {
+                        busy = false
+                    }
                 }
             },
         )

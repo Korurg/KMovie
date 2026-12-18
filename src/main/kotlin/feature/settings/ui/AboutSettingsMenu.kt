@@ -13,8 +13,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.korurg.ui.localizedText
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.awt.Desktop
 import java.net.URI
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * About the application.
@@ -76,7 +79,12 @@ fun AboutSettingsMenu() {
 @Composable
 private fun LinkButton(url: String, label: String) {
     Row {
-        TextButton(onClick = { runCatching { Desktop.getDesktop().browse(URI(url)) } }) {
+        TextButton(
+            onClick = {
+                runCatching { Desktop.getDesktop().browse(URI(url)) }
+                    .onFailure { logger.warn(it) { "app: cannot open $url in the browser" } }
+            },
+        ) {
             Text(label)
         }
     }

@@ -5,12 +5,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.TorrServerConfig
+import com.github.korurg.feature.docker.exception.DockerCommandException
+import com.github.korurg.feature.docker.exception.DockerUnavailableException
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.domain.TorrServerState
 import com.github.korurg.feature.torrserver.domain.torrServerRequiresContainerRecreate
+import com.github.korurg.feature.torrserver.exception.TorrServerRequestException
+import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+private val logger = KotlinLogging.logger {}
 
 /** Hoisted state and actions of the TorrServer settings screen. */
 internal class TorrServerSettingsState(
@@ -40,7 +47,10 @@ internal class TorrServerSettingsState(
     fun setManageContainer(value: Boolean) {
         draft = draft.copy(manageContainer = value)
         persist(saved.copy(manageContainer = value))
-        scope.launch { service.ensureRunning() }
+        scope.launch {
+            runCatchingCancellable { service.ensureRunning() }
+                .onFailure { error -> logApplyFailure(error, "torrserver: cannot apply the container setting") }
+        }
     }
 
     fun setSeeding(value: Boolean) {
@@ -78,6 +88,7 @@ internal class TorrServerSettingsState(
                         applyLiveResult(service.applyLiveSettings())
                     }
                 }.onFailure { error ->
+                    logApplyFailure(error, "torrserver: cannot apply the pending settings")
                     messageKey = "torrServerApplyFailed"
                     messageDetail = error.message
                 }
@@ -90,11 +101,13 @@ internal class TorrServerSettingsState(
     private fun applyRestartResult(result: TorrServerState) {
         when (result) {
             is TorrServerState.Failed -> {
+                logger.warn { "torrserver: container restart failed: ${result.messageKey}" }
                 messageKey = result.messageKey
                 messageDetail = result.detail
             }
 
             is TorrServerState.Running -> {
+                logger.info { "torrserver: container restarted and settings applied" }
                 messageKey = "torrServerApplied"
                 messageDetail = null
             }
@@ -109,13 +122,23 @@ internal class TorrServerSettingsState(
     private fun applyLiveResult(result: Result<Unit>) {
         result
             .onSuccess {
+                logger.info { "torrserver: live settings applied" }
                 messageKey = "torrServerLiveApplied"
                 messageDetail = null
             }
-            .onFailure {
+            .onFailure { error ->
+                logApplyFailure(error, "torrserver: cannot apply live settings")
                 messageKey = "torrServerApplyFailed"
-                messageDetail = it.message
+                messageDetail = error.message
             }
+    }
+
+    private fun logApplyFailure(error: Throwable, message: String) {
+        if (error.isExpectedTorrServerUiFailure()) {
+            logger.warn(error) { message }
+        } else {
+            logger.error(error) { message }
+        }
     }
 
     private fun persist(next: TorrServerConfig) {
@@ -124,3 +147,8 @@ internal class TorrServerSettingsState(
         )
     }
 }
+
+private fun Throwable.isExpectedTorrServerUiFailure(): Boolean = this is DockerUnavailableException ||
+    this is DockerCommandException ||
+    this is TorrServerUnavailableException ||
+    this is TorrServerRequestException
