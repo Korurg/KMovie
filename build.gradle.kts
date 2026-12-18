@@ -20,9 +20,19 @@ repositories {
     mavenCentral()
 }
 
+val skikoVersion = libs.versions.skiko.get()
+
 dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(compose.desktop.currentOs)
+    // Compose Desktop brings only the current OS Skiko runtime; the nightly uber JAR
+    // must run on every supported desktop OS, so include all native runtimes.
+    runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-linux-x64:$skikoVersion")
+    runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-linux-arm64:$skikoVersion")
+    runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-macos-x64:$skikoVersion")
+    runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-macos-arm64:$skikoVersion")
+    runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-windows-x64:$skikoVersion")
+    runtimeOnly("org.jetbrains.skiko:skiko-awt-runtime-windows-arm64:$skikoVersion")
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.extended)
     implementation(libs.koin.core)
