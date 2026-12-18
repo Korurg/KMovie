@@ -35,6 +35,7 @@ hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 liquibase-core = { module = "org.liquibase:liquibase-core", version.ref = "liquibase" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+jul-to-slf4j = { module = "org.slf4j:jul-to-slf4j", version.ref = "slf4j" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlin-logging" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
