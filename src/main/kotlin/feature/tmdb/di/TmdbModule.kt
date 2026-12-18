@@ -9,11 +9,12 @@ import com.github.korurg.feature.tmdb.api.TmdbClient
 import com.github.korurg.feature.tmdb.popular.PopularTmdbService
 import com.github.korurg.feature.tmdb.posters.TmdbPosterCache
 import com.github.korurg.shared.language.LanguageState
+import com.github.korurg.shared.serialization.AppJson
 import org.koin.dsl.module
 
 /** TMDB integration: the client, the popular cache and the genre catalog. */
 fun tmdbModule() = module {
-    single { TmdbClient(get(), get()) }
+    single { TmdbClient(get(), AppJson.network) }
     single { TmdbPosterCache(get(), get()) }
     single { GenreRepository(get()) }
     single { TmdbPopularCacheRepository(get()) }
@@ -29,7 +30,7 @@ fun tmdbModule() = module {
         PopularTmdbService(
             fetchPopular = { media, language -> get<TmdbService>().popular(media, language = language) },
             repository = get(),
-            json = get(),
+            json = AppJson.cache,
         )
     }
     single { TmdbGenreLoader(get(), get(), get()) }

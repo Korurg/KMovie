@@ -6,10 +6,10 @@ import com.github.korurg.configuration.model.AppPaths
 import com.github.korurg.configuration.model.TmdbConfig
 import com.github.korurg.feature.tmdb.posters.PosterCacheRules
 import com.github.korurg.feature.tmdb.posters.TmdbPosterCache
+import com.github.korurg.shared.serialization.AppJson
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import okhttp3.Dns
 import java.net.InetAddress
 import java.nio.file.Files
@@ -29,10 +29,7 @@ import kotlin.test.assertNull
  */
 class TmdbPosterCacheTest {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    private val json = AppJson.file
     private val directory = Files.createTempDirectory("kmovie-poster-cache")
     private val configuration = configuration(apiKey = "test-key")
     private val client = offlineClient()

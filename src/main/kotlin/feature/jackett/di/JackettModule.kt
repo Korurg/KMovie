@@ -8,12 +8,13 @@ import com.github.korurg.feature.jackett.JackettDockerService
 import com.github.korurg.feature.jackett.JackettNativeClient
 import com.github.korurg.feature.jackett.JackettServerConfigFile
 import com.github.korurg.feature.jackett.SearchService
+import com.github.korurg.shared.serialization.AppJson
 import org.koin.dsl.module
 
 fun jackettModule() = module {
-    single { JackettNativeClient(get(), get()) }
-    single { FlareSolverrClient(get(), get()) }
-    single { JackettServerConfigFile(get()) }
+    single { JackettNativeClient(get(), AppJson.network) }
+    single { FlareSolverrClient(get(), AppJson.network) }
+    single { JackettServerConfigFile(AppJson.file) }
     single {
         JackettDockerService(
             docker = get<DockerCli>(),

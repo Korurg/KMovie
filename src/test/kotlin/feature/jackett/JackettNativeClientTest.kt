@@ -1,11 +1,11 @@
 package com.github.korurg.feature.jackett
 
+import com.github.korurg.shared.serialization.AppJson
 import com.sun.net.httpserver.HttpServer
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import java.net.InetSocketAddress
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -18,7 +18,7 @@ class JackettNativeClientTest {
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private val client = HttpClient(OkHttp) { expectSuccess = true }
-    private val native = JackettNativeClient(client, Json)
+    private val native = JackettNativeClient(client, AppJson.network)
 
     @AfterTest
     fun cleanUp() {
@@ -74,7 +74,7 @@ class JackettNativeClientTest {
             }
         }
         try {
-            val result = JackettNativeClient(shortTimeoutClient, Json).search(baseUrl(), "key", "шерлок")
+            val result = JackettNativeClient(shortTimeoutClient, AppJson.network).search(baseUrl(), "key", "шерлок")
 
             assertEquals(emptyList(), result.items)
         } finally {

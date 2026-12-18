@@ -5,7 +5,7 @@ import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.JackettConfig
 import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.configuration.model.TmdbConfig
-import kotlinx.serialization.json.Json
+import com.github.korurg.shared.serialization.AppJson
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 class ProbeTargetsTest {
 
     private val directory = Files.createTempDirectory("kmovie-probe")
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson.file
 
     @AfterTest
     fun cleanUp() {

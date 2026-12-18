@@ -4,9 +4,9 @@ import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.shared.serialization.AppJson
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
-import kotlinx.serialization.json.Json
 import liquibase.Contexts
 import liquibase.LabelExpression
 import liquibase.Liquibase
@@ -53,7 +53,7 @@ open class RecommendationDatabaseFixture {
             TitleAudioPreferenceRepository(client),
         )
         configurationService = ConfigurationService(
-            Json { ignoreUnknownKeys = true },
+            AppJson.file,
             directory.resolve("config.json"),
         )
     }

@@ -6,7 +6,7 @@ import com.github.korurg.configuration.model.ProxyServer
 import com.github.korurg.feature.proxy.domain.Route
 import com.github.korurg.feature.proxy.domain.RouteOutcome
 import com.github.korurg.feature.proxy.domain.RouteSuccess
-import kotlinx.serialization.json.Json
+import com.github.korurg.shared.serialization.AppJson
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -24,7 +24,7 @@ class RouteLearningStoreTest {
 
     private val directory = Files.createTempDirectory("kmovie-proxy")
     private val statePath = directory.resolve(RouteLearningStore.STATE_FILE_NAME)
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson.cache
 
     private val first = ProxyServer(id = "p1", host = "proxy1.example", port = 8080)
     private val second = ProxyServer(id = "p2", host = "proxy2.example", port = 1080)

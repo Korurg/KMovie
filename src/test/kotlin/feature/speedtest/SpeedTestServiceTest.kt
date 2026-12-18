@@ -2,6 +2,7 @@ package com.github.korurg.feature.speedtest
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.RecommendationConfig
+import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.shared.speed.DownloadSpeedMeter
 import com.github.korurg.shared.speed.DownloadSpeedMeterConfig
 import com.github.korurg.shared.speed.SpeedResult
@@ -10,7 +11,6 @@ import com.github.korurg.shared.speed.TestDownloadServerOptions
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -32,7 +32,7 @@ class SpeedTestServiceTest {
         val http = HttpClient(OkHttp) { expectSuccess = false }
         try {
             val configuration = ConfigurationService(
-                Json { ignoreUnknownKeys = true },
+                AppJson.file,
                 directory.resolve("config.json"),
             )
             configuration.save(
@@ -66,7 +66,7 @@ class SpeedTestServiceTest {
     @Test
     fun `a blank url fails instead of silently using a hidden default`() {
         val configuration = ConfigurationService(
-            Json { ignoreUnknownKeys = true },
+            AppJson.file,
             directory.resolve("blank.json"),
         )
         configuration.save(

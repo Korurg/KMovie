@@ -3,7 +3,7 @@ package com.github.korurg.feature.torrserver.api
 import com.github.korurg.feature.torrserver.api.request.SettingsRequest
 import com.github.korurg.feature.torrserver.api.request.TorrentsRequest
 import com.github.korurg.feature.torrserver.api.response.TorrentStatus
-import kotlinx.serialization.json.Json
+import com.github.korurg.shared.serialization.AppJson
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -18,10 +18,7 @@ import kotlin.test.assertTrue
  * only place the bug can be caught without a live server.
  */
 class TorrServerDtoTest {
-    private val json = Json {
-        encodeDefaults = false
-        explicitNulls = false
-    }
+    private val json = AppJson.network
 
     @Test
     fun `a torrent add request carries the server field names`() {

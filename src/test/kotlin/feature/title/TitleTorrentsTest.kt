@@ -10,7 +10,6 @@ import com.github.korurg.database.linkRelease
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
-import com.github.korurg.di.serializationModule
 import com.github.korurg.feature.home.di.homeModule
 import com.github.korurg.feature.jackett.di.jackettModule
 import com.github.korurg.feature.library.di.libraryModule
@@ -54,7 +53,6 @@ class TitleTorrentsTest {
             modules(
                 databaseModule(databasePath = { directory.resolve("kmovie.db") }),
                 configurationModule(configurationPath = directory.resolve("config.json")),
-                serializationModule(),
                 httpClientModule(),
                 jackettModule(),
                 torrServerModule(),

@@ -5,7 +5,7 @@ import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.ProxyConfig
 import com.github.korurg.configuration.model.ProxyMode
 import com.github.korurg.configuration.model.ProxyServer
-import kotlinx.serialization.json.Json
+import com.github.korurg.shared.serialization.AppJson
 import java.net.Proxy
 import java.net.URI
 import java.nio.file.Files
@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 class LearnedRouteSelectorTest {
 
     private val directory = Files.createTempDirectory("kmovie-selector")
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson.file
     private val proxy = ProxyServer(id = "p1", host = "proxy.example", port = 8080)
 
     @AfterTest
@@ -39,7 +39,7 @@ class LearnedRouteSelectorTest {
             config = { configuration.appConfig.proxyConfig },
             classifier = { HostClassifier(configuration.appConfig.proxyConfig.excludePatterns) },
             statePath = directory.resolve(RouteLearningStore.STATE_FILE_NAME),
-            json = json,
+            json = AppJson.cache,
         )
         return LearnedRouteSelector(ProxyRouter(configuration, learning))
     }

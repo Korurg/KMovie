@@ -2,8 +2,8 @@ package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.ProxyServer
+import com.github.korurg.shared.serialization.AppJson
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import java.net.ServerSocket
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
  */
 class ProxyPingTest {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson.file
     private val directory = Files.createTempDirectory("kmovie-ping")
     private val open = ServerSocket(0)
 
@@ -36,7 +36,7 @@ class ProxyPingTest {
             config = { configuration.appConfig.proxyConfig },
             classifier = { HostClassifier() },
             statePath = directory.resolve(RouteLearningStore.STATE_FILE_NAME),
-            json = json,
+            json = AppJson.cache,
         )
         val router = ProxyRouter(configuration, learning)
         return ProxyHealthService(configuration, HttpClientFactory(router), router)

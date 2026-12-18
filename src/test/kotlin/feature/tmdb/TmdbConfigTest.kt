@@ -3,7 +3,7 @@ package com.github.korurg.feature.tmdb
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.TmdbConfig
-import kotlinx.serialization.json.Json
+import com.github.korurg.shared.serialization.AppJson
 import java.nio.file.Files
 import kotlin.io.path.readText
 import kotlin.test.AfterTest
@@ -19,11 +19,7 @@ import kotlin.test.assertTrue
  */
 class TmdbConfigTest {
 
-    private val json = Json {
-        prettyPrint = true
-        encodeDefaults = true
-        ignoreUnknownKeys = true
-    }
+    private val json = AppJson.file
     private val directory = Files.createTempDirectory("kmovie-tmdb-config")
     private val path = directory.resolve("config.json")
 

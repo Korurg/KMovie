@@ -8,17 +8,18 @@ import com.github.korurg.feature.torrserver.TorrentCleanupService
 import com.github.korurg.feature.torrserver.TorrentsController
 import com.github.korurg.feature.torrserver.client.TorrServerClient
 import com.github.korurg.shared.coroutines.AppCoroutineScope
+import com.github.korurg.shared.serialization.AppJson
 import kotlinx.coroutines.CoroutineScope
 import org.koin.dsl.module
 
 /** The TorrServer container and the list screen that polls it. */
 fun torrServerModule() = module {
     single<CoroutineScope> { AppCoroutineScope() }
-    single { DockerCli(get()) }
+    single { DockerCli(AppJson.network) }
     single {
         TorrServerClient(
             client = get(),
-            json = get(),
+            json = AppJson.network,
             baseUrlProvider = {
                 "http://127.0.0.1:${get<ConfigurationService>().appConfig.torrServerConfig.port}"
             },

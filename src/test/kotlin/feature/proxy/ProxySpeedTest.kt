@@ -2,13 +2,13 @@ package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.RecommendationConfig
+import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.shared.speed.DownloadSpeedMeter
 import com.github.korurg.shared.speed.DownloadSpeedMeterConfig
 import com.github.korurg.shared.speed.SpeedResult
 import com.github.korurg.shared.speed.TestDownloadServer
 import com.github.korurg.shared.speed.TestDownloadServerOptions
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 
 class ProxySpeedTest {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = AppJson.file
     private val directory = Files.createTempDirectory("kmovie-proxy-speed")
 
     @AfterTest
@@ -46,7 +46,7 @@ class ProxySpeedTest {
                 config = { configuration.appConfig.proxyConfig },
                 classifier = { HostClassifier() },
                 statePath = directory.resolve(RouteLearningStore.STATE_FILE_NAME),
-                json = json,
+                json = AppJson.cache,
             )
             val router = ProxyRouter(configuration, learning)
             val health = ProxyHealthService(

@@ -6,8 +6,8 @@ import com.github.korurg.feature.proxy.HttpClientFactory
 import com.github.korurg.feature.proxy.ProxyHealthService
 import com.github.korurg.feature.proxy.ProxyRouter
 import com.github.korurg.feature.proxy.RouteLearningStore
+import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.shared.speed.DownloadSpeedMeter
-import kotlinx.serialization.json.Json
 import org.koin.dsl.module
 import org.koin.dsl.onClose
 import java.nio.file.Path
@@ -27,7 +27,7 @@ fun httpClientModule() = module {
             config = { configuration.appConfig.proxyConfig },
             classifier = { HostClassifier(configuration.appConfig.proxyConfig.excludePatterns) },
             statePath = Path.of(configuration.paths.resolve(RouteLearningStore.STATE_FILE_NAME)),
-            json = get<Json>(),
+            json = AppJson.cache,
         )
         ProxyRouter(configuration, learning)
     }
