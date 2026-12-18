@@ -16,7 +16,10 @@ import io.ktor.http.contentType
 
 private val logger = KotlinLogging.logger {}
 
+private const val HASH_PREFIX_LENGTH = 10
+
 internal suspend fun TorrServerClient.mutate(action: String, hash: String) = call {
+    logger.debug { "torrserver: $action ${hash.take(HASH_PREFIX_LENGTH)}" }
     postTorrents(TorrentsRequest(action = action, hash = hash))
     Unit
 }

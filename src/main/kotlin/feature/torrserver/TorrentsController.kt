@@ -5,6 +5,7 @@ import com.github.korurg.database.domain.TorrentWithRelease
 import com.github.korurg.feature.torrserver.api.response.TorrentStatus
 import com.github.korurg.feature.torrserver.client.TorrServerClient
 import com.github.korurg.feature.torrserver.domain.StorageInfo
+import com.github.korurg.feature.torrserver.exception.TorrServerRequestException
 import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -56,9 +57,13 @@ class TorrentsController(
 
     private var polling: Job? = null
 
+    /** `null` after a success, otherwise whether the last poll failed with unavailability. */
+    private var lastUnavailable: Boolean? = null
+
     /** Starts polling; calling it twice is harmless. */
     fun start() {
         if (polling?.isActive == true) return
+        lastUnavailable = null
         polling = scope.launch(ioDispatcher) {
             var tick = 0
             while (isActive) {
@@ -79,18 +84,27 @@ class TorrentsController(
     suspend fun refresh() {
         runCatchingCancellable { client.list() }
             .onSuccess { list ->
+                if (lastUnavailable != null) logger.info { "torrserver: torrent list restored" }
+                lastUnavailable = null
                 _torrents.value = list
                 _error.value = null
                 refreshLinked(list)
             }
             .onFailure { error ->
-                if (error is TorrServerUnavailableException) {
-                    logger.debug(error) { "torrserver: unavailable while listing torrents" }
-                    _error.value = "torrServerUnavailable"
-                } else {
-                    logger.warn(error) { "torrserver: list failed" }
-                    _error.value = "torrServerListFailed"
+                val unavailable = error is TorrServerUnavailableException
+                val repeated = lastUnavailable == unavailable
+                when {
+                    repeated -> logger.debug(error) { "torrserver: torrent list is still failing" }
+
+                    unavailable -> logger.warn(error) { "torrserver: unavailable while listing torrents" }
+
+                    error is TorrServerRequestException ->
+                        logger.warn(error) { "torrserver: list request was rejected" }
+
+                    else -> logger.error(error) { "torrserver: list failed" }
                 }
+                lastUnavailable = unavailable
+                _error.value = if (unavailable) "torrServerUnavailable" else "torrServerListFailed"
             }
     }
 
@@ -99,7 +113,7 @@ class TorrentsController(
         val hashes = torrents.map { it.hash }.filter { it.isNotBlank() }
         _linked.value = withContext(ioDispatcher) {
             runCatching { repository.linkedByHashes(hashes) }
-                .onFailure { logger.warn(it) { "database: cannot read linked releases" } }
+                .onFailure { logger.error(it) { "database: cannot read linked releases" } }
                 .getOrDefault(emptyMap())
         }
     }
@@ -113,11 +127,19 @@ class TorrentsController(
         client.remove(hash)
         refresh()
         updateStorage()
-    }.onFailure { logger.warn(it) { "torrserver: cannot remove $hash" } }
+    }.onFailure { error -> logActionFailure(error, "torrserver: cannot remove $hash") }
 
     /** Unloads from memory, keeping the torrent in the library. */
     suspend fun drop(hash: String): Result<Unit> = runCatchingCancellable {
         client.drop(hash)
         refresh()
-    }.onFailure { logger.warn(it) { "torrserver: cannot drop $hash" } }
+    }.onFailure { error -> logActionFailure(error, "torrserver: cannot drop $hash") }
+
+    private fun logActionFailure(error: Throwable, message: String) {
+        if (error is TorrServerUnavailableException || error is TorrServerRequestException) {
+            logger.warn(error) { message }
+        } else {
+            logger.error(error) { message }
+        }
+    }
 }

@@ -49,7 +49,8 @@ class DockerCli(
     /** Checks that the CLI exists and the daemon answers. */
     suspend fun available(): Boolean = runCatchingCancellable {
         exec(listOf(dockerBinary, "version", "--format", "{{.Server.Version}}")).exitCode == 0
-    }.getOrDefault(false)
+    }.onFailure { logger.debug(it) { "docker: availability check failed" } }
+        .getOrDefault(false)
 
     /** Why Docker is unusable, or `null` when it is fine. */
     suspend fun unavailableReason(): DockerProblem? = runCatchingCancellable {
@@ -58,14 +59,21 @@ class DockerCli(
             result.exitCode == 0 -> null
 
             result.output.contains("permission denied", true) ->
-                DockerProblem("dockerSocketPermissionDenied", null)
+                DockerProblem("dockerSocketPermissionDenied", null).also {
+                    logger.warn { "docker: socket permission denied" }
+                }
 
             else -> DockerProblem(
                 "dockerUnavailable",
                 result.output.lineSequence().firstOrNull { it.isNotBlank() },
-            )
+            ).also { problem ->
+                logger.warn { "docker: unavailable: ${problem.detail.orEmpty()}" }
+            }
         }
-    }.getOrElse { DockerProblem("dockerCliMissing", it.message) }
+    }.getOrElse { error ->
+        logger.warn(error) { "docker: CLI is missing or cannot run" }
+        DockerProblem("dockerCliMissing", error.message)
+    }
 
     suspend fun imagePresent(image: String): Boolean =
         exec(listOf(dockerBinary, "image", "inspect", image)).exitCode == 0
@@ -81,15 +89,23 @@ class DockerCli(
 
     /** `docker pull` with line-by-line progress. */
     fun pull(image: String): Flow<String> = callbackFlow {
-        val process = ProcessBuilder(dockerBinary, "pull", image)
-            .redirectErrorStream(true)
-            .start()
+        val process = try {
+            ProcessBuilder(dockerBinary, "pull", image)
+                .redirectErrorStream(true)
+                .start()
+        } catch (e: IOException) {
+            logger.warn(e) { "docker: cannot run pull for $image" }
+            throw e
+        }
         try {
             process.inputStream.bufferedReader().forEachLine { line ->
                 if (line.isNotBlank()) trySend(line)
             }
             val exit = process.waitFor()
-            if (exit != 0) trySend("docker pull exited with code $exit")
+            if (exit != 0) {
+                logger.warn { "docker: pull $image exited with code $exit" }
+                trySend("docker pull exited with code $exit")
+            }
         } finally {
             process.destroy()
             close()
@@ -99,10 +115,17 @@ class DockerCli(
 
     suspend fun inspect(name: String): ContainerSnapshot? {
         val result = exec(listOf(dockerBinary, "inspect", name))
-        if (result.exitCode != 0) return null
-        val root = runCatching {
+        if (result.exitCode != 0) {
+            logger.debug { "docker: inspect $name exited with code ${result.exitCode}" }
+            return null
+        }
+        val parsed = runCatching {
             (json.parseToJsonElement(result.output) as? JsonArray)?.firstOrNull()?.jsonObject
-        }.getOrNull() ?: return null
+        }.onFailure { logger.error(it) { "docker: cannot parse inspect output for $name" } }
+        val root = parsed.getOrNull() ?: run {
+            if (parsed.isSuccess) logger.error { "docker: unexpected inspect output for $name" }
+            return null
+        }
 
         val config = root["Config"] as? JsonObject
         val state = root["State"] as? JsonObject
@@ -153,6 +176,7 @@ class DockerCli(
             val process = try {
                 ProcessBuilder(command).redirectErrorStream(true).start()
             } catch (e: IOException) {
+                logger.warn(e) { "docker: cannot run ${command.firstOrNull() ?: "docker"}" }
                 throw DockerUnavailableException("cannot run ${command.firstOrNull() ?: "docker"}", e)
             }
             // The read happens on a worker of its own: `withTimeoutOrNull` around a
@@ -167,9 +191,11 @@ class DockerCli(
                 val text = try {
                     output.get(timeoutSeconds, TimeUnit.SECONDS)
                 } catch (e: TimeoutException) {
+                    logger.warn(e) { "docker: command timed out after ${timeoutSeconds}s" }
                     process.destroyForcibly()
                     throw DockerUnavailableException("docker command timed out after ${timeoutSeconds}s", e)
                 } catch (e: ExecutionException) {
+                    logger.error(e) { "docker: cannot read ${command.firstOrNull() ?: "docker"} output" }
                     throw DockerUnavailableException("cannot read ${command.firstOrNull() ?: "docker"} output", e)
                 }
                 if (!process.waitFor(PROCESS_EXIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) process.destroyForcibly()

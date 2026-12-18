@@ -32,10 +32,12 @@ internal fun TorrServerService.directorySize(root: Path): Long {
     runCatching {
         Files.walk(root).use { stream ->
             stream.filter { Files.isRegularFile(it) }.forEach { file ->
-                bytes += runCatching { Files.size(file) }.getOrDefault(0L)
+                bytes += runCatching { Files.size(file) }
+                    .onFailure { logger.debug(it) { "torrserver: cannot read size of $file" } }
+                    .getOrDefault(0L)
             }
         }
-    }
+    }.onFailure { logger.debug(it) { "torrserver: cannot measure cache directory $root" } }
     return bytes
 }
 
@@ -83,6 +85,7 @@ internal fun TorrServerService.containerDrifted(snapshot: ContainerSnapshot, cfg
 
 internal suspend fun TorrServerService.ensureImage(image: String) {
     if (docker.imagePresent(image)) return
+    logger.info { "torrserver: pulling image $image" }
     preparing("torrServerPulling", image)
     docker.pull(image).collect { line -> preparing("torrServerPulling", line.take(PULL_LINE_MAX_LENGTH)) }
     if (!docker.imagePresent(image)) {
@@ -103,11 +106,13 @@ internal fun TorrServerService.prepareDirectories(cfg: TorrServerConfig) {
 internal suspend fun TorrServerService.waitUntilReady(timeoutMillis: Long = 60_000): TorrServerState {
     val startedAt = System.currentTimeMillis()
     var reportedConnecting = false
+    logger.debug { "torrserver: waiting for the server at $baseUrl" }
     while (System.currentTimeMillis() - startedAt < timeoutMillis) {
         val version = runCatchingCancellable { client.version() }.getOrNull()
         if (!version.isNullOrBlank()) {
             val state = TorrServerState.Running(version, managed = config.manageContainer)
             stateFlow.value = state
+            logger.info { "torrserver: ready at $baseUrl (version $version, managed=${state.managed})" }
             // The returned Result already carries the failure: wrapping the call in
             // another `runCatching` turned a failed apply into a successful outer
             // result and hid it from the user.

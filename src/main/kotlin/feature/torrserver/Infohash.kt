@@ -1,6 +1,9 @@
 package com.github.korurg.feature.torrserver
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import java.net.URI
+
+private val logger = KotlinLogging.logger {}
 
 /**
  * Extracts an infohash from what the app is about to hand to TorrServer.
@@ -25,7 +28,13 @@ fun extractInfohash(link: String): String? {
 }
 
 private fun magnetInfohash(magnet: String): String? {
-    val query = runCatching { URI(magnet).rawQuery }.getOrNull()
+    val query = runCatching { URI(magnet).rawQuery }
+        .onFailure {
+            // The throwable may carry the original link, which can hold a private
+            // tracker passkey, so only the fallback is logged.
+            logger.debug { "torrserver: cannot parse magnet URI, falling back to manual parsing" }
+        }
+        .getOrNull()
         ?: magnet.substringAfter('?', "").substringBefore('#')
     if (query.isEmpty()) return null
     return query.split('&')
@@ -52,6 +61,8 @@ private fun hashFromToken(token: String): String? {
             val bytes = base32Decode(value)
             if (bytes.size != HASH_BYTES) return null
             bytes.joinToString("") { "%02x".format(it) }
+        }.onFailure {
+            logger.debug { "torrserver: invalid base32 infohash" }
         }.getOrNull()
 
         else -> null

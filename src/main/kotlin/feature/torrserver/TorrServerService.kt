@@ -3,6 +3,8 @@ package com.github.korurg.feature.torrserver
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.TorrServerConfig
 import com.github.korurg.feature.docker.DockerCli
+import com.github.korurg.feature.docker.exception.DockerCommandException
+import com.github.korurg.feature.docker.exception.DockerUnavailableException
 import com.github.korurg.feature.docker.remove
 import com.github.korurg.feature.docker.run
 import com.github.korurg.feature.docker.start
@@ -69,7 +71,7 @@ class TorrServerService(
         scope.launch(ioDispatcher) {
             runCatchingCancellable { ensureRunning() }
                 .onFailure {
-                    logger.error(it) { "torrserver: startup failed" }
+                    logStartupFailure(it)
                     // A failed start must be visible: leaving the previous Preparing
                     // state on screen says "still starting" forever.
                     if (stateFlow.value !is TorrServerState.Failed) {
@@ -101,7 +103,10 @@ class TorrServerService(
                 // and our exit something else (or the user) may have replaced the
                 // container, and only a container this app created is ours to stop.
                 val snapshot = docker.inspect(TorrServerContainer.NAME)
-                if (snapshot?.let(TorrServerContainer::owns) == true) docker.stop(TorrServerContainer.NAME)
+                if (snapshot?.let(TorrServerContainer::owns) == true) {
+                    logger.info { "torrserver: stopping container" }
+                    docker.stop(TorrServerContainer.NAME)
+                }
             }
         }.onFailure { logger.warn(it) { "torrserver: cannot stop container on exit" } }
     }
@@ -116,6 +121,7 @@ class TorrServerService(
         }
         val snapshot = docker.inspect(TorrServerContainer.NAME)
         if (snapshot != null && !TorrServerContainer.owns(snapshot)) {
+            logger.warn { "torrserver: container name is taken by a foreign container" }
             return@withContext failed("torrServerNameTaken")
         }
         // The port already serves another TorrServer (started by hand or by another
@@ -129,18 +135,23 @@ class TorrServerService(
         }
         if (snapshot == null || containerDrifted(snapshot, cfg)) {
             if (snapshot != null) {
+                logger.info { "torrserver: recreating container" }
                 preparing("torrServerRecreating")
                 docker.remove(TorrServerContainer.NAME)
+            } else {
+                logger.info { "torrserver: creating container with image ${cfg.image}" }
             }
             ensureImage(cfg.image)
             prepareDirectories(cfg)
             preparing("torrServerStarting")
             docker.run(containerSpec(cfg))
         } else if (!snapshot.running) {
+            logger.info { "torrserver: starting existing container" }
             preparing("torrServerStarting")
             docker.start(TorrServerContainer.NAME)
         } else {
             // The container survived a previous run: adopt it instead of recreating.
+            logger.debug { "torrserver: adopting the running container" }
             preparing("torrServerConnecting")
         }
         waitUntilReady()
@@ -151,6 +162,7 @@ class TorrServerService(
         preparing("torrServerConnecting")
         val version = runCatchingCancellable { client.version() }.getOrNull()
         if (version.isNullOrBlank()) {
+            logger.warn { "torrserver: not reachable at $baseUrl" }
             return@withContext failed("torrServerNotRunning", docker.unavailableReason()?.detail)
         }
         TorrServerState.Running(version, managed = false).also { stateFlow.value = it }
@@ -159,6 +171,7 @@ class TorrServerService(
     /** Recreates the container after the image, port or folders changed. */
     suspend fun restartContainer(): TorrServerState = withContext(ioDispatcher) {
         if (!config.manageContainer) return@withContext attachExternal()
+        logger.info { "torrserver: restarting container" }
         val snapshot = docker.inspect(TorrServerContainer.NAME)
         if (snapshot != null && TorrServerContainer.owns(snapshot)) {
             docker.remove(TorrServerContainer.NAME)
@@ -186,12 +199,16 @@ class TorrServerService(
         val cachePath = Path.of(configuration.paths.resolve(config.cachePath))
         // The cache directory may not exist yet, so ask the file system about the
         // nearest existing ancestor instead.
-        val store: FileStore? = runCatching { Files.getFileStore(nearestExisting(cachePath)) }.getOrNull()
+        val store: FileStore? = runCatching { Files.getFileStore(nearestExisting(cachePath)) }
+            .onFailure { logger.debug(it) { "torrserver: cannot read file store for $cachePath" } }
+            .getOrNull()
         val serverBytes = torrents.sumOf { it.cachedBytes }
         StorageInfo(
             cacheBytes = if (serverBytes > 0) serverBytes else directorySize(cachePath),
             cacheFiles = torrents.sumOf { it.allFiles.size.toLong() },
-            freeBytes = runCatching { store?.usableSpace ?: 0L }.getOrDefault(0L),
+            freeBytes = runCatching { store?.usableSpace ?: 0L }
+                .onFailure { logger.debug(it) { "torrserver: cannot read free space for $cachePath" } }
+                .getOrDefault(0L),
         )
     }
 
@@ -201,5 +218,17 @@ class TorrServerService(
 
         /** Cache in container. */
         const val CACHE_IN_CONTAINER = "/opt/ts/torrents"
+    }
+}
+
+private fun logStartupFailure(error: Throwable) {
+    if (
+        error is DockerUnavailableException ||
+        error is DockerCommandException ||
+        error is TorrServerUnavailableException
+    ) {
+        logger.warn(error) { "torrserver: startup failed" }
+    } else {
+        logger.error(error) { "torrserver: startup failed" }
     }
 }
