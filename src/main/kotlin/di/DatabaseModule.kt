@@ -3,6 +3,7 @@ package com.github.korurg.di
 import com.github.korurg.configuration.ConfigurationService
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import io.github.oshai.kotlinlogging.KotlinLogging
 import liquibase.Contexts
 import liquibase.LabelExpression
 import liquibase.Liquibase
@@ -17,6 +18,8 @@ import org.koin.dsl.module
 import org.koin.dsl.onClose
 import java.nio.file.Files
 import java.nio.file.Path
+
+private val databaseLogger = KotlinLogging.logger {}
 
 fun databaseModule(
     databasePath: (ConfigurationService) -> Path = { configuration ->
@@ -46,7 +49,10 @@ fun databaseModule(
                 }
             }
             dataSource
-        }.onFailure { dataSource.close() }.getOrThrow()
+        }.onFailure { error ->
+            databaseLogger.error(error) { "database: migration failed for ${resolvedPath.toAbsolutePath()}" }
+            dataSource.close()
+        }.getOrThrow()
     } onClose { it?.close() }
 
     single<KSqlClient> {
