@@ -1,0 +1,288 @@
+package com.github.korurg.unit.configuration
+
+import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.configuration.model.AppPaths
+import com.github.korurg.configuration.model.DockerJackettConnection
+import com.github.korurg.configuration.model.FlareSolverrConfig
+import com.github.korurg.configuration.model.FlareSolverrMode
+import com.github.korurg.configuration.model.GeneralConfig
+import com.github.korurg.configuration.model.IndexerPriorityConfig
+import com.github.korurg.configuration.model.JackettConfig
+import com.github.korurg.configuration.model.LogLevel
+import com.github.korurg.configuration.model.RecommendationConfig
+import com.github.korurg.configuration.model.RemoteJackettInstance
+import com.github.korurg.configuration.model.TorrServerConfig
+import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.serialization.AppJson
+import com.github.korurg.shared.video.VideoQuality
+import kotlinx.serialization.json.jsonObject
+import java.nio.file.Files
+import kotlin.io.path.readText
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * `config.json` must show the defaults without waiting for the user to edit
+ * something, and an older file must gain newly added sections.
+ */
+class ConfigurationServiceTest {
+
+    private val json = AppJson.file
+    private val directory = Files.createTempDirectory("kmovie-config")
+    private val path = directory.resolve("config.json")
+
+    @AfterTest
+    fun cleanUp() {
+        directory.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun `a fresh install writes the whole config with defaults`() {
+        val service = ConfigurationService(json, path)
+
+        assertTrue(Files.exists(path))
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertTrue(written.containsKey("jackettConfig"))
+        assertTrue(written.containsKey("torrServerConfig"))
+        val torr = written.getValue("torrServerConfig").jsonObject
+        assertTrue(torr.containsKey("image"))
+        assertTrue(torr.containsKey("deleteOlderThanDays"))
+        assertEquals(
+            TorrServerConfig.DEFAULT_DELETE_OLDER_THAN_DAYS,
+            service.appConfig.torrServerConfig.deleteOlderThanDays,
+        )
+        val connections = service.appConfig.jackettConfig.ordered
+        assertEquals(1, connections.size)
+        assertTrue(connections.single() is DockerJackettConnection)
+    }
+
+    @Test
+    fun `recommendation speed limit and test url are written and survive a reload`() {
+        val service = ConfigurationService(json, path)
+        assertEquals(
+            RecommendationConfig.DEFAULT_DOWNLOAD_SPEED_MBPS,
+            service.appConfig.recommendationConfig.downloadSpeedMbps,
+        )
+        assertTrue(json.parseToJsonElement(path.readText()).jsonObject.containsKey("recommendationConfig"))
+
+        service.save(
+            appConfig = service.appConfig.copy(
+                recommendationConfig = RecommendationConfig(
+                    downloadSpeedMbps = 120,
+                    speedTestUrl = "https://example.com/file",
+                    preferredQuality = VideoQuality.P1080,
+                ),
+            ),
+        )
+        val reloaded = ConfigurationService(json, path)
+
+        assertEquals(120, reloaded.appConfig.recommendationConfig.downloadSpeedMbps)
+        assertEquals("https://example.com/file", reloaded.appConfig.recommendationConfig.speedTestUrl)
+        assertEquals(VideoQuality.P1080, reloaded.appConfig.recommendationConfig.preferredQuality)
+        assertEquals(VideoQuality.P1080, reloaded.appConfig.recommendationConfig.preferredQuality)
+    }
+
+    @Test
+    fun `a section missing from an older file is added on load`() {
+        // Simulates a config written before TorrServer support existed.
+        Files.writeString(path, """{"jackettConfig":{"remoteJackettInstances":[]}}""")
+
+        val service = ConfigurationService(json, path)
+
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertTrue(written.containsKey("torrServerConfig"), "torrServerConfig must be written back")
+        assertEquals(TorrServerConfig.DEFAULT_PORT, service.appConfig.torrServerConfig.port)
+        // The old data survives the rewrite.
+        assertTrue(written.containsKey("jackettConfig"))
+    }
+
+    @Test
+    fun `user values are preserved and not reset to defaults`() {
+        val custom = AppConfig(torrServerConfig = TorrServerConfig(port = 9100, deleteOlderThanDays = 3))
+        ConfigurationService(json, path).save(appConfig = custom)
+
+        val reloaded = ConfigurationService(json, path).appConfig
+
+        assertEquals(9100, reloaded.torrServerConfig.port)
+        assertEquals(3, reloaded.torrServerConfig.deleteOlderThanDays)
+    }
+
+    @Test
+    fun `the chosen language is written and survives a reload`() {
+        val service = ConfigurationService(json, path)
+        assertEquals(Language.EN, service.appConfig.generalConfig.language)
+
+        service.save(appConfig = service.appConfig.copy(generalConfig = GeneralConfig(language = Language.RU)))
+        val reloaded = ConfigurationService(json, path)
+
+        assertEquals(Language.RU, reloaded.appConfig.generalConfig.language)
+        // Stored by its language code, not by the enum constant's name.
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+            .getValue("generalConfig").jsonObject
+            .getValue("language").toString()
+        assertEquals("\"ru\"", written)
+    }
+
+    @Test
+    fun `a config without general options falls back to English`() {
+        Files.writeString(path, """{"paths":{"root":"/data"}}""")
+
+        val service = ConfigurationService(json, path)
+
+        assertEquals(Language.EN, service.appConfig.generalConfig.language)
+        assertEquals(LogLevel.INFO, service.appConfig.generalConfig.logLevel)
+        assertTrue(json.parseToJsonElement(path.readText()).jsonObject.containsKey("generalConfig"))
+    }
+
+    @Test
+    fun `the chosen log level is written and survives a reload`() {
+        val service = ConfigurationService(json, path)
+        assertEquals(LogLevel.INFO, service.appConfig.generalConfig.logLevel)
+
+        service.save(
+            appConfig = service.appConfig.copy(
+                generalConfig = service.appConfig.generalConfig.copy(logLevel = LogLevel.DEBUG),
+            ),
+        )
+        val reloaded = ConfigurationService(json, path)
+
+        assertEquals(LogLevel.DEBUG, reloaded.appConfig.generalConfig.logLevel)
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+            .getValue("generalConfig").jsonObject
+            .getValue("logLevel").toString()
+        assertEquals("\"debug\"", written)
+    }
+
+    @Test
+    fun `a corrupt file falls back to defaults and is kept next to the original`() {
+        Files.writeString(path, "{ not json")
+
+        val service = ConfigurationService(json, path)
+
+        assertEquals(TorrServerConfig.DEFAULT_PORT, service.appConfig.torrServerConfig.port)
+        // The original bytes are not lost: a copy stays next to the repaired file.
+        val backups = Files.list(directory).use { stream ->
+            stream.filter { it.fileName.toString().startsWith("config.json.broken-") }.toList()
+        }
+        assertEquals(1, backups.size, "the corrupt file must be backed up")
+        assertEquals("{ not json", Files.readString(backups.single()))
+        // And the file itself is repaired, so the next start is clean.
+        assertTrue(runCatching { json.parseToJsonElement(path.readText()) }.isSuccess)
+    }
+
+    @Test
+    fun `unknown fields of a newer config survive the rewrite`() {
+        Files.writeString(
+            path,
+            """{"jackettConfig":{"remoteJackettInstances":[]},"futureFeature":{"enabled":true}}""",
+        )
+
+        ConfigurationService(json, path)
+
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertTrue(written.containsKey("torrServerConfig"), "known sections are written back")
+        assertTrue(written.containsKey("futureFeature"), "an unknown section is not erased")
+    }
+
+    @Test
+    fun `the old jacketConfig key is read and rewritten under the new name`() {
+        Files.writeString(
+            path,
+            """{"jacketConfig":{"remoteJackettInstance":{"url":"https://jac.red","apiKey":"k"}}}""",
+        )
+
+        val service = ConfigurationService(json, path)
+
+        val connection = service.appConfig.jackettConfig.ordered.single()
+        val remote = connection as RemoteJackettInstance
+        assertEquals("https://jac.red", remote.url)
+        assertEquals("k", remote.apiKey)
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertTrue(written.containsKey("jackettConfig"), "the section is written under the new name")
+        assertFalse(written.containsKey("jacketConfig"), "the old spelling is not carried over")
+    }
+
+    @Test
+    fun `docker connection list is written and reloaded in priority order`() {
+        val service = ConfigurationService(json, path)
+        val docker = DockerJackettConnection(id = "d1", port = 9200)
+        val remote = RemoteJackettInstance(id = "r1", name = "Home", url = "https://j.example", apiKey = "k")
+        service.save(
+            appConfig = service.appConfig.copy(
+                jackettConfig = JackettConfig(connections = listOf(remote, docker)),
+            ),
+        )
+
+        val reloaded = ConfigurationService(json, path)
+
+        val connections = reloaded.appConfig.jackettConfig.ordered
+        assertEquals(listOf("r1", "d1"), connections.map { it.id })
+        assertEquals(9200, (connections[1] as DockerJackettConnection).port)
+    }
+
+    @Test
+    fun `docker connection proxy and indexer priority survive reload`() {
+        val service = ConfigurationService(json, path)
+        val connection = DockerJackettConnection(
+            id = "d1",
+            name = "Local",
+            port = 9200,
+            useProxy = true,
+            proxyServerId = "proxy-1",
+            flareSolverr = FlareSolverrConfig(enabled = true, mode = FlareSolverrMode.REMOTE),
+            indexerPriority = IndexerPriorityConfig(enabled = true, batchSize = 4, order = listOf("1337x", "yts")),
+        )
+        service.save(
+            appConfig = service.appConfig.copy(jackettConfig = JackettConfig(connections = listOf(connection))),
+        )
+
+        val ordered = ConfigurationService(json, path).appConfig.jackettConfig.ordered
+        val reloaded = ordered.single() as DockerJackettConnection
+
+        assertTrue(reloaded.useProxy)
+        assertEquals("proxy-1", reloaded.proxyServerId)
+        assertEquals(FlareSolverrMode.REMOTE, reloaded.flareSolverr.mode)
+        assertTrue(reloaded.indexerPriority.enabled)
+        assertEquals(4, reloaded.indexerPriority.batchSize)
+        assertEquals(listOf("1337x", "yts"), reloaded.indexerPriority.order)
+    }
+
+    @Test
+    fun `a write failure keeps the previous config in memory`() {
+        val service = ConfigurationService(json, path)
+        val before = service.appConfig
+        // A directory where the target file should be makes the final move fail.
+        Files.delete(path)
+        Files.createDirectory(path)
+
+        service.save(appConfig = before.copy())
+
+        assertEquals(before, service.appConfig)
+    }
+
+    @Test
+    fun `concurrent saves do not corrupt the file`() {
+        val service = ConfigurationService(json, path)
+        val appConfig = service.appConfig
+        val threads = (1..8).map { index ->
+            Thread {
+                repeat(20) {
+                    service.save(
+                        appConfig = appConfig.copy(
+                            paths = AppPaths(root = "/data/$index"),
+                        ),
+                    )
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertTrue(written.containsKey("paths"), "the file stays valid JSON")
+    }
+}

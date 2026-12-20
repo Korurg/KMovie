@@ -1,5 +1,6 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.TitleAudioPreferenceRecord
 import com.github.korurg.database.entity.TitleAudioPreference
 import com.github.korurg.database.entity.id
 import com.github.korurg.database.entity.title
@@ -16,20 +17,23 @@ import org.babyfish.jimmer.sql.kt.ast.expression.eq
 class TitleAudioPreferenceRepository(private val sql: KSqlClient) {
 
     /** The studio preferred for [titleId], if any choice was ever remembered. */
-    fun find(titleId: Long): TitleAudioPreference? = sql.createQuery(TitleAudioPreference::class) {
+    fun find(titleId: Long): TitleAudioPreferenceRecord? = sql.createQuery(TitleAudioPreference::class) {
         where(table.title.id eq titleId)
         select(table)
-    }.fetchOneOrNull()
+    }.fetchOneOrNull()?.toRecord()
 
     /** Stores the preference, replacing the previous one. */
-    fun remember(titleId: Long, studioId: Long): TitleAudioPreference {
-        val existing = find(titleId)
+    fun remember(titleId: Long, studioId: Long): TitleAudioPreferenceRecord {
+        val existing = sql.createQuery(TitleAudioPreference::class) {
+            where(table.title.id eq titleId)
+            select(table)
+        }.fetchOneOrNull()
         val draft = TitleAudioPreference {
             existing?.let { id = it.id }
             title { id = titleId }
             studio { id = studioId }
             updatedAt = System.currentTimeMillis()
         }
-        return sql.saveOrInsert(existing, draft)
+        return sql.saveOrInsert(existing, draft).toRecord()
     }
 }

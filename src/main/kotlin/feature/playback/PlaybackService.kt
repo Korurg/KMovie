@@ -1,11 +1,18 @@
 package com.github.korurg.feature.playback
 
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.feature.playback.domain.PlaybackRequest
+import com.github.korurg.feature.playback.client.AudioApplyTarget
+import com.github.korurg.feature.playback.client.PlaybackHooks
+import com.github.korurg.feature.playback.client.PlaybackSession
+import com.github.korurg.feature.playback.domain.PlaybackChoice
+import com.github.korurg.feature.playback.domain.PlaybackEvent
+import com.github.korurg.feature.playback.domain.PlaybackSessionOptions
 import com.github.korurg.feature.playback.domain.Playhead
-import com.github.korurg.feature.torrserver.client.TorrServerClient
+import com.github.korurg.feature.playback.domain.VlcLaunch
+import com.github.korurg.feature.playback.domain.startPosition
+import com.github.korurg.feature.torrserver.TorrServerApiService
 import com.github.korurg.shared.coroutines.runCatchingCancellable
-import com.github.korurg.ui.MessageKey
+import com.github.korurg.shared.playback.PlaybackRequest
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -16,8 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicReference
 
 private val logger = KotlinLogging.logger {}
@@ -36,20 +43,20 @@ private val logger = KotlinLogging.logger {}
  *    known, and whatever stream plays is remembered for the file and the title.
  *
  * VLC is a child of this application: one session is alive at a time, and it is
- * terminated when the application exits ([terminate]). Closing the window closes the
- * player, the same way it closes the TorrServer container.
+ * terminated when the application exits ([terminateAndSave]). Closing the window closes
+ * the player, the same way it closes the TorrServer container.
  */
 class PlaybackService(
-    internal val client: TorrServerClient,
-    internal val progress: WatchProgressRepository,
+    private val torrServer: TorrServerApiService,
+    progress: WatchProgressRepository,
     private val scope: CoroutineScope,
-    internal val hooks: PlaybackHooks,
-    internal val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val hooks: PlaybackHooks,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private val _notices = MutableStateFlow<MessageKey?>(null)
+    private val _events = MutableStateFlow<PlaybackEvent?>(null)
 
-    /** Last user-visible outcome, consumed by the screen that started playback. */
-    val notices: StateFlow<MessageKey?> = _notices.asStateFlow()
+    /** Last user-visible outcome, consumed by the shell. */
+    val events: StateFlow<PlaybackEvent?> = _events.asStateFlow()
 
     private val _active = MutableStateFlow<PlaybackRequest?>(null)
 
@@ -70,14 +77,18 @@ class PlaybackService(
     @Volatile
     private var terminated = false
 
-    fun consumeNotice(): MessageKey? {
-        val current = _notices.value
-        _notices.value = null
+    private val files = PlaybackFileService(torrServer, progress, hooks, ioDispatcher, ::publishEvent)
+    private val audio = PlaybackAudioService(progress, hooks, ioDispatcher)
+
+    /** Takes the last user-visible outcome, if any. */
+    fun consumeEvent(): PlaybackEvent? {
+        val current = _events.value
+        _events.value = null
         return current
     }
 
-    internal fun notice(key: MessageKey) {
-        _notices.value = key
+    private fun publishEvent(event: PlaybackEvent) {
+        _events.value = event
     }
 
     /**
@@ -89,12 +100,9 @@ class PlaybackService(
         val executable = hooks.executableProvider().trim()
         if (executable.isEmpty()) {
             logger.warn { "vlc: executable is not configured" }
-            notice(MessageKey.VLC_NOT_CONFIGURED)
+            publishEvent(PlaybackEvent.PlayerUnavailable)
             return
         }
-        // One player at a time: the new session starts only after the previous one has
-        // fully finished storing and stopping. Cancelling without joining let the old
-        // session's cleanup run against the new session's state.
         val previous = tracking
         tracking = scope.launch {
             previous?.cancelAndJoin()
@@ -104,15 +112,7 @@ class PlaybackService(
         }
     }
 
-    /**
-     * Stops the player and tracking. Called on application exit, so VLC never
-     * outlives the window it was started from.
-     *
-     * The position is written here, before the player goes away: cancelling the
-     * tracking coroutine could otherwise drop the last few seconds of the session.
-     * This is the one place `runBlocking` is allowed: the process is exiting and there
-     * is no scope left to write into.
-     */
+    /** Stops the player and tracking without touching the database. */
     fun terminate() {
         terminated = true
         tracking?.cancel()
@@ -121,20 +121,25 @@ class PlaybackService(
         tracking = null
         val running = session.getAndSet(null)
         if (running != null) {
-            runCatching {
-                runBlocking { running.store() }
-            }.onFailure { logger.error(it) { "database: cannot save watch position on exit" } }
             running.stop()
         }
     }
 
-    /**
-     * Saves and stops the current session without blocking the caller.
-     *
-     * This runs on the IO dispatcher inside the play transition: the caller is a
-     * click on a Compose screen, and a blocking SQLite write there stalls the UI thread
-     * for as long as the database takes.
-     */
+    /** Saves the current position and stops the player. */
+    suspend fun terminateAndSave() {
+        terminated = true
+        tracking?.cancel()
+        audioApply?.cancel()
+        audioApply = null
+        tracking = null
+        val running = session.getAndSet(null)
+        if (running != null) {
+            runCatchingCancellable { running.store() }
+                .onFailure { logger.error(it) { "database: cannot save watch position on exit" } }
+            running.stop()
+        }
+    }
+
     private suspend fun stopCurrent() {
         val running = session.getAndSet(null) ?: return
         withContext(ioDispatcher) {
@@ -147,39 +152,42 @@ class PlaybackService(
     private suspend fun runSession(request: PlaybackRequest, executable: String) {
         if (terminated) return
         val hash = request.torrentHash.lowercase()
-        val resumed = loadResume(hash, request)
-        val file = resolvePlayableFile(request, hash) ?: return
+        val resumed = files.loadResume(hash, request)
+        val file = files.resolvePlayableFile(request, hash) ?: return
         val episodeId = hooks.episodeResolver(request)
-        val titleId = resolveTitleId(request)
-        val preferred = preferredAudio(request, resumed, titleId)
-        markWatched(hash, request, file, episodeId, preferred)
-        // Clicking a watched episode is an explicit replay from zero; otherwise resume
-        // the stored playhead (even a finished file resumes its last minutes).
-        val startSeconds = startPosition(resumed, request.restartFromBeginning)
+        val titleId = files.resolveTitleId(request)
+        val preferred = audio.preferredAudio(request, resumed, titleId)
+        files.markWatched(hash, request, file, episodeId, preferred)
+        val startSeconds = startPosition(resumed?.positionSeconds, request.restartFromBeginning)
         val launch = hooks.commandBuilder.build(
             executable,
-            client.playUrl(hash, file.id),
+            torrServer.playUrl(hash, file.id),
             startSeconds,
             preferred.trackIndex,
         )
         logger.info { "vlc: starting ${launch.safeCommand().joinToString(" ")}" }
         val process = startProcess(launch, executable) ?: return
-        // Seeded with the resume point: VLC needs a couple of seconds to answer, and
-        // closing it right away must not erase a position that was already known.
-        val initial = Playhead(
-            position = startSeconds,
-            duration = resumed?.durationSeconds ?: 0,
-            finished = false,
-        )
+        val initial = Playhead(position = startSeconds, duration = resumed?.durationSeconds ?: 0, finished = false)
         val running = PlaybackSession(
             launch = launch,
             process = process,
             initial = initial,
-            storage = { playhead -> store(hash, request.filePath, file.id, episodeId, playhead) },
+            storage = { playhead -> files.store(hash, request.filePath, file.id, episodeId, playhead) },
             options = PlaybackSessionOptions(
                 initialAudioTrackIndex = preferred.trackIndex,
                 audioStorage = { stream ->
-                    if (stream != null) persistChoice(hash, request.filePath, file.id, titleId, stream)
+                    if (stream != null) {
+                        audio.persistChoice(
+                            PlaybackChoice(
+                                hash = hash,
+                                filePath = request.filePath,
+                                fileIndex = file.id,
+                                titleId = titleId,
+                                stream = stream,
+                                audioStreams = session.get()?.audioStreams.orEmpty(),
+                            ),
+                        )
+                    }
                 },
             ),
         )
@@ -189,22 +197,26 @@ class PlaybackService(
             ?.takeIf { preferred.trackIndex == null }
             ?.let { studioId -> AudioApplyTarget(running, launch, request, file, titleId, studioId) }
         val ownAudioJob = audioTarget?.let { startAudioApply(it) }
-        // The audio job belongs to this session: a later session must not cancel it,
-        // and this session's `finally` must not cancel the next session's job.
         try {
             running.track(scope)
         } finally {
             ownAudioJob?.cancel()
             session.compareAndSet(running, null)
             running.stop()
-            // Only the session that is still the active one clears it: a session that
-            // was replaced by a newer one must not blank the newer request.
             _active.compareAndSet(request, null)
         }
     }
 
     private fun startAudioApply(target: AudioApplyTarget): Job {
         audioApply?.cancel()
-        return scope.launch { applyPreferredAudio(target) }.also { audioApply = it }
+        return scope.launch { audio.applyPreferredAudio(target) }.also { audioApply = it }
+    }
+
+    private fun startProcess(launch: VlcLaunch, executable: String): Process? = try {
+        ProcessBuilder(launch.command).start()
+    } catch (e: IOException) {
+        logger.warn(e) { "vlc: cannot start $executable" }
+        publishEvent(PlaybackEvent.PlayerStartFailed)
+        null
     }
 }

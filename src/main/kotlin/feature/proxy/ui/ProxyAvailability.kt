@@ -10,13 +10,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.korurg.configuration.model.ProxyServer
-import com.github.korurg.feature.proxy.AddressHealth
-import com.github.korurg.feature.proxy.Reachability
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.proxy.domain.AddressHealth
+import com.github.korurg.feature.proxy.domain.ProxyServerUi
+import com.github.korurg.feature.proxy.domain.Reachability
+import com.github.korurg.ui.i18n.localizedText
 
 @Composable
-internal fun AvailabilityRow(row: AddressHealth, servers: List<ProxyServer>) {
+internal fun AvailabilityRow(row: AddressHealth, servers: List<ProxyServerUi>) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(row.target.label, style = MaterialTheme.typography.bodyMedium)
         Row(

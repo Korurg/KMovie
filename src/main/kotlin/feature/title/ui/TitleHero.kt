@@ -24,9 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.episodes.domain.EpisodeRef
-import com.github.korurg.feature.episodes.domain.TitleCard
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.title.domain.TitleCardModel
+import com.github.korurg.shared.episode.EpisodeRef
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.CardColor
 import com.github.korurg.ui.widgets.GenrePill
 import com.github.korurg.ui.widgets.MediaBadge
@@ -42,7 +42,7 @@ import com.github.korurg.ui.widgets.RatingBadge
  */
 @Composable
 fun TitleHero(
-    card: TitleCard,
+    card: TitleCardModel,
     action: HeroAction?,
     onWatch: () -> Unit,
     watching: Boolean,
@@ -74,7 +74,7 @@ fun TitleHero(
 }
 
 @Composable
-private fun HeroTitle(card: TitleCard) {
+private fun HeroTitle(card: TitleCardModel) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -91,7 +91,7 @@ private fun HeroTitle(card: TitleCard) {
 }
 
 @Composable
-private fun HeroOriginalTitle(card: TitleCard) {
+private fun HeroOriginalTitle(card: TitleCardModel) {
     // The original name is second only when it adds something: for many
     // localized titles it is the same word in Latin letters.
     card.originalTitle?.takeIf { it != card.title }?.let {
@@ -106,7 +106,7 @@ private fun HeroOriginalTitle(card: TitleCard) {
 }
 
 @Composable
-private fun HeroMeta(card: TitleCard) {
+private fun HeroMeta(card: TitleCardModel) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -123,7 +123,7 @@ private fun HeroMeta(card: TitleCard) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HeroGenres(card: TitleCard) {
+private fun HeroGenres(card: TitleCardModel) {
     if (card.genres.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             card.genres.forEach { GenrePill(it) }
@@ -132,7 +132,7 @@ private fun HeroGenres(card: TitleCard) {
 }
 
 @Composable
-private fun HeroTagline(card: TitleCard) {
+private fun HeroTagline(card: TitleCardModel) {
     card.tagline?.let {
         Text(
             text = it,
@@ -143,7 +143,7 @@ private fun HeroTagline(card: TitleCard) {
 }
 
 @Composable
-private fun HeroOverview(card: TitleCard) {
+private fun HeroOverview(card: TitleCardModel) {
     card.overview?.let {
         Text(
             text = it,
@@ -210,7 +210,7 @@ private fun HeroAction(action: HeroAction?, onWatch: () -> Unit, watching: Boole
 }
 
 /** `44–57 min` for a series, `166 min` for a film, nothing when unknown. */
-private fun TitleCard.runtimeLabel(): String? {
+private fun TitleCardModel.runtimeLabel(): String? {
     val minutes = runtimeMinutes ?: return null
     val hours = minutes / 60
     val rest = minutes % 60

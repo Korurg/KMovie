@@ -12,47 +12,30 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.github.korurg.configuration.model.ProxyMode
-import com.github.korurg.configuration.model.ProxyServer
-import com.github.korurg.feature.proxy.ProxyHealthService
-import com.github.korurg.feature.proxy.Reachability
-import com.github.korurg.feature.proxy.domain.Route
-import com.github.korurg.feature.settings.ui.Choice
-import com.github.korurg.feature.settings.ui.SettingPicker
-import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.feature.proxy.domain.ProxyServerUi
+import com.github.korurg.feature.proxy.domain.Reachability
 import com.github.korurg.shared.speed.SpeedResult
 import com.github.korurg.shared.speed.formatMegabitsPerSecond
 import com.github.korurg.shared.speed.formatSpeedSampleMegabytes
-import com.github.korurg.ui.localizedText
-import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.launch
-
-private val logger = KotlinLogging.logger {}
+import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.widgets.settings.Choice
+import com.github.korurg.ui.widgets.settings.SettingPicker
 
 private const val PORT_MIN = 1
 private const val PORT_MAX = 65535
 
 @Composable
 internal fun ProxyServerEditor(
-    server: ProxyServer,
-    onChange: (ProxyServer) -> Unit,
+    server: ProxyServerUi,
+    check: ProxyServerCheckUiState,
+    onChange: (ProxyServerUi) -> Unit,
     onRemove: () -> Unit,
-    health: ProxyHealthService,
+    onCheck: (ProxyServerCheckKind) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    var ping by remember(server.id) { mutableStateOf<Reachability?>(null) }
-    var speed by remember(server.id) { mutableStateOf<SpeedResult?>(null) }
-    var busy by remember(server.id) { mutableStateOf(false) }
-
     Column(modifier = Modifier.fillMaxWidth()) {
         ProxyEditorHeader(server, onChange, onRemove)
         ProxyIdentityFields(server, onChange)
@@ -60,38 +43,16 @@ internal fun ProxyServerEditor(
         ProxyAuthFields(server, onChange)
         ProxyCheckButtons(
             server = server,
-            busy = busy,
-            onPing = {
-                scope.launch {
-                    busy = true
-                    try {
-                        runCatchingCancellable { health.ping(server) }
-                            .onSuccess { ping = it }
-                            .onFailure { logger.error(it) { "proxy: ping check failed unexpectedly" } }
-                    } finally {
-                        busy = false
-                    }
-                }
-            },
-            onSpeed = {
-                scope.launch {
-                    busy = true
-                    try {
-                        runCatchingCancellable { health.speed(Route(server)) }
-                            .onSuccess { speed = it }
-                            .onFailure { logger.error(it) { "proxy: speed check failed unexpectedly" } }
-                    } finally {
-                        busy = false
-                    }
-                }
-            },
+            busy = check.busy,
+            onPing = { onCheck(ProxyServerCheckKind.PING) },
+            onSpeed = { onCheck(ProxyServerCheckKind.SPEED) },
         )
-        ProxyCheckResults(ping, speed)
+        ProxyCheckResults(check.ping, check.speed)
     }
 }
 
 @Composable
-private fun ProxyEditorHeader(server: ProxyServer, onChange: (ProxyServer) -> Unit, onRemove: () -> Unit) {
+private fun ProxyEditorHeader(server: ProxyServerUi, onChange: (ProxyServerUi) -> Unit, onRemove: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -112,7 +73,7 @@ private fun ProxyEditorHeader(server: ProxyServer, onChange: (ProxyServer) -> Un
 }
 
 @Composable
-private fun ProxyIdentityFields(server: ProxyServer, onChange: (ProxyServer) -> Unit) {
+private fun ProxyIdentityFields(server: ProxyServerUi, onChange: (ProxyServerUi) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -133,7 +94,7 @@ private fun ProxyIdentityFields(server: ProxyServer, onChange: (ProxyServer) -> 
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             SettingPicker(
-                options = ProxyServer.TYPES.map { Choice(it, it) },
+                options = ProxyServerUi.TYPES.map { Choice(it, it) },
                 selected = server.type,
                 onSelect = { onChange(server.copy(type = it)) },
             )
@@ -142,7 +103,7 @@ private fun ProxyIdentityFields(server: ProxyServer, onChange: (ProxyServer) -> 
 }
 
 @Composable
-private fun ProxyAddressFields(server: ProxyServer, onChange: (ProxyServer) -> Unit) {
+private fun ProxyAddressFields(server: ProxyServerUi, onChange: (ProxyServerUi) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -166,7 +127,7 @@ private fun ProxyAddressFields(server: ProxyServer, onChange: (ProxyServer) -> U
 }
 
 @Composable
-private fun ProxyAuthFields(server: ProxyServer, onChange: (ProxyServer) -> Unit) {
+private fun ProxyAuthFields(server: ProxyServerUi, onChange: (ProxyServerUi) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -197,7 +158,7 @@ private fun ProxyAuthFields(server: ProxyServer, onChange: (ProxyServer) -> Unit
 }
 
 @Composable
-private fun ProxyCheckButtons(server: ProxyServer, busy: Boolean, onPing: () -> Unit, onSpeed: () -> Unit) {
+private fun ProxyCheckButtons(server: ProxyServerUi, busy: Boolean, onPing: () -> Unit, onSpeed: () -> Unit) {
     val enabled = !busy && server.host.isNotBlank() && server.port in PORT_MIN..PORT_MAX
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -242,16 +203,4 @@ private fun ProxyCheckResults(ping: Reachability?, speed: SpeedResult?) {
             },
         )
     }
-}
-
-internal fun modeTitleKey(mode: ProxyMode): String = when (mode) {
-    ProxyMode.DIRECT_ONLY -> "proxyModeDirectOnly"
-    ProxyMode.AUTO -> "proxyModeAuto"
-    ProxyMode.PROXY_PREFERRED -> "proxyModeProxyPreferred"
-}
-
-internal fun modeDescriptionKey(mode: ProxyMode): String = when (mode) {
-    ProxyMode.DIRECT_ONLY -> "proxyModeDirectOnlyDescription"
-    ProxyMode.AUTO -> "proxyModeAutoDescription"
-    ProxyMode.PROXY_PREFERRED -> "proxyModeProxyPreferredDescription"
 }

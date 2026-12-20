@@ -1,6 +1,10 @@
 package com.github.korurg.database
 
 import com.github.korurg.database.domain.AudioStudioRecord
+import com.github.korurg.database.domain.DEFAULT_AUDIO_STUDIO_RATING
+import com.github.korurg.database.domain.MAX_AUDIO_STUDIO_RATING
+import com.github.korurg.database.domain.MIN_AUDIO_STUDIO_RATING
+import com.github.korurg.database.domain.StudioAliasRecord
 import com.github.korurg.database.entity.AudioStudio
 import com.github.korurg.database.entity.StudioAlias
 import com.github.korurg.database.entity.canonicalName
@@ -31,16 +35,16 @@ class AudioStudioRepository(private val sql: KSqlClient) {
         return findById(alias.studio.id)
     }
 
-    /** Every alias row, for fuzzy matching; the studio count stays small. */
+    /** The studio by its id. */
     fun findById(id: Long): AudioStudioRecord? = sql.createQuery(AudioStudio::class) {
         where(table.id eq id)
         select(table)
     }.fetchOneOrNull()?.toRecord()
 
     /** Every alias row, for fuzzy matching; the studio count stays small. */
-    fun allAliases(): List<StudioAlias> = sql.createQuery(StudioAlias::class) {
+    fun allAliases(): List<StudioAliasRecord> = sql.createQuery(StudioAlias::class) {
         select(table)
-    }.execute()
+    }.execute().map { it.toRecord() }
 
     /** Every studio, most wanted first, then by name. */
     fun all(): List<AudioStudioRecord> = sql.createQuery(AudioStudio::class) {
@@ -49,12 +53,16 @@ class AudioStudioRepository(private val sql: KSqlClient) {
     }.execute().map { it.toRecord() }
 
     /** Creates a studio together with its first alias; the caller reuses [findByNormalizedKey] first. */
-    fun createStudio(canonicalName: String, normalizedKey: String, rating: Int = DEFAULT_RATING): AudioStudioRecord {
+    fun createStudio(
+        canonicalName: String,
+        normalizedKey: String,
+        rating: Int = DEFAULT_AUDIO_STUDIO_RATING,
+    ): AudioStudioRecord {
         val now = System.currentTimeMillis()
         val studio = sql.save(
             AudioStudio {
                 this.canonicalName = canonicalName
-                this.rating = rating.coerceIn(MIN_RATING, MAX_RATING)
+                this.rating = rating.coerceIn(MIN_AUDIO_STUDIO_RATING, MAX_AUDIO_STUDIO_RATING)
                 createdAt = now
                 updatedAt = now
             },
@@ -87,22 +95,11 @@ class AudioStudioRepository(private val sql: KSqlClient) {
             AudioStudio {
                 id = studioId
                 this.canonicalName = existing.canonicalName
-                this.rating = rating.coerceIn(MIN_RATING, MAX_RATING)
+                this.rating = rating.coerceIn(MIN_AUDIO_STUDIO_RATING, MAX_AUDIO_STUDIO_RATING)
                 createdAt = existing.createdAt
                 updatedAt = System.currentTimeMillis()
             },
         )
         return findById(studioId)
-    }
-
-    companion object {
-        /** Min rating. */
-        const val MIN_RATING = 1
-
-        /** Max rating. */
-        const val MAX_RATING = 5
-
-        /** Default rating. */
-        const val DEFAULT_RATING = 3
     }
 }

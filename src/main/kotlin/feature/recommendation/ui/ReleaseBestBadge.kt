@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.i18n.localizedText
 
 /** The badge that marks the best-scoring release of a page. */
 @Composable

@@ -1,5 +1,7 @@
 package com.github.korurg.feature.episodes.domain
 
+import com.github.korurg.shared.episode.EpisodeRef
+
 /**
  * One episode as the series block shows it.
  *

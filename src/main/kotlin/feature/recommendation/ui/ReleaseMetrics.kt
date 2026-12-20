@@ -25,12 +25,12 @@ import com.github.korurg.feature.recommendation.domain.SpeedAssessment
 import com.github.korurg.feature.recommendation.domain.VoiceAssessment
 import com.github.korurg.shared.speed.formatMegabitsPerSecond
 import com.github.korurg.shared.video.VideoQuality
-import com.github.korurg.ui.Tooltip
-import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.DangerColor
 import com.github.korurg.ui.theme.MutedColor
 import com.github.korurg.ui.theme.SuccessColor
 import com.github.korurg.ui.theme.WarningColor
+import com.github.korurg.ui.widgets.Tooltip
 
 /**
  * The three traffic lights of one release: seeders, speed and dubbing, in priority

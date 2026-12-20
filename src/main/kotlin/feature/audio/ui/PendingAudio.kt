@@ -1,6 +1,6 @@
 package com.github.korurg.feature.audio.ui
 
-import com.github.korurg.feature.audio.domain.AudioOption
+import com.github.korurg.shared.audio.AudioOption
 
 /**
  * A dubbing choice waiting on the user.

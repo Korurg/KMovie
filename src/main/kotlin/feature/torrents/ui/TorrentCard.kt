@@ -38,21 +38,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.torrserver.api.response.TorrentStatus
-import com.github.korurg.feature.torrserver.domain.TORRENT_PROGRESS_COMPLETE
-import com.github.korurg.feature.torrserver.domain.TorrentState
-import com.github.korurg.feature.torrserver.magnetLink
+import com.github.korurg.feature.torrents.domain.TORRENT_ITEM_PROGRESS_COMPLETE
+import com.github.korurg.feature.torrents.domain.TorrentItem
+import com.github.korurg.feature.torrents.domain.TorrentItemState
+import com.github.korurg.shared.format.formatDuration
+import com.github.korurg.shared.format.formatSize
+import com.github.korurg.shared.format.formatSpeed
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.isVideo
-import com.github.korurg.ui.MagnetCopyButton
-import com.github.korurg.ui.formatDuration
-import com.github.korurg.ui.formatSize
-import com.github.korurg.ui.formatSpeed
-import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.CardColor
 import com.github.korurg.ui.theme.PosterPlaceholderEnd
 import com.github.korurg.ui.theme.PosterPlaceholderStart
 import com.github.korurg.ui.theme.SuccessColor
+import com.github.korurg.ui.widgets.MagnetCopyButton
 
 private const val HASH_PREFIX_LENGTH = 8
 private const val HASH_SUFFIX_LENGTH = 4
@@ -68,7 +67,7 @@ private const val HASH_SUFFIX_LENGTH = 4
  * [tracker] and [quality] come from the database: TorrServer does not report them.
  */
 @Composable
-fun TorrentCard(torrent: TorrentStatus, state: TorrentCardUiState, actions: TorrentCardActions) {
+fun TorrentCard(torrent: TorrentItem, state: TorrentCardUiState, actions: TorrentCardActions) {
     Surface(
         color = CardColor,
         shape = MaterialTheme.shapes.medium,
@@ -87,7 +86,7 @@ fun TorrentCard(torrent: TorrentStatus, state: TorrentCardUiState, actions: Torr
 }
 
 @Composable
-private fun TorrentCardHeader(torrent: TorrentStatus, quality: String?, tracker: String?, addedAgo: String?) {
+private fun TorrentCardHeader(torrent: TorrentItem, quality: String?, tracker: String?, addedAgo: String?) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         PosterBadge(quality)
         Column(Modifier.weight(1f)) {
@@ -158,7 +157,7 @@ private fun PosterBadge(quality: String?) {
 }
 
 @Composable
-private fun TorrentProgress(torrent: TorrentStatus) {
+private fun TorrentProgress(torrent: TorrentItem) {
     val progress = torrent.progress
     when {
         progress != null -> Row(
@@ -168,7 +167,7 @@ private fun TorrentProgress(torrent: TorrentStatus) {
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.weight(1f).height(5.dp),
-                color = if (progress >= TORRENT_PROGRESS_COMPLETE) {
+                color = if (progress >= TORRENT_ITEM_PROGRESS_COMPLETE) {
                     SuccessColor
                 } else {
                     MaterialTheme.colorScheme.primary
@@ -182,23 +181,23 @@ private fun TorrentProgress(torrent: TorrentStatus) {
             )
         }
 
-        torrent.state == TorrentState.GETTING_INFO ->
+        torrent.state == TorrentItemState.GETTING_INFO ->
             LinearProgressIndicator(Modifier.fillMaxWidth().height(5.dp))
     }
 }
 
 @Composable
-private fun progressCaption(torrent: TorrentStatus, progress: Float): String {
+private fun progressCaption(torrent: TorrentItem, progress: Float): String {
     val percent = (progress * 100).toInt()
     return when (torrent.state) {
-        TorrentState.WORKING, TorrentState.IN_DB ->
-            if (progress >= TORRENT_PROGRESS_COMPLETE) {
+        TorrentItemState.WORKING, TorrentItemState.IN_DB ->
+            if (progress >= TORRENT_ITEM_PROGRESS_COMPLETE) {
                 "${localizedText("ready")} · 100%"
             } else {
                 "$percent% · ${formatSize(torrent.loadedSize)} / ${formatSize(torrent.torrentSize)}"
             }
 
-        TorrentState.GETTING_INFO, TorrentState.ADDED -> localizedText("torrentStateMetadata")
+        TorrentItemState.GETTING_INFO, TorrentItemState.ADDED -> localizedText("torrentStateMetadata")
 
         else -> "$percent%"
     }
@@ -206,14 +205,14 @@ private fun progressCaption(torrent: TorrentStatus, progress: Float): String {
 
 @Composable
 private fun TorrentCardActionsRow(
-    torrent: TorrentStatus,
+    torrent: TorrentItem,
     expanded: Boolean,
     onToggle: () -> Unit,
     onRemove: () -> Unit,
     onDrop: () -> Unit,
 ) {
     val fileCount = torrent.allFiles.size
-    val magnet = magnetLink(torrent.hash, torrent.displayTitle)
+    val magnet = torrent.magnetLink
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = "${localizedText("seeders")} ${torrent.connectedSeeders} · " +
@@ -244,7 +243,7 @@ private fun TorrentCardActionsRow(
         IconButton(
             onClick = onDrop,
             modifier = Modifier.size(26.dp),
-            enabled = torrent.state != TorrentState.IN_DB,
+            enabled = torrent.state != TorrentItemState.IN_DB,
         ) {
             Icon(
                 Icons.Default.Eject,
@@ -264,7 +263,7 @@ private fun TorrentCardActionsRow(
 }
 
 @Composable
-private fun QueuedFiles(torrent: TorrentStatus, progressByPath: Map<String, Int>, onPlay: (TorrentFile) -> Unit) {
+private fun QueuedFiles(torrent: TorrentItem, progressByPath: Map<String, Int>, onPlay: (TorrentFile) -> Unit) {
     val files = torrent.allFiles
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     if (files.isEmpty()) {

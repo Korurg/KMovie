@@ -30,7 +30,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.jackett.domain.JackettConnectionState
-import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.CardColor
 import com.github.korurg.ui.theme.SuccessColor
 

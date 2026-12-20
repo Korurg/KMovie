@@ -22,10 +22,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.tmdb.posters.TmdbPosterCache
 import com.github.korurg.ui.theme.PosterPlaceholderEnd
 import com.github.korurg.ui.theme.PosterPlaceholderStart
-import org.koin.compose.koinInject
 
 private const val FALLBACK_INITIAL_LENGTH = 4
 
@@ -38,19 +36,14 @@ private const val FALLBACK_INITIAL_LENGTH = 4
  * gradient placeholder rather than leaving a hole in the grid.
  */
 @Composable
-fun Poster(
-    posterPath: String?,
-    fallbackText: String?,
-    modifier: Modifier = Modifier,
-    size: String = "w342",
-    cache: TmdbPosterCache = koinInject(),
-) {
+fun Poster(posterPath: String?, fallbackText: String?, modifier: Modifier = Modifier, size: String = "w342") {
     var image by remember(posterPath, size) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(posterPath, size) { mutableStateOf(false) }
-    val loader = remember(cache) { PosterImageLoader(cache) }
+    val store = LocalPosterImageStore.current
+    val loader = remember(store) { store?.let(::PosterImageLoader) }
 
-    LaunchedEffect(posterPath, size) {
-        if (posterPath.isNullOrBlank()) return@LaunchedEffect
+    LaunchedEffect(posterPath, size, loader) {
+        if (posterPath.isNullOrBlank() || loader == null) return@LaunchedEffect
         val loaded = loader.load(posterPath, size)
         if (loaded == null) {
             failed = true

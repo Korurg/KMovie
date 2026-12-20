@@ -1,7 +1,7 @@
 package com.github.korurg.feature.tmdb.posters
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.feature.tmdb.api.TmdbClient
+import com.github.korurg.feature.tmdb.client.TmdbClient
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient

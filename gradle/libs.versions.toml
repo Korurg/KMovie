@@ -20,8 +20,10 @@ ktor = "3.6.1"
 detekt = "2.0.0-alpha.8"
 ktlint-tool = "2.0.0"
 ktlint-gradle = "15.0.1"
+archunit = "1.5.1"
 
 [libraries]
+archunit = {module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit"}
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
 compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "material-icons" }

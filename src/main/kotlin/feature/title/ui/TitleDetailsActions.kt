@@ -1,7 +1,7 @@
 package com.github.korurg.feature.title.ui
 
-import com.github.korurg.feature.episodes.domain.EpisodeRow
-import com.github.korurg.feature.jackett.domain.SearchResult
+import com.github.korurg.feature.title.domain.TitleEpisodeRow
+import com.github.korurg.feature.title.domain.TitleRelease
 
 /**
  * What the title card can do.
@@ -13,11 +13,11 @@ data class TitleDetailsActions(
     /** Callback invoked on season selected. */
     val onSeasonSelected: (Int) -> Unit,
     /** Callback invoked on play episode. */
-    val onPlayEpisode: (EpisodeRow) -> Unit,
+    val onPlayEpisode: (TitleEpisodeRow) -> Unit,
     /** Callback invoked on filter change. */
     val onFilterChange: (ReleaseFilters) -> Unit,
     /** Callback invoked on watch. */
-    val onWatch: (SearchResult) -> Unit,
+    val onWatch: (TitleRelease) -> Unit,
     /** Continues the file the card was opened from, when it was opened from one. */
     val onResumeFile: () -> Unit,
     /** Callback invoked on back. */

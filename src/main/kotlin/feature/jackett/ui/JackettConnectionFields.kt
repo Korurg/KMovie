@@ -15,15 +15,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.github.korurg.configuration.model.DockerJackettConnection
-import com.github.korurg.configuration.model.FlareSolverrConfig
-import com.github.korurg.configuration.model.FlareSolverrMode
-import com.github.korurg.configuration.model.ProxyServer
-import com.github.korurg.configuration.model.RemoteJackettInstance
-import com.github.korurg.feature.jackett.JackettProxyRules
-import com.github.korurg.feature.settings.ui.Choice
-import com.github.korurg.feature.settings.ui.SettingPicker
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.jackett.domain.FlareSolverrModeUi
+import com.github.korurg.feature.jackett.domain.FlareSolverrSettingsUi
+import com.github.korurg.feature.jackett.domain.JackettConnectionUi
+import com.github.korurg.feature.jackett.domain.JackettProxyChoice
+import com.github.korurg.feature.jackett.domain.JackettProxyRules
+import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.widgets.settings.Choice
+import com.github.korurg.ui.widgets.settings.SettingPicker
 
 private const val PORT_DIGITS = 5
 private const val PORT_MIN = 1
@@ -33,7 +32,7 @@ private const val TMPFS_MIN_MB = 16
 private const val TMPFS_MAX_MB = 8192
 
 @Composable
-internal fun RemoteFields(connection: RemoteJackettInstance, onChange: (RemoteJackettInstance) -> Unit) {
+internal fun RemoteFields(connection: JackettConnectionUi.Remote, onChange: (JackettConnectionUi.Remote) -> Unit) {
     OutlinedTextField(
         value = connection.name,
         onValueChange = { onChange(connection.copy(name = it)) },
@@ -60,7 +59,7 @@ internal fun RemoteFields(connection: RemoteJackettInstance, onChange: (RemoteJa
 }
 
 @Composable
-internal fun DockerFields(connection: DockerJackettConnection, onChange: (DockerJackettConnection) -> Unit) {
+internal fun DockerFields(connection: JackettConnectionUi.Docker, onChange: (JackettConnectionUi.Docker) -> Unit) {
     OutlinedTextField(
         value = connection.name,
         onValueChange = { onChange(connection.copy(name = it)) },
@@ -100,9 +99,9 @@ internal fun DockerFields(connection: DockerJackettConnection, onChange: (Docker
 
 @Composable
 internal fun ProxyFields(
-    connection: DockerJackettConnection,
-    proxyServers: List<ProxyServer>,
-    onChange: (DockerJackettConnection) -> Unit,
+    connection: JackettConnectionUi.Docker,
+    proxyServers: List<JackettProxyChoice>,
+    onChange: (JackettConnectionUi.Docker) -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -165,7 +164,7 @@ internal fun ProxyFields(
 }
 
 @Composable
-internal fun FlareSolverrFields(fs: FlareSolverrConfig, onChange: (FlareSolverrConfig) -> Unit) {
+internal fun FlareSolverrFields(fs: FlareSolverrSettingsUi, onChange: (FlareSolverrSettingsUi) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -178,7 +177,7 @@ internal fun FlareSolverrFields(fs: FlareSolverrConfig, onChange: (FlareSolverrC
     }
     if (!fs.enabled) return
     FlareSolverrModeButtons(fs, onChange)
-    if (fs.mode == FlareSolverrMode.DOCKER) {
+    if (fs.mode == FlareSolverrModeUi.DOCKER) {
         FlareSolverrDockerFields(fs, onChange)
     } else {
         FlareSolverrRemoteField(fs, onChange)
@@ -186,20 +185,20 @@ internal fun FlareSolverrFields(fs: FlareSolverrConfig, onChange: (FlareSolverrC
 }
 
 @Composable
-private fun FlareSolverrModeButtons(fs: FlareSolverrConfig, onChange: (FlareSolverrConfig) -> Unit) {
+private fun FlareSolverrModeButtons(fs: FlareSolverrSettingsUi, onChange: (FlareSolverrSettingsUi) -> Unit) {
     Row(
         modifier = Modifier.padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         OutlinedButton(
-            onClick = { onChange(fs.copy(mode = FlareSolverrMode.DOCKER)) },
-            enabled = fs.mode != FlareSolverrMode.DOCKER,
+            onClick = { onChange(fs.copy(mode = FlareSolverrModeUi.DOCKER)) },
+            enabled = fs.mode != FlareSolverrModeUi.DOCKER,
         ) {
             Text(localizedText("flaresolverrModeDocker"))
         }
         OutlinedButton(
-            onClick = { onChange(fs.copy(mode = FlareSolverrMode.REMOTE)) },
-            enabled = fs.mode != FlareSolverrMode.REMOTE,
+            onClick = { onChange(fs.copy(mode = FlareSolverrModeUi.REMOTE)) },
+            enabled = fs.mode != FlareSolverrModeUi.REMOTE,
         ) {
             Text(localizedText("flaresolverrModeRemote"))
         }
@@ -207,7 +206,7 @@ private fun FlareSolverrModeButtons(fs: FlareSolverrConfig, onChange: (FlareSolv
 }
 
 @Composable
-private fun FlareSolverrDockerFields(fs: FlareSolverrConfig, onChange: (FlareSolverrConfig) -> Unit) {
+private fun FlareSolverrDockerFields(fs: FlareSolverrSettingsUi, onChange: (FlareSolverrSettingsUi) -> Unit) {
     OutlinedTextField(
         value = fs.image,
         onValueChange = { onChange(fs.copy(image = it.trim())) },
@@ -243,12 +242,12 @@ private fun FlareSolverrDockerFields(fs: FlareSolverrConfig, onChange: (FlareSol
 }
 
 @Composable
-private fun FlareSolverrRemoteField(fs: FlareSolverrConfig, onChange: (FlareSolverrConfig) -> Unit) {
+private fun FlareSolverrRemoteField(fs: FlareSolverrSettingsUi, onChange: (FlareSolverrSettingsUi) -> Unit) {
     OutlinedTextField(
         value = fs.url,
         onValueChange = { onChange(fs.copy(url = it.trim())) },
         label = { Text(localizedText("flaresolverrUrl")) },
-        placeholder = { Text(FlareSolverrConfig.CONFIG_URL) },
+        placeholder = { Text(FlareSolverrSettingsUi.CONFIG_URL) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     )

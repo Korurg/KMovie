@@ -32,22 +32,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.episodes.domain.CardFact
-import com.github.korurg.feature.episodes.domain.EpisodeRef
-import com.github.korurg.feature.episodes.domain.TitleCard
-import com.github.korurg.feature.jackett.domain.SearchResponse
-import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
-import com.github.korurg.feature.recommendation.ui.ReleaseBestBadge
-import com.github.korurg.feature.recommendation.ui.ReleaseMetrics
-import com.github.korurg.feature.search.ui.CategoryChips
-import com.github.korurg.feature.search.ui.FilterRow
-import com.github.korurg.feature.search.ui.QualityChips
-import com.github.korurg.feature.search.ui.SeasonChips
-import com.github.korurg.feature.search.ui.SortChips
-import com.github.korurg.feature.search.ui.VoiceChips
-import com.github.korurg.ui.formatSize
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.title.domain.TitleCardModel
+import com.github.korurg.feature.title.domain.TitleFact
+import com.github.korurg.feature.title.domain.TitleRelease
+import com.github.korurg.feature.title.domain.TitleReleaseEvaluation
+import com.github.korurg.feature.title.domain.TitleReleaseResponse
+import com.github.korurg.shared.episode.EpisodeRef
+import com.github.korurg.shared.format.formatSize
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.CardColor
 
 /**
@@ -58,7 +50,7 @@ import com.github.korurg.ui.theme.CardColor
  * Only one thing differs between the two media types, and it is content, not layout:
  * a series has episodes.
  *
- * The page works with and without TMDB. [card] is built by the caller from whatever
+ * The page works with and without TMDB. [model] is built by the caller from whatever
  * answered, and every block disappears when it has nothing to show, so a release-only
  * title is the same screen with fewer sections rather than a separate screen.
  */
@@ -101,7 +93,7 @@ fun TitleDetailsPage(
 }
 
 @Composable
-private fun TitleDetailsHeader(card: TitleCard, actions: TitleDetailsActions) {
+private fun TitleDetailsHeader(card: TitleCardModel, actions: TitleDetailsActions) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IconButton(onClick = actions.onBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = localizedText("back"))
@@ -122,13 +114,13 @@ private fun TitleDetailsHeader(card: TitleCard, actions: TitleDetailsActions) {
 }
 
 /** The director and IMDb lines under the cast, as the mockup shows them. */
-internal fun TitleCard.referenceFooter(): List<CardFact> = buildList {
-    directors.firstOrNull()?.let { add(CardFact("director", it)) }
-    imdbId?.let { add(CardFact("imdb", it)) }
+internal fun TitleCardModel.referenceFooter(): List<TitleFact> = buildList {
+    directors.firstOrNull()?.let { add(TitleFact("director", it)) }
+    imdbId?.let { add(TitleFact("imdb", it)) }
 }
 
 /** The season/episode the resume note stopped at, when it named one. */
-internal fun TitleCard.ResumeFile.stoppedRef(): EpisodeRef? = season?.let { EpisodeRef(it, episode) }
+internal fun TitleCardModel.ResumeFile.stoppedRef(): EpisodeRef? = season?.let { EpisodeRef(it, episode) }
 
 /**
  * Filters of the release list.
@@ -138,7 +130,7 @@ internal fun TitleCard.ResumeFile.stoppedRef(): EpisodeRef? = season?.let { Epis
  */
 @Composable
 internal fun ReleaseFiltersRow(
-    response: SearchResponse,
+    response: TitleReleaseResponse,
     hasSeasons: Boolean,
     filters: ReleaseFilters,
     onFilterChange: (ReleaseFilters) -> Unit,
@@ -188,10 +180,10 @@ internal fun ReleaseFiltersRow(
 
 /** One release: its name on a full-width line, size and peers on the right. */
 internal fun pickBestRelease(
-    items: List<SearchResult>,
+    items: List<TitleRelease>,
     bestKey: String?,
-    evaluations: Map<String, ReleaseEvaluation>,
-): SearchResult? {
+    evaluations: Map<String, TitleReleaseEvaluation>,
+): TitleRelease? {
     if (items.isEmpty()) return null
     bestKey?.let { key -> items.firstOrNull { it.key == key }?.let { return it } }
     val scored = items.filter { it.key in evaluations }
@@ -203,10 +195,10 @@ internal fun pickBestRelease(
 
 @Composable
 internal fun ReleaseRow(
-    result: SearchResult,
+    result: TitleRelease,
     adding: Boolean,
     onWatch: () -> Unit,
-    evaluation: ReleaseEvaluation? = null,
+    evaluation: TitleReleaseEvaluation? = null,
     isBest: Boolean = false,
 ) {
     Surface(

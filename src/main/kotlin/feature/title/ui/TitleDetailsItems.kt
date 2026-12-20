@@ -14,12 +14,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.episodes.domain.EpisodeRef
-import com.github.korurg.feature.episodes.domain.EpisodeRow
-import com.github.korurg.feature.episodes.domain.TitleCard
-import com.github.korurg.feature.episodes.domain.TitleEpisodes
-import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.title.domain.TitleCardModel
+import com.github.korurg.feature.title.domain.TitleEpisodeRow
+import com.github.korurg.feature.title.domain.TitleEpisodesModel
+import com.github.korurg.feature.title.domain.TitleRelease
+import com.github.korurg.shared.episode.EpisodeRef
+import com.github.korurg.ui.i18n.localizedText
 
 internal fun LazyListScope.heroItem(model: TitleDetailsModel, actions: TitleDetailsActions, adding: Set<String>) {
     item(key = "hero") {
@@ -197,10 +197,10 @@ private fun resolveHero(model: TitleDetailsModel, actions: TitleDetailsActions):
 }
 
 private fun findResumeRow(
-    episodes: TitleEpisodes,
-    resumeFile: TitleCard.ResumeFile?,
+    episodes: TitleEpisodesModel,
+    resumeFile: TitleCardModel.ResumeFile?,
     resumeRef: EpisodeRef?,
-): EpisodeRow? = resumeFile?.let { file ->
+): TitleEpisodeRow? = resumeFile?.let { file ->
     episodes.seasons.asSequence()
         .flatMap { it.episodes.asSequence() }
         .firstOrNull { row ->
@@ -210,7 +210,7 @@ private fun findResumeRow(
         }
 }
 
-private fun bestHeroRelease(model: TitleDetailsModel, targetSeason: Int?): SearchResult? {
+private fun bestHeroRelease(model: TitleDetailsModel, targetSeason: Int?): TitleRelease? {
     val seasonFilterMatches = targetSeason == null ||
         model.filters.season == null ||
         model.filters.season == targetSeason

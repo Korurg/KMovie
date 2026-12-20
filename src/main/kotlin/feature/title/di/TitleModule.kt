@@ -1,34 +1,33 @@
 package com.github.korurg.feature.title.di
 
-import com.github.korurg.database.EpisodeRepository
+import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
-import com.github.korurg.feature.episodes.EpisodeCatalog
-import com.github.korurg.feature.episodes.EpisodeFileMapper
-import com.github.korurg.feature.episodes.SeriesBlockBuilder
-import com.github.korurg.feature.episodes.TorrentEpisodeService
+import com.github.korurg.di.titleWiringModule
 import com.github.korurg.feature.title.TitleService
-import com.github.korurg.feature.title.TmdbTitleMatcher
-import com.github.korurg.feature.title.ui.TitlePageState
-import com.github.korurg.shared.language.LanguageState
+import com.github.korurg.feature.title.TmdbTitleMatcherService
+import com.github.korurg.feature.title.ui.TitleStateHolder
 import org.koin.dsl.module
 
-/** The title card: its data layer, the match to TMDB and the hoisted card state. */
+/** The title card: its stored titles, the match to TMDB and the hoisted screen state. */
 fun titleModule() = module {
+    includes(titleWiringModule())
     single { TitleRepository(get()) }
-    single { EpisodeRepository(get()) }
-    single { EpisodeFileMapper(get(), get()) }
-    single { SeriesBlockBuilder(get(), get()) }
-    single { TorrentEpisodeService(get(), get()) }
-    single { EpisodeCatalog(get(), get(), get()) { get<LanguageState>().language } }
-    single { TmdbTitleMatcher(get(), get()) { get<LanguageState>().language } }
+    single { TitleLinksRepository(get()) }
+    single {
+        TmdbTitleMatcherService(get(), get()) {
+            get<ConfigurationService>().appConfig.generalConfig.language
+        }
+    }
     single {
         TitleService(
             titles = get(),
+            links = get(),
             releases = get(),
             matcher = get(),
-            language = { get<LanguageState>().language },
+            language = { get<ConfigurationService>().appConfig.generalConfig.language },
         )
     }
     // Hoisted above the screen switcher, so the card survives navigation.
-    single { TitlePageState() }
+    single { TitleStateHolder(get(), get()) }
 }

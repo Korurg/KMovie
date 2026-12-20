@@ -1,6 +1,6 @@
 package com.github.korurg.feature.title.ui
 
-import com.github.korurg.feature.jackett.domain.SortOption
+import com.github.korurg.feature.title.domain.TitleSort
 import com.github.korurg.shared.video.VideoQuality
 
 /**
@@ -19,7 +19,7 @@ data class ReleaseFilters(
     /** Season. */
     val season: Int? = null,
     /** Sort. */
-    val sort: SortOption = SortOption.RECOMMENDED,
+    val sort: TitleSort = TitleSort.RECOMMENDED,
     /** Whether descending. */
-    val descending: Boolean = SortOption.RECOMMENDED.defaultDescending,
+    val descending: Boolean = TitleSort.RECOMMENDED.defaultDescending,
 )

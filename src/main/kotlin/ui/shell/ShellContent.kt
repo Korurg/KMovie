@@ -1,0 +1,111 @@
+package com.github.korurg.ui.shell
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.github.korurg.feature.home.domain.ContinueWatchingItem
+import com.github.korurg.feature.home.domain.HomePopularTitle
+import com.github.korurg.feature.home.ui.HomePage
+import com.github.korurg.feature.search.domain.SearchOpenTarget
+import com.github.korurg.feature.search.ui.SearchPage
+import com.github.korurg.feature.title.domain.TitleOpenTarget
+import com.github.korurg.feature.title.ui.TitlePageHost
+import com.github.korurg.feature.torrents.ui.TorrentsPage
+import com.github.korurg.shared.id.TmdbId
+import com.github.korurg.shared.window.MonitorSize
+import com.github.korurg.ui.i18n.localizedText
+
+/** Stateless layout of the window shell. */
+@Composable
+fun ShellContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellActions) {
+    Surface {
+        Row(modifier = Modifier.fillMaxSize()) {
+            SidePanel(
+                selected = state.currentScreen.panelKey,
+                onNavigate = actions.onNavigate,
+                torrServerRunning = state.torrServerRunning,
+            )
+            Row(Modifier.weight(1f)) {
+                when (state.currentScreen) {
+                    Screen.HOME -> HomePage(
+                        onOpenContinue = { item -> actions.onTitleRequested(item.toTitleTarget()) },
+                        onOpenPopular = { title -> actions.onTitleRequested(title.toTitleTarget()) },
+                    )
+
+                    Screen.SEARCH -> {
+                        val target = state.titleTarget
+                        if (target != null) {
+                            TitlePageHost(
+                                target = target,
+                                monitorSize = monitorSize,
+                                onBack = actions.onTitleClosed,
+                            )
+                        } else {
+                            SearchPage(
+                                onOpenTitle = { target -> actions.onTitleRequested(target.toTitleTarget()) },
+                            )
+                        }
+                    }
+
+                    Screen.TORRENTS -> TorrentsPage()
+
+                    Screen.SETTINGS -> SettingsMenu(
+                        active = state.activeSettingsMenu,
+                        onSelect = actions.onSettingsMenuSelected,
+                    )
+                }
+            }
+        }
+    }
+    state.notices.firstOrNull()?.let { notice ->
+        AlertDialog(
+            onDismissRequest = actions.onNoticeDismissed,
+            title = { Text(localizedText("notice")) },
+            text = { Text(localizedText(notice.key)) },
+            confirmButton = {
+                TextButton(onClick = actions.onNoticeDismissed) { Text(localizedText("close")) }
+            },
+        )
+    }
+}
+
+private fun ContinueWatchingItem.toTitleTarget(): TitleOpenTarget = TitleOpenTarget.Resume(
+    torrentHash = torrentHash,
+    filePath = filePath,
+    fileName = filePath.substringAfterLast('/'),
+    name = title,
+    year = null,
+    type = mediaType,
+    season = season,
+    episode = episode,
+)
+
+private fun HomePopularTitle.toTitleTarget(): TitleOpenTarget = TitleOpenTarget.Tmdb(
+    id = TmdbId(id.toLong()),
+    type = type,
+    title = title,
+    originalTitle = originalTitle,
+    releaseYear = releaseYear,
+)
+
+private fun SearchOpenTarget.toTitleTarget(): TitleOpenTarget = when (this) {
+    is SearchOpenTarget.Tmdb -> TitleOpenTarget.Tmdb(
+        id = TmdbId(id.toLong()),
+        type = type,
+        title = title,
+        originalTitle = originalTitle,
+        releaseYear = releaseYear,
+    )
+
+    is SearchOpenTarget.Release -> TitleOpenTarget.Release(
+        name = name,
+        originalName = originalName,
+        year = year,
+        type = type,
+    )
+}

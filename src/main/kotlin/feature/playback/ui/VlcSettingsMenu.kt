@@ -13,27 +13,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.feature.playback.VlcLocator
-import com.github.korurg.feature.settings.ui.SettingsDivider
-import com.github.korurg.feature.settings.ui.SettingsItem
-import com.github.korurg.feature.settings.ui.SettingsPage
-import com.github.korurg.feature.settings.ui.SettingsSection
-import com.github.korurg.shared.coroutines.runCatchingCancellable
-import com.github.korurg.ui.localizedText
-import io.github.oshai.kotlinlogging.KotlinLogging
-import kotlinx.coroutines.launch
+import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.widgets.settings.SettingsDivider
+import com.github.korurg.ui.widgets.settings.SettingsItem
+import com.github.korurg.ui.widgets.settings.SettingsPage
+import com.github.korurg.ui.widgets.settings.SettingsSection
 import org.koin.compose.koinInject
-
-private val logger = KotlinLogging.logger {}
 
 /**
  * Path to the VLC executable.
@@ -42,21 +32,9 @@ private val logger = KotlinLogging.logger {}
  * should see, and be able to correct, what will actually be launched.
  */
 @Composable
-fun VlcSettingsMenu(configurationService: ConfigurationService = koinInject(), locator: VlcLocator = koinInject()) {
-    val scope = rememberCoroutineScope()
-    val saved = configurationService.appConfig.vlcConfig.executablePath
-    var path by remember { mutableStateOf(saved) }
-    var detecting by remember { mutableStateOf(false) }
-    var messageKey by remember { mutableStateOf<String?>(null) }
-    var messageDetail by remember { mutableStateOf<String?>(null) }
-
-    fun persist(value: String) {
-        configurationService.save(
-            appConfig = configurationService.appConfig.copy(
-                vlcConfig = configurationService.appConfig.vlcConfig.copy(executablePath = value),
-            ),
-        )
-    }
+fun VlcSettingsMenu() {
+    val holder: VlcSettingsStateHolder = koinInject()
+    val state by holder.state.collectAsState()
 
     SettingsPage(
         title = localizedText("vlcSettings"),
@@ -68,32 +46,9 @@ fun VlcSettingsMenu(configurationService: ConfigurationService = koinInject(), l
                 description = localizedText("vlcPathDescription"),
             ) {
                 VlcPathEditor(
-                    state = VlcPathUiState(path, detecting, messageKey, messageDetail),
-                    onPathChange = {
-                        path = it
-                        messageKey = null
-                        messageDetail = null
-                        persist(it)
-                    },
-                    onDetect = {
-                        scope.launch {
-                            detecting = true
-                            messageKey = null
-                            messageDetail = null
-                            try {
-                                val found = detectVlc(locator)
-                                if (found != null) {
-                                    path = found
-                                    persist(found)
-                                    messageKey = "vlcPathDetected"
-                                } else {
-                                    messageKey = "vlcPathNotFound"
-                                }
-                            } finally {
-                                detecting = false
-                            }
-                        }
-                    },
+                    state = state,
+                    onPathChange = holder::onPathChanged,
+                    onDetect = holder::onDetect,
                 )
             }
             SettingsDivider()
@@ -111,12 +66,8 @@ fun VlcSettingsMenu(configurationService: ConfigurationService = koinInject(), l
     }
 }
 
-private suspend fun detectVlc(locator: VlcLocator): String? = runCatchingCancellable { locator.detect() }
-    .onFailure { logger.error(it) { "vlc: detection failed unexpectedly" } }
-    .getOrNull()
-
 @Composable
-private fun VlcPathEditor(state: VlcPathUiState, onPathChange: (String) -> Unit, onDetect: () -> Unit) {
+private fun VlcPathEditor(state: VlcSettingsUiState, onPathChange: (String) -> Unit, onDetect: () -> Unit) {
     OutlinedTextField(
         value = state.path,
         onValueChange = onPathChange,
