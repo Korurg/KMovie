@@ -3,6 +3,9 @@ package com.github.korurg.configuration
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -51,12 +54,18 @@ class ConfigurationService(
     var appConfig: AppConfig = AppConfig()
         private set
 
+    private val configState = MutableStateFlow(appConfig)
+
+    /** Read-only stream of the current configuration. */
+    val config: StateFlow<AppConfig> = configState.asStateFlow()
+
     /** Top-level fields the loaded file carried but this version does not declare. */
     @Volatile
     private var unknownFields: JsonObject = JsonObject(emptyMap())
 
     init {
         appConfig = loadOrCreateDefault(configPath)
+        configState.value = appConfig
     }
 
     /** Data root, from which the database and the caches are resolved. */
@@ -99,7 +108,14 @@ class ConfigurationService(
         unknownFields = runCatching { unknownOf(json.parseToJsonElement(text).jsonObject, loaded) }
             .onFailure { logger.error(it) { "configuration: cannot read unknown fields of $path" } }
             .getOrDefault(JsonObject(emptyMap()))
-        return if (needsRewrite) persist(path, loaded) else loaded.also { appConfig = it }
+        return if (needsRewrite) {
+            persist(path, loaded)
+        } else {
+            loaded.also {
+                appConfig = it
+                configState.value = it
+            }
+        }
     }
 
     @Synchronized
@@ -136,6 +152,7 @@ class ConfigurationService(
             return this.appConfig
         }
         this.appConfig = appConfig
+        configState.value = appConfig
         return appConfig
     }
 

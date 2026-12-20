@@ -1,6 +1,6 @@
 package com.github.korurg.feature.title.ui
 
-import com.github.korurg.feature.episodes.domain.EpisodeRef
+import com.github.korurg.shared.episode.EpisodeRef
 
 /** Resolved hero action and its context for the current title card state. */
 data class HeroChoice(

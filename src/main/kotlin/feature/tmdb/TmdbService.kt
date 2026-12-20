@@ -1,14 +1,16 @@
 package com.github.korurg.feature.tmdb
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.feature.tmdb.api.TmdbClient
 import com.github.korurg.feature.tmdb.api.TmdbProbe
+import com.github.korurg.feature.tmdb.client.TmdbClient
 import com.github.korurg.feature.tmdb.domain.TmdbEpisode
 import com.github.korurg.feature.tmdb.domain.TmdbGenre
 import com.github.korurg.feature.tmdb.domain.TmdbStatus
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.feature.tmdb.exception.TmdbAuthException
+import com.github.korurg.feature.tmdb.mapper.toDetails
+import com.github.korurg.feature.tmdb.mapper.toTitle
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType

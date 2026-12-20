@@ -16,23 +16,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.model.ProxyMode
-import com.github.korurg.feature.proxy.HttpClientFactory
-import com.github.korurg.feature.proxy.ProxyHealthService
-import com.github.korurg.feature.proxy.ProxyRouter
-import com.github.korurg.feature.settings.ui.Choice
-import com.github.korurg.feature.settings.ui.SettingChoice
-import com.github.korurg.feature.settings.ui.SettingsDivider
-import com.github.korurg.feature.settings.ui.SettingsItem
-import com.github.korurg.feature.settings.ui.SettingsPage
-import com.github.korurg.feature.settings.ui.SettingsSection
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.proxy.domain.HostPreference
+import com.github.korurg.feature.proxy.domain.ProxyModeOption
+import com.github.korurg.feature.proxy.domain.ProxyServerUi
+import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.widgets.settings.Choice
+import com.github.korurg.ui.widgets.settings.SettingChoice
+import com.github.korurg.ui.widgets.settings.SettingsDivider
+import com.github.korurg.ui.widgets.settings.SettingsItem
+import com.github.korurg.ui.widgets.settings.SettingsPage
+import com.github.korurg.ui.widgets.settings.SettingsSection
 import org.koin.compose.koinInject
 
 /**
@@ -47,48 +45,68 @@ import org.koin.compose.koinInject
  * The checks are read-only and run against the saved config.
  */
 @Composable
-fun ProxySettingsMenu(
-    configurationService: ConfigurationService = koinInject(),
-    router: ProxyRouter = koinInject(),
-    health: ProxyHealthService = koinInject(),
-    factory: HttpClientFactory = koinInject(),
-) {
-    val scope = rememberCoroutineScope()
-    val state = remember(configurationService, router, health, factory, scope) {
-        ProxySettingsState(configurationService, router, health, factory, scope)
+fun ProxySettingsMenu() {
+    val stateHolder: ProxySettingsStateHolder = koinInject()
+    val state by stateHolder.state.collectAsState()
+    LaunchedEffect(Unit) {
+        stateHolder.onScreenEntered()
     }
     SettingsPage(
         title = localizedText("proxySettings"),
         description = localizedText("proxySettingsDescription"),
     ) {
-        ProxyModeSection(state)
-        ProxyServersSection(state, health)
-        ProxyExclusionsSection(state)
-        ProxyAvailabilitySection(state)
-        ProxyLearnedSection(state)
+        ProxyModeSection(mode = state.mode, onModeSelect = stateHolder::onModeSelected)
+        ProxyServersSection(
+            state = state,
+            onServerChange = stateHolder::onServerChanged,
+            onServerRemove = stateHolder::onServerRemoved,
+            onServerCheck = { server, kind ->
+                when (kind) {
+                    ProxyServerCheckKind.PING -> stateHolder.onPing(server)
+                    ProxyServerCheckKind.SPEED -> stateHolder.onSpeed(server)
+                }
+            },
+            onAddServer = stateHolder::onAddServer,
+        )
+        ProxyExclusionsSection(
+            exclusions = state.exclusions,
+            onExclusionsChange = stateHolder::onExclusionsChanged,
+        )
+        ProxyAvailabilitySection(state = state, onCheckAll = stateHolder::onCheckAll)
+        ProxyLearnedSection(learned = state.learned, onForget = stateHolder::onForgetLearned)
     }
 }
 
 @Composable
-private fun ProxyModeSection(state: ProxySettingsState) {
+private fun ProxyModeSection(mode: ProxyModeOption, onModeSelect: (ProxyModeOption) -> Unit) {
     SettingsSection(title = localizedText("proxyMode")) {
         SettingsItem(
             title = localizedText("proxyMode"),
             description = localizedText("proxyModeDescription"),
         ) {
             SettingChoice(
-                options = ProxyMode.entries.map { value ->
-                    Choice(value, localizedText(modeTitleKey(value)), localizedText(modeDescriptionKey(value)))
+                options = ProxyModeOption.entries.map { value ->
+                    Choice(
+                        value,
+                        localizedText(modeTitleKey(value)),
+                        localizedText(modeDescriptionKey(value)),
+                    )
                 },
-                selected = state.mode,
-                onSelect = state::updateMode,
+                selected = mode,
+                onSelect = onModeSelect,
             )
         }
     }
 }
 
 @Composable
-private fun ProxyServersSection(state: ProxySettingsState, health: ProxyHealthService) {
+private fun ProxyServersSection(
+    state: ProxySettingsUiState,
+    onServerChange: (Int, ProxyServerUi) -> Unit,
+    onServerRemove: (Int) -> Unit,
+    onServerCheck: (ProxyServerUi, ProxyServerCheckKind) -> Unit,
+    onAddServer: () -> Unit,
+) {
     SettingsSection(title = localizedText("proxyServers")) {
         Text(
             text = localizedText("proxyServersDescription"),
@@ -106,14 +124,15 @@ private fun ProxyServersSection(state: ProxySettingsState, health: ProxyHealthSe
         state.servers.forEachIndexed { index, server ->
             ProxyServerEditor(
                 server = server,
-                onChange = { updated -> state.updateServer(index, updated) },
-                onRemove = { state.removeServer(index) },
-                health = health,
+                check = state.checks[server.id] ?: ProxyServerCheckUiState(),
+                onChange = { updated -> onServerChange(index, updated) },
+                onRemove = { onServerRemove(index) },
+                onCheck = { kind -> onServerCheck(server, kind) },
             )
             if (index != state.servers.lastIndex) SettingsDivider()
         }
         Button(
-            onClick = state::addServer,
+            onClick = onAddServer,
             modifier = Modifier.padding(top = 12.dp),
         ) {
             Text(localizedText("proxyAdd"))
@@ -122,15 +141,15 @@ private fun ProxyServersSection(state: ProxySettingsState, health: ProxyHealthSe
 }
 
 @Composable
-private fun ProxyExclusionsSection(state: ProxySettingsState) {
+private fun ProxyExclusionsSection(exclusions: String, onExclusionsChange: (String) -> Unit) {
     SettingsSection(title = localizedText("proxyExclusions")) {
         SettingsItem(
             title = localizedText("proxyExclusions"),
             description = localizedText("proxyExclusionsDescription"),
         ) {
             OutlinedTextField(
-                value = state.exclusions,
-                onValueChange = state::updateExclusions,
+                value = exclusions,
+                onValueChange = onExclusionsChange,
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -145,7 +164,7 @@ private fun ProxyExclusionsSection(state: ProxySettingsState) {
 }
 
 @Composable
-private fun ProxyAvailabilitySection(state: ProxySettingsState) {
+private fun ProxyAvailabilitySection(state: ProxySettingsUiState, onCheckAll: () -> Unit) {
     SettingsSection(title = localizedText("proxyAvailability")) {
         SettingsItem(
             title = localizedText("proxyAvailability"),
@@ -156,7 +175,7 @@ private fun ProxyAvailabilitySection(state: ProxySettingsState) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Button(onClick = state::checkAll, enabled = !state.checking) {
+                Button(onClick = onCheckAll, enabled = !state.checking) {
                     if (state.checking) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
@@ -164,35 +183,33 @@ private fun ProxyAvailabilitySection(state: ProxySettingsState) {
                     Text(localizedText("proxyCheckAll"))
                 }
             }
-            when {
-                state.availability.isNotEmpty() -> Column(modifier = Modifier.padding(top = 12.dp)) {
-                    state.availability.forEach { row -> AvailabilityRow(row, state.routeServers()) }
+            if (state.availability.isNotEmpty()) {
+                Column(modifier = Modifier.padding(top = 12.dp)) {
+                    state.availability.forEach { row -> AvailabilityRow(row, state.servers) }
                 }
-
-                state.checkedOnce -> Text(
+            } else if (state.checkedOnce) {
+                Text(
                     text = localizedText("proxyAvailabilityEmpty"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
                 )
-
-                else -> LaunchedEffect(Unit) { state.checkAll() }
             }
         }
     }
 }
 
 @Composable
-private fun ProxyLearnedSection(state: ProxySettingsState) {
+private fun ProxyLearnedSection(learned: List<HostPreference>, onForget: () -> Unit) {
     SettingsSection(title = localizedText("proxyLearned")) {
-        if (state.learned.isEmpty()) {
+        if (learned.isEmpty()) {
             Text(
                 text = localizedText("proxyLearnedEmpty"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            state.learned.forEach { preference ->
+            learned.forEach { preference ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -209,8 +226,8 @@ private fun ProxyLearnedSection(state: ProxySettingsState) {
             }
         }
         TextButton(
-            onClick = state::forgetLearned,
-            enabled = state.learned.isNotEmpty(),
+            onClick = onForget,
+            enabled = learned.isNotEmpty(),
             modifier = Modifier.padding(top = 4.dp),
         ) {
             Text(localizedText("proxyForget"))

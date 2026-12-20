@@ -8,35 +8,35 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.torrserver.api.response.TorrentStatus
-import com.github.korurg.feature.torrserver.domain.TORRENT_PROGRESS_COMPLETE
-import com.github.korurg.feature.torrserver.domain.TorrentState
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.torrents.domain.TORRENT_ITEM_PROGRESS_COMPLETE
+import com.github.korurg.feature.torrents.domain.TorrentItem
+import com.github.korurg.feature.torrents.domain.TorrentItemState
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.StateDownloadingColor
 import com.github.korurg.ui.theme.StatePreparingColor
 import com.github.korurg.ui.theme.SuccessColor
 
 /** Colored label with the torrent state. */
 @Composable
-fun StateBadge(torrent: TorrentStatus) {
+fun StateBadge(torrent: TorrentItem) {
     val (label, color) = when (torrent.state) {
-        TorrentState.WORKING -> if ((torrent.progress ?: 0f) >= TORRENT_PROGRESS_COMPLETE) {
+        TorrentItemState.WORKING -> if ((torrent.progress ?: 0f) >= TORRENT_ITEM_PROGRESS_COMPLETE) {
             localizedText("torrentStateSeeding") to SuccessColor
         } else {
             localizedText("torrentStateDownloading") to StateDownloadingColor
         }
 
-        TorrentState.GETTING_INFO, TorrentState.ADDED ->
+        TorrentItemState.GETTING_INFO, TorrentItemState.ADDED ->
             localizedText("torrentStateMetadata") to StatePreparingColor
 
-        TorrentState.PRELOAD -> localizedText("torrentStatePreload") to StateDownloadingColor
+        TorrentItemState.PRELOAD -> localizedText("torrentStatePreload") to StateDownloadingColor
 
-        TorrentState.CLOSED -> localizedText("torrentStateError") to MaterialTheme.colorScheme.error
+        TorrentItemState.CLOSED -> localizedText("torrentStateError") to MaterialTheme.colorScheme.error
 
-        TorrentState.IN_DB ->
+        TorrentItemState.IN_DB ->
             localizedText("torrentStateInDb") to MaterialTheme.colorScheme.onSurfaceVariant
 
-        TorrentState.UNKNOWN -> torrent.statString to MaterialTheme.colorScheme.onSurfaceVariant
+        TorrentItemState.UNKNOWN -> torrent.statString to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Surface(color = color.copy(alpha = 0.16f), shape = RoundedCornerShape(6.dp)) {
         Text(

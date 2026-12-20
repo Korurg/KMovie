@@ -1,13 +1,33 @@
 package com.github.korurg.feature.search.di
 
-import com.github.korurg.feature.search.ui.SearchState
-import com.github.korurg.feature.title.ui.TmdbState
+import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.di.searchWiringModule
+import com.github.korurg.feature.search.SearchPortsService
+import com.github.korurg.feature.search.SearchScreenService
+import com.github.korurg.feature.search.SearchSourcesService
+import com.github.korurg.feature.search.ui.SearchStateHolder
 import org.koin.dsl.module
 
-/** Search keeps its state above the screen switcher, so a query survives navigation. */
+/** Search pipelines and the hoisted screen state. */
 fun searchModule() = module {
-    single { SearchState() }
-    // Suggestion list and the picker's last source belong to the search screen even
-    // though the type lives next to the title card.
-    single { TmdbState() }
+    includes(searchWiringModule())
+    single {
+        SearchSourcesService(
+            searchService = get(),
+            tmdbService = get(),
+            tmdbGenreService = get(),
+            failureClassifier = get(),
+            languageProvider = { get<ConfigurationService>().appConfig.generalConfig.language },
+        )
+    }
+    single {
+        SearchPortsService(
+            ranking = get(),
+            watchPort = get(),
+            audioPort = get(),
+            libraryPort = get(),
+        )
+    }
+    single { SearchScreenService(get(), get()) }
+    single { SearchStateHolder(get(), get()) }
 }

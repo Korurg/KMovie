@@ -16,24 +16,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.model.TmdbConfig
-import com.github.korurg.feature.settings.ui.SettingsDivider
-import com.github.korurg.feature.settings.ui.SettingsItem
-import com.github.korurg.feature.settings.ui.SettingsPage
-import com.github.korurg.feature.settings.ui.SettingsSection
-import com.github.korurg.feature.tmdb.TmdbGenreLoader
-import com.github.korurg.feature.tmdb.TmdbService
+import com.github.korurg.feature.tmdb.domain.TmdbPosterCacheLimits
 import com.github.korurg.feature.tmdb.domain.TmdbStatus
-import com.github.korurg.feature.tmdb.posters.TmdbPosterCache
-import com.github.korurg.ui.formatSize
-import com.github.korurg.ui.localizedText
+import com.github.korurg.shared.format.formatSize
+import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.widgets.settings.SettingsDivider
+import com.github.korurg.ui.widgets.settings.SettingsItem
+import com.github.korurg.ui.widgets.settings.SettingsPage
+import com.github.korurg.ui.widgets.settings.SettingsSection
 import org.koin.compose.koinInject
 
 /**
@@ -43,59 +39,66 @@ import org.koin.compose.koinInject
  * a user needs to know that "no results" is the network, not their query.
  */
 @Composable
-fun TmdbSettingsMenu(
-    configurationService: ConfigurationService = koinInject(),
-    service: TmdbService = koinInject(),
-    cache: TmdbPosterCache = koinInject(),
-    genreLoader: TmdbGenreLoader = koinInject(),
-) {
-    val scope = rememberCoroutineScope()
-    val state = remember(configurationService, service, cache, genreLoader, scope) {
-        TmdbSettingsState(configurationService, service, cache, genreLoader, scope)
-    }
+fun TmdbSettingsMenu() {
+    val stateHolder: TmdbSettingsStateHolder = koinInject()
+    val state by stateHolder.state.collectAsState()
     LaunchedEffect(Unit) {
-        state.loadInitial()
+        stateHolder.onScreenEntered()
     }
     SettingsPage(
         title = localizedText("tmdbSettings"),
         description = localizedText("tmdbSettingsDescription"),
     ) {
-        ConnectionSection(state)
-        GenresSection(state)
-        PosterCacheSection(state)
+        ConnectionSection(
+            state = state,
+            onEnabledChange = stateHolder::onEnabledChanged,
+            onApiKeyChange = stateHolder::onApiKeyChanged,
+            onCheck = stateHolder::onCheckConnection,
+        )
+        GenresSection(state = state, onReload = stateHolder::onReloadGenres)
+        PosterCacheSection(
+            state = state,
+            onLimitChange = stateHolder::onCacheLimitChanged,
+            onClear = stateHolder::onClearCache,
+        )
     }
 }
 
 @Composable
-private fun ConnectionSection(state: TmdbSettingsState) {
+private fun ConnectionSection(
+    state: TmdbSettingsUiState,
+    onEnabledChange: (Boolean) -> Unit,
+    onApiKeyChange: (String) -> Unit,
+    onCheck: () -> Unit,
+) {
     SettingsSection(title = localizedText("tmdbConnection")) {
-        TmdbEnabledField(state)
+        TmdbEnabledField(enabled = state.enabled, onEnabledChange = onEnabledChange)
         SettingsDivider()
-        TmdbApiKeyField(state)
+        TmdbApiKeyField(apiKey = state.apiKey, onApiKeyChange = onApiKeyChange)
         SettingsDivider()
-        TmdbCheckField(state)
+        TmdbCheckField(state = state, onCheck = onCheck)
     }
 }
 
 @Composable
-private fun TmdbEnabledField(state: TmdbSettingsState) {
+private fun TmdbEnabledField(enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
     SettingsItem(
         title = localizedText("tmdbEnabled"),
         description = localizedText("tmdbEnabledDescription"),
     ) {
-        Switch(checked = state.enabled, onCheckedChange = state::updateEnabled)
+        Switch(checked = enabled, onCheckedChange = onEnabledChange)
     }
 }
 
 @Composable
-private fun TmdbApiKeyField(state: TmdbSettingsState) {
+private fun TmdbApiKeyField(apiKey: String, onApiKeyChange: (String) -> Unit) {
     SettingsItem(
         title = localizedText("tmdbApiKey"),
         description = localizedText("tmdbApiKeyDescription"),
     ) {
         OutlinedTextField(
-            value = state.apiKey,
-            onValueChange = state::updateApiKey,
+            value = apiKey,
+            onValueChange = onApiKeyChange,
             visualTransformation = PasswordVisualTransformation(),
             placeholder = { Text("••••••••••••••••") },
             singleLine = true,
@@ -105,7 +108,7 @@ private fun TmdbApiKeyField(state: TmdbSettingsState) {
 }
 
 @Composable
-private fun TmdbCheckField(state: TmdbSettingsState) {
+private fun TmdbCheckField(state: TmdbSettingsUiState, onCheck: () -> Unit) {
     SettingsItem(
         title = localizedText("tmdbCheck"),
         description = localizedText("tmdbCheckDescription"),
@@ -115,7 +118,7 @@ private fun TmdbCheckField(state: TmdbSettingsState) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Button(onClick = state::check, enabled = !state.checking && state.apiKey.isNotBlank()) {
+            Button(onClick = onCheck, enabled = !state.checking && state.apiKey.isNotBlank()) {
                 if (state.checking) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
@@ -140,15 +143,13 @@ private fun TmdbCheckField(state: TmdbSettingsState) {
 }
 
 @Composable
-private fun GenresSection(state: TmdbSettingsState) {
+private fun GenresSection(state: TmdbSettingsUiState, onReload: () -> Unit) {
     SettingsSection(title = localizedText("tmdbGenres")) {
         SettingsItem(
             title = localizedText("tmdbGenresTitle"),
             description = localizedText("tmdbGenresDescription"),
         ) {
-            val loaded = remember(state.genreRefresh, state.loading) {
-                state.loadedLanguages()
-            }
+            val loaded = state.loadedLanguages
             Text(
                 text = if (loaded.isEmpty()) {
                     localizedText("tmdbGenresNotLoaded")
@@ -159,7 +160,7 @@ private fun GenresSection(state: TmdbSettingsState) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(
-                onClick = state::reloadGenres,
+                onClick = onReload,
                 enabled = !state.loading && state.apiKey.isNotBlank(),
             ) {
                 Text(localizedText("tmdbGenresReload"))
@@ -169,7 +170,7 @@ private fun GenresSection(state: TmdbSettingsState) {
 }
 
 @Composable
-private fun PosterCacheSection(state: TmdbSettingsState) {
+private fun PosterCacheSection(state: TmdbSettingsUiState, onLimitChange: (String) -> Unit, onClear: () -> Unit) {
     SettingsSection(title = localizedText("tmdbPosterCache")) {
         SettingsItem(
             title = localizedText("tmdbPosterCacheLimit"),
@@ -177,7 +178,7 @@ private fun PosterCacheSection(state: TmdbSettingsState) {
         ) {
             OutlinedTextField(
                 value = state.cacheLimit,
-                onValueChange = state::updateCacheLimit,
+                onValueChange = onLimitChange,
                 singleLine = true,
                 isError = !state.limitValid,
                 suffix = { Text(localizedText("tmdbMib")) },
@@ -186,8 +187,8 @@ private fun PosterCacheSection(state: TmdbSettingsState) {
                         Text(
                             localizedText(
                                 "tmdbPosterCacheLimitInvalid",
-                                "min" to formatSize(TmdbConfig.MIN_POSTER_CACHE_LIMIT_BYTES),
-                                "max" to formatSize(TmdbConfig.MAX_POSTER_CACHE_LIMIT_BYTES),
+                                "min" to formatSize(TmdbPosterCacheLimits.MIN_BYTES),
+                                "max" to formatSize(TmdbPosterCacheLimits.MAX_BYTES),
                             ),
                         )
                     }
@@ -209,7 +210,7 @@ private fun PosterCacheSection(state: TmdbSettingsState) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            TextButton(onClick = state::clearCache) {
+            TextButton(onClick = onClear) {
                 Text(localizedText("tmdbPosterCacheClear"))
             }
         }

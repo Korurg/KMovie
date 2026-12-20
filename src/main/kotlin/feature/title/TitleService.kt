@@ -1,15 +1,15 @@
 package com.github.korurg.feature.title
 
 import com.github.korurg.database.ReleaseTorrentRepository
+import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.domain.TitleRecord
 import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
-import com.github.korurg.database.releaseIdsOf
-import com.github.korurg.database.titlesByReleaseIds
-import com.github.korurg.database.translation
 import com.github.korurg.feature.episodes.domain.TitleTarget
+import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.title.domain.TitleTorrent
+import com.github.korurg.feature.title.mapper.toEpisodeTarget
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.id.TmdbId
@@ -37,11 +37,16 @@ private val logger = KotlinLogging.logger {}
  */
 class TitleService(
     private val titles: TitleRepository,
+    private val links: TitleLinksRepository,
     private val releases: ReleaseTorrentRepository,
-    private val matcher: TmdbTitleMatcher,
-    private val language: () -> Language,
+    private val matcher: TmdbTitleMatcherService,
+    language: () -> Language,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    private val languageProvider: () -> Language = language
+
+    /** The language the card's translations are read and written in. */
+    val language: Language get() = languageProvider()
 
     /**
      * The stored title for [target], creating it when it is new.
@@ -49,6 +54,10 @@ class TitleService(
      * A TMDB target is described with [details] when they are available; a release
      * target is stored as it is and gains its TMDB id later through [attachMetadata].
      */
+    suspend fun ensureTitle(target: TitleOpenTarget, details: TmdbTitleDetails? = null): TitleRecord? =
+        ensureTitle(target.toEpisodeTarget(), details)
+
+    /** The stored title for an episodes-feature target. */
     suspend fun ensureTitle(target: TitleTarget, details: TmdbTitleDetails? = null): TitleRecord? =
         withContext(ioDispatcher) {
             runCatchingCancellable {
@@ -58,7 +67,7 @@ class TitleService(
                             mediaType = target.type,
                             tmdbId = target.id.value,
                             translation = TitleTranslation(
-                                language = language(),
+                                language = language,
                                 title = details?.title ?: target.title,
                                 originalTitle = details?.originalTitle ?: target.originalTitle,
                                 overview = details?.overview?.takeIf { it.isNotBlank() },
@@ -74,7 +83,7 @@ class TitleService(
                         mediaType = target.type,
                         name = target.name,
                         year = target.year,
-                        language = language(),
+                        language = language,
                     )
 
                     // A resume note usually belongs to a title that already exists: the
@@ -85,7 +94,7 @@ class TitleService(
                             mediaType = target.type,
                             name = target.name,
                             year = target.year,
-                            language = language(),
+                            language = language,
                         )
                 }
             }.onFailure { logger.error(it) { "database: cannot store the open title" } }
@@ -99,14 +108,14 @@ class TitleService(
      * release keeps its row, its releases and its history, and becomes a TMDB title.
      */
     suspend fun attachMetadata(title: TitleRecord, details: TmdbTitleDetails): TitleRecord = withContext(ioDispatcher) {
-        runCatching {
+        runCatchingCancellable {
             titles.attachTmdbId(title, details.id.value)
             titles.saveTitle(
                 TitleSaveRequest(
                     mediaType = details.type,
                     tmdbId = details.id.value,
                     translation = TitleTranslation(
-                        language = language(),
+                        language = language,
                         title = details.title,
                         originalTitle = details.originalTitle,
                         overview = details.overview.takeIf { it.isNotBlank() },
@@ -124,7 +133,7 @@ class TitleService(
     /** Torrent hashes behind a title, which is how its episode list is found. */
     suspend fun hashesOf(titleId: Long): List<String> = withContext(ioDispatcher) {
         runCatchingCancellable {
-            val releaseIds = titles.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
+            val releaseIds = links.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
             if (releaseIds.isEmpty()) return@runCatchingCancellable emptyList()
             releases.hashesForReleases(releaseIds)
         }.onFailure { logger.error(it) { "database: cannot read torrent hashes for title $titleId" } }
@@ -140,11 +149,11 @@ class TitleService(
      * (added by hand) belongs to no title and is not listed.
      */
     suspend fun torrentsOf(titleId: Long): List<TitleTorrent> = withContext(ioDispatcher) {
-        runCatching {
-            val releaseIds = titles.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
-            if (releaseIds.isEmpty()) return@runCatching emptyList()
+        runCatchingCancellable {
+            val releaseIds = links.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
+            if (releaseIds.isEmpty()) return@runCatchingCancellable emptyList()
             val hashes = releases.hashesForReleases(releaseIds)
-            if (hashes.isEmpty()) return@runCatching emptyList()
+            if (hashes.isEmpty()) return@runCatchingCancellable emptyList()
             releases.linkedByHashes(hashes).values
                 .map { joined ->
                     TitleTorrent(
@@ -168,10 +177,10 @@ class TitleService(
      * to the same title, so a file path says nothing extra here.
      */
     suspend fun titleOfResume(torrentHash: String): TitleRecord? = withContext(ioDispatcher) {
-        runCatching {
+        runCatchingCancellable {
             val releases = releases.releasesByHashes(listOf(torrentHash))[torrentHash.lowercase()].orEmpty()
-            if (releases.isEmpty()) return@runCatching null
-            titles.titlesByReleaseIds(releases.map { it.id }).values.firstOrNull()
+            if (releases.isEmpty()) return@runCatchingCancellable null
+            links.titlesByReleaseIds(releases.map { it.id }).values.firstOrNull()
         }.onFailure { logger.error(it) { "database: cannot find the title of the torrent" } }
             .getOrNull()
     }
@@ -183,6 +192,9 @@ class TitleService(
      * poster on the home rail came from: the torrent is linked to a stored title, and
      * the title carries its external id.
      */
+    suspend fun tmdbTargetOf(target: TitleOpenTarget): TitleTarget.Tmdb? = tmdbTargetOf(target.toEpisodeTarget())
+
+    /** The TMDB id behind an episodes-feature target, when the library already knows it. */
     suspend fun tmdbTargetOf(target: TitleTarget): TitleTarget.Tmdb? = withContext(ioDispatcher) {
         if (target is TitleTarget.Tmdb) return@withContext target
         runCatchingCancellable {
@@ -199,8 +211,8 @@ class TitleService(
                 TitleTarget.Tmdb(
                     id = TmdbId(tmdbId),
                     type = type,
-                    title = row?.let { titles.translation(it.id, language())?.name } ?: target.name,
-                    originalTitle = row?.let { titles.translation(it.id, language())?.originalTitle },
+                    title = row?.let { links.translation(it.id, language)?.name } ?: target.name,
+                    originalTitle = row?.let { links.translation(it.id, language)?.originalTitle },
                     releaseYear = row?.releaseYear ?: target.year,
                 )
             }
@@ -218,7 +230,7 @@ class TitleService(
         }
 
     /** A stored title by its row id, used when the card watches a release. */
-    suspend fun titleById(id: Long) = withContext(ioDispatcher) {
+    suspend fun titleById(id: Long): TitleRecord? = withContext(ioDispatcher) {
         runCatchingCancellable { titles.titleById(id) }
             .onFailure { logger.error(it) { "database: cannot read title $id" } }
             .getOrNull()

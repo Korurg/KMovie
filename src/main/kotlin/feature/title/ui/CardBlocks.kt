@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -20,8 +19,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.episodes.domain.CardFact
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.title.domain.TitleFact
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.PersonAvatarInitialColor
 
 private const val FACTS_WEIGHT = 0.75f
@@ -40,9 +39,9 @@ private const val PEOPLE_WEIGHT = 1.25f
  */
 @Composable
 fun ReferenceRow(
-    facts: List<CardFact>,
+    facts: List<TitleFact>,
     people: List<PersonRow>,
-    peopleFooter: List<CardFact> = emptyList(),
+    peopleFooter: List<TitleFact> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     if (facts.isEmpty() && people.isEmpty()) return
@@ -91,7 +90,7 @@ fun ReferenceRow(
 
 /** One labelled fact: the label in muted text, the value right-aligned and bright. */
 @Composable
-fun FactLine(fact: CardFact, highlightValue: Boolean = false) {
+fun FactLine(fact: TitleFact, highlightValue: Boolean = false) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
             text = localizedText(fact.labelKey),

@@ -26,10 +26,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.title.domain.TitleTorrent
-import com.github.korurg.feature.torrserver.magnetLink
-import com.github.korurg.ui.MagnetCopyButton
-import com.github.korurg.ui.formatSize
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.title.domain.titleMagnetLink
+import com.github.korurg.shared.format.formatSize
+import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.widgets.MagnetCopyButton
 
 private const val HASH_PREFIX_LENGTH = 8
 
@@ -74,7 +74,7 @@ fun TitleTorrentBlock(
             }
             // The magnet is the collapsed row's one action: copying it is what a user
             // does with a torrent they already have.
-            magnetLink(current.hash, current.title)?.let { magnet ->
+            titleMagnetLink(current.hash, current.title)?.let { magnet ->
                 MagnetCopyButton(magnet, showLabel = true)
             }
             if (others.isNotEmpty()) {
@@ -140,7 +140,7 @@ private fun TorrentLine(torrent: TitleTorrent, current: Boolean) {
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            magnetLink(torrent.hash, torrent.title)?.let { magnet ->
+            titleMagnetLink(torrent.hash, torrent.title)?.let { magnet ->
                 MagnetCopyButton(magnet, iconSize = 14.dp)
             }
         }

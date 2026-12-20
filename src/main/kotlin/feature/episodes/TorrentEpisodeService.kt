@@ -1,9 +1,10 @@
 package com.github.korurg.feature.episodes
 
-import com.github.korurg.feature.episodes.domain.EpisodeRef
 import com.github.korurg.feature.episodes.domain.TitleCard
 import com.github.korurg.feature.episodes.domain.TitleEpisodes
 import com.github.korurg.feature.tmdb.domain.TmdbSeason
+import com.github.korurg.shared.episode.EpisodeNameParser
+import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.torrent.TorrentFile
 
@@ -20,7 +21,7 @@ import com.github.korurg.shared.torrent.TorrentFile
  * episodes are the whole catalog, and their names are simply absent. The task never
  * invents an episode that neither the catalog nor a file mentions.
  */
-class TorrentEpisodeService(private val mapping: EpisodeFileMapper, private val blocks: SeriesBlockBuilder) {
+class TorrentEpisodeService(private val mapping: EpisodeFileService, private val blocks: SeriesBlockService) {
 
     /** Writes the mapping of one torrent's files to the title's episodes. */
     suspend fun mapFiles(

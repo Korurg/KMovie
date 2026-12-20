@@ -5,6 +5,7 @@ import com.github.korurg.configuration.model.DockerJackettConnection
 import com.github.korurg.configuration.model.IndexerPriorityConfig
 import com.github.korurg.configuration.model.JackettConnection
 import com.github.korurg.configuration.model.RemoteJackettInstance
+import com.github.korurg.feature.jackett.client.JackettNativeClient
 import com.github.korurg.feature.jackett.domain.FilterOption
 import com.github.korurg.feature.jackett.domain.PreparedJackett
 import com.github.korurg.feature.jackett.domain.SearchFilters
@@ -16,6 +17,7 @@ import com.github.korurg.feature.jackett.exception.JackettAllUnavailableExceptio
 import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.video.VideoQuality
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.LinkedHashMap
+
+private val logger = KotlinLogging.logger {}
 
 class SearchService(
     private val connectionsProvider: () -> List<JackettConnection>,
@@ -124,7 +128,7 @@ class SearchService(
             }
             if (outcome.isSuccess) return outcome.getOrThrow()
             val error = outcome.exceptionOrNull() ?: IllegalStateException("search failed without an error")
-            if (error.isExpectedJackettFailure()) {
+            if (JackettDockerService.isExpectedFailure(error)) {
                 logger.warn(error) { "jackett: connection ${connection.id} is unavailable" }
             } else {
                 logger.error(error) { "jackett: connection ${connection.id} failed unexpectedly" }

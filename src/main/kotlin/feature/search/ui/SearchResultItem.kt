@@ -26,20 +26,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.recommendation.ui.ReleaseBestBadge
-import com.github.korurg.feature.recommendation.ui.ReleaseMetrics
+import com.github.korurg.feature.search.domain.SearchRelease
+import com.github.korurg.shared.format.formatDuration
+import com.github.korurg.shared.format.formatSize
 import com.github.korurg.shared.video.VideoQuality
-import com.github.korurg.ui.formatDuration
-import com.github.korurg.ui.formatSize
-import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.CardColor
 import com.github.korurg.ui.theme.DangerColor
 import com.github.korurg.ui.theme.SuccessColor
 
 /** One result in the search list; a click opens the full detail screen. */
 @Composable
-fun SearchResultItem(result: SearchResult, state: SearchResultItemState, onClick: () -> Unit, onWatch: () -> Unit) {
+fun SearchResultItem(result: SearchRelease, state: SearchResultItemUiState, onClick: () -> Unit, onWatch: () -> Unit) {
     Surface(
         color = CardColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -60,10 +58,10 @@ fun SearchResultItem(result: SearchResult, state: SearchResultItemState, onClick
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (state.isBest) ReleaseBestBadge()
+                    if (state.isBest) SearchReleaseBestBadge()
                 }
                 ResultMeta(result)
-                state.evaluation?.let { ReleaseMetrics(it) }
+                state.evaluation?.let { SearchReleaseMetrics(it) }
                 if (result.audio.isNotEmpty()) {
                     VoiceTags(result.audio)
                 }
@@ -116,7 +114,7 @@ private fun VoiceTags(audio: List<String>) {
 }
 
 @Composable
-private fun ResultMeta(result: SearchResult) {
+private fun ResultMeta(result: SearchRelease) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

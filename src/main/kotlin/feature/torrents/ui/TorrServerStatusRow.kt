@@ -14,27 +14,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.torrserver.domain.TorrServerState
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.torrents.domain.TorrentsServerState
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.StatePreparingColor
 import com.github.korurg.ui.theme.SuccessColor
 
 /** Server state line: a dot, a spinner while preparing, and the reason on failure. */
 @Composable
-fun TorrServerStatusRow(state: TorrServerState) {
+fun TorrServerStatusRow(state: TorrentsServerState) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Dot(state)
         when (state) {
-            is TorrServerState.Running -> Text(
+            is TorrentsServerState.Running -> Text(
                 text = "TorrServer ${state.version}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            is TorrServerState.Preparing -> {
+            is TorrentsServerState.Preparing -> {
                 CircularProgressIndicator(Modifier.size(11.dp), strokeWidth = 2.dp)
                 Text(
                     text = localizedText(state.messageKey),
@@ -45,7 +45,7 @@ fun TorrServerStatusRow(state: TorrServerState) {
                 )
             }
 
-            is TorrServerState.Failed -> Text(
+            is TorrentsServerState.Failed -> Text(
                 text = localizedText(state.messageKey) +
                     state.detail?.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
@@ -54,7 +54,7 @@ fun TorrServerStatusRow(state: TorrServerState) {
                 overflow = TextOverflow.Ellipsis,
             )
 
-            TorrServerState.Idle -> Text(
+            TorrentsServerState.Idle -> Text(
                 text = localizedText("torrServerIdle"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -64,10 +64,10 @@ fun TorrServerStatusRow(state: TorrServerState) {
 }
 
 @Composable
-private fun Dot(state: TorrServerState) {
+private fun Dot(state: TorrentsServerState) {
     val color = when (state) {
-        is TorrServerState.Running -> SuccessColor
-        is TorrServerState.Failed -> MaterialTheme.colorScheme.error
+        is TorrentsServerState.Running -> SuccessColor
+        is TorrentsServerState.Failed -> MaterialTheme.colorScheme.error
         else -> StatePreparingColor
     }
     Box(Modifier.size(8.dp).background(color, CircleShape))

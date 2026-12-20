@@ -1,0 +1,20 @@
+package com.github.korurg.feature.title.domain
+
+import com.github.korurg.feature.jackett.domain.SearchResult
+import com.github.korurg.shared.audio.AudioOption
+import com.github.korurg.shared.episode.EpisodeRef
+import kotlinx.coroutines.flow.StateFlow
+
+/** Watching a release and the library's in-progress keys, a port to the library feature. */
+interface TitleWatchPort {
+    /** Keys of results that are being added to the library right now. */
+    val inProgress: StateFlow<Set<String>>
+
+    /** Adds the release to the library, picks its file and starts playback. */
+    suspend fun watch(
+        result: SearchResult,
+        titleId: Long?,
+        continued: EpisodeRef?,
+        pickAudio: suspend (List<AudioOption>) -> AudioOption?,
+    ): TitleWatchOutcome
+}

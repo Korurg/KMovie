@@ -1,8 +1,15 @@
 package com.github.korurg.feature.proxy
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.model.ProxyServer
 import com.github.korurg.configuration.model.RemoteJackettInstance
+import com.github.korurg.feature.proxy.client.HttpClientFactory
+import com.github.korurg.feature.proxy.client.ProxyRouter
+import com.github.korurg.feature.proxy.domain.AddressHealth
+import com.github.korurg.feature.proxy.domain.ProbeTarget
+import com.github.korurg.feature.proxy.domain.ProbeTargets
+import com.github.korurg.feature.proxy.domain.ProxyServerSpec
+import com.github.korurg.feature.proxy.domain.ProxySpeedTarget
+import com.github.korurg.feature.proxy.domain.Reachability
 import com.github.korurg.feature.proxy.domain.Route
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.speed.DownloadSpeedMeter
@@ -44,12 +51,12 @@ class ProxyHealthService(
 ) {
     /** The addresses the panel lists, derived from the live config on every call. */
     fun targets(): List<ProbeTarget> = ProbeTargets.from(
-        tmdb = configuration.appConfig.tmdbConfig,
+        tmdbEnabled = configuration.appConfig.tmdbConfig.enabled,
         jackettUrls = jackettUrls(),
         torrServerPort = configuration.appConfig.torrServerConfig.port,
     )
 
-    fun servers(): List<ProxyServer> = router.servers()
+    fun servers(): List<ProxyServerSpec> = router.servers()
 
     /** Runs every target directly and through every proxy. */
     suspend fun checkAll(): List<AddressHealth> = withContext(ioDispatcher) {
@@ -95,7 +102,7 @@ class ProxyHealthService(
      * given by name would otherwise report a "ping" that mixes DNS time with the connect
      * and comes out as 0 ms when the stack is fast or the name was already cached.
      */
-    suspend fun ping(server: ProxyServer): Reachability = withContext(ioDispatcher) {
+    suspend fun ping(server: ProxyServerSpec): Reachability = withContext(ioDispatcher) {
         val address = runCatching { InetSocketAddress(server.host, server.port) }
             .onFailure {
                 logger.warn(it) { "proxy: invalid address ${server.host}:${server.port} for ${server.displayName}" }

@@ -11,6 +11,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,16 +19,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.model.AppPaths
-import com.github.korurg.configuration.model.LogLevel
-import com.github.korurg.logging.LoggingService
+import com.github.korurg.feature.settings.domain.LogLevelOption
 import com.github.korurg.shared.language.Language
-import com.github.korurg.ui.localizedText
-import io.github.oshai.kotlinlogging.KotlinLogging
+import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.widgets.settings.Choice
+import com.github.korurg.ui.widgets.settings.SettingChoice
+import com.github.korurg.ui.widgets.settings.SettingsItem
+import com.github.korurg.ui.widgets.settings.SettingsPage
+import com.github.korurg.ui.widgets.settings.SettingsSection
 import org.koin.compose.koinInject
-
-private val logger = KotlinLogging.logger {}
 
 /**
  * General settings: the UI language, the data root and the log level.
@@ -36,19 +36,11 @@ private val logger = KotlinLogging.logger {}
  * (`tmdb/posters`, `torrserver/cache`, `kmovie.db`), so one field moves them all. A new
  * root is stored immediately but takes effect on the next start, which the hint below
  * the field says.
- *
- * The log level is stored and applied immediately through [LoggingService].
  */
 @Composable
-fun GeneralSettingsMenu(
-    language: Language,
-    onLanguageChange: (Language) -> Unit,
-    configurationService: ConfigurationService = koinInject(),
-    loggingService: LoggingService = koinInject(),
-) {
-    val savedRoot = configurationService.appConfig.paths.root
-    var root by remember { mutableStateOf(savedRoot) }
-    var logLevel by remember { mutableStateOf(configurationService.appConfig.generalConfig.logLevel) }
+fun GeneralSettingsMenu() {
+    val holder: GeneralSettingsStateHolder = koinInject()
+    val state by holder.state.collectAsState()
 
     SettingsPage(
         title = localizedText("generalSettings"),
@@ -59,7 +51,7 @@ fun GeneralSettingsMenu(
                 title = localizedText("language"),
                 description = localizedText("languageDescription"),
             ) {
-                LanguageSelector(language, onLanguageChange)
+                LanguageSelector(state.language, holder::onLanguageChanged)
             }
         }
         SettingsSection(title = localizedText("dataRoot")) {
@@ -68,44 +60,28 @@ fun GeneralSettingsMenu(
                 description = localizedText("dataRootDescription"),
             ) {
                 DataRootEditor(
-                    root = root,
-                    savedRoot = savedRoot,
-                    onRootChange = { root = it },
-                    onApply = {
-                        configurationService.save(
-                            appConfig = configurationService.appConfig.copy(
-                                paths = configurationService.appConfig.paths.copy(root = root.trim()),
-                            ),
-                        )
-                    },
+                    state = state,
+                    onRootChange = holder::onRootChanged,
+                    onApply = holder::onRootApplied,
                 )
             }
         }
         LoggingSection(
-            level = logLevel,
-            onLevelChange = { level ->
-                logLevel = level
-                configurationService.save(
-                    appConfig = configurationService.appConfig.copy(
-                        generalConfig = configurationService.appConfig.generalConfig.copy(logLevel = level),
-                    ),
-                )
-                loggingService.setLevel(level)
-                logger.info { "logging: level changed to ${level.name}" }
-            },
+            level = state.logLevel,
+            onLevelChange = holder::onLogLevelSelected,
         )
     }
 }
 
 @Composable
-private fun LoggingSection(level: LogLevel, onLevelChange: (LogLevel) -> Unit) {
+private fun LoggingSection(level: LogLevelOption, onLevelChange: (LogLevelOption) -> Unit) {
     SettingsSection(title = localizedText("logging")) {
         SettingsItem(
             title = localizedText("logLevel"),
             description = localizedText("logLevelDescription"),
         ) {
             SettingChoice(
-                options = LogLevel.entries.map { option ->
+                options = LogLevelOption.entries.map { option ->
                     Choice(
                         value = option,
                         title = localizedText(logLevelTitleKey(option)),
@@ -125,41 +101,38 @@ private fun LoggingSection(level: LogLevel, onLevelChange: (LogLevel) -> Unit) {
     }
 }
 
-private fun logLevelTitleKey(level: LogLevel): String = when (level) {
-    LogLevel.DEBUG -> "logLevelDebug"
-    LogLevel.INFO -> "logLevelInfo"
-    LogLevel.WARN -> "logLevelWarn"
-    LogLevel.ERROR -> "logLevelError"
+private fun logLevelTitleKey(level: LogLevelOption): String = when (level) {
+    LogLevelOption.DEBUG -> "logLevelDebug"
+    LogLevelOption.INFO -> "logLevelInfo"
+    LogLevelOption.WARN -> "logLevelWarn"
+    LogLevelOption.ERROR -> "logLevelError"
 }
 
-private fun logLevelDescriptionKey(level: LogLevel): String = when (level) {
-    LogLevel.DEBUG -> "logLevelDebugDescription"
-    LogLevel.INFO -> "logLevelInfoDescription"
-    LogLevel.WARN -> "logLevelWarnDescription"
-    LogLevel.ERROR -> "logLevelErrorDescription"
+private fun logLevelDescriptionKey(level: LogLevelOption): String = when (level) {
+    LogLevelOption.DEBUG -> "logLevelDebugDescription"
+    LogLevelOption.INFO -> "logLevelInfoDescription"
+    LogLevelOption.WARN -> "logLevelWarnDescription"
+    LogLevelOption.ERROR -> "logLevelErrorDescription"
 }
 
 @Composable
-private fun DataRootEditor(root: String, savedRoot: String, onRootChange: (String) -> Unit, onApply: () -> Unit) {
-    val trimmed = root.trim()
-    val valid = AppPaths.isAbsolute(trimmed)
-    val pending = valid && trimmed != savedRoot
+private fun DataRootEditor(state: GeneralSettingsUiState, onRootChange: (String) -> Unit, onApply: () -> Unit) {
     Column {
         OutlinedTextField(
-            value = root,
+            value = state.root,
             onValueChange = onRootChange,
             singleLine = true,
-            isError = !valid,
-            supportingText = if (!valid) {
+            isError = !state.rootValid,
+            supportingText = if (!state.rootValid) {
                 { Text(localizedText("torrServerPathInvalid")) }
             } else {
                 null
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        if (valid) {
+        if (state.rootValid) {
             Text(
-                text = AppPaths(trimmed).rootPath().toString(),
+                text = state.resolvedRoot,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -167,7 +140,7 @@ private fun DataRootEditor(root: String, savedRoot: String, onRootChange: (Strin
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        if (pending) {
+        if (state.rootPending) {
             Text(
                 text = localizedText("dataRootRestartRequired"),
                 style = MaterialTheme.typography.bodySmall,
@@ -176,7 +149,7 @@ private fun DataRootEditor(root: String, savedRoot: String, onRootChange: (Strin
             )
         }
         Button(
-            enabled = pending,
+            enabled = state.rootPending,
             onClick = onApply,
             modifier = Modifier.padding(top = 8.dp),
         ) {

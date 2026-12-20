@@ -1,12 +1,23 @@
 package com.github.korurg.feature.home.di
 
-import com.github.korurg.feature.home.ContinueWatchingFeed
-import com.github.korurg.feature.home.HomeController
-import com.github.korurg.shared.language.LanguageState
+import com.github.korurg.feature.home.ContinueWatchingService
+import com.github.korurg.feature.home.HomeService
+import com.github.korurg.feature.home.ui.HomeStateHolder
+import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
 import org.koin.dsl.module
 
-/** The home rail reads the watch history of all titles. */
+/** The home rails read the watch history of all titles and the TMDB popular cache. */
 fun homeModule() = module {
-    single { ContinueWatchingFeed(get(), get(), get()) { get<LanguageState>().language } }
-    single { HomeController(get(), get(), get(), get(), get()) }
+    single { ContinueWatchingService(get(), get(), get(), get()) }
+    single {
+        HomeService(
+            continueWatchingService = get(),
+            tmdbService = get(),
+            popularService = get(),
+            genreService = get(),
+            configurationService = get(),
+            isUnreachable = { error -> error is TmdbUnreachableException },
+        )
+    }
+    single { HomeStateHolder(get(), get()) }
 }

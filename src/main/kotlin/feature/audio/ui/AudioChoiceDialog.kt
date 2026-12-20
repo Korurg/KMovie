@@ -19,9 +19,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.audio.domain.AudioOption
+import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.coroutines.runCatchingCancellable
-import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.i18n.localizedText
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.launch
 

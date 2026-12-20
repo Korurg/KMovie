@@ -5,9 +5,10 @@ import com.github.korurg.database.domain.TitleRecord
 import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
 import com.github.korurg.feature.jackett.domain.SearchResult
+import com.github.korurg.feature.library.domain.LibraryResult
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
-import com.github.korurg.feature.torrserver.api.response.TorrentStatus
 import com.github.korurg.feature.torrserver.domain.AddTorrentResult
+import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.pickVideo
@@ -43,7 +44,7 @@ class LibraryService(
         result: SearchResult,
         title: TitleRecord? = null,
         details: TmdbTitleDetails? = null,
-        pick: suspend (TorrentStatus, List<TorrentFile>) -> TorrentFile? = { _, files ->
+        pick: suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile? = { _, files ->
             files.pickVideo()
         },
     ): LibraryResult {

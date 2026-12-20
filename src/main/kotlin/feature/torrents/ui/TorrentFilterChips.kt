@@ -8,18 +8,14 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.torrserver.api.response.TorrentStatus
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.torrents.domain.TorrentFilter
+import com.github.korurg.ui.i18n.localizedText
 
 /** One chip per filter, with the number of matching torrents. */
 @Composable
-fun TorrentFilterChips(torrents: List<TorrentStatus>, selected: TorrentFilter, onSelect: (TorrentFilter) -> Unit) {
-    val counts = remember(torrents) {
-        TorrentFilter.entries.associateWith { filter -> torrents.count { filter.matches(it) } }
-    }
+fun TorrentFilterChips(counts: Map<TorrentFilter, Int>, selected: TorrentFilter, onSelect: (TorrentFilter) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth(),

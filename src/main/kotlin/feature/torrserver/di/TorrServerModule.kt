@@ -1,21 +1,16 @@
 package com.github.korurg.feature.torrserver.di
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.database.ReleaseTorrentRepository
-import com.github.korurg.feature.docker.DockerCli
+import com.github.korurg.feature.torrserver.TorrServerApiService
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.TorrentCleanupService
-import com.github.korurg.feature.torrserver.TorrentsController
 import com.github.korurg.feature.torrserver.client.TorrServerClient
-import com.github.korurg.shared.coroutines.AppCoroutineScope
+import com.github.korurg.feature.torrserver.ui.TorrServerSettingsStateHolder
 import com.github.korurg.shared.serialization.AppJson
-import kotlinx.coroutines.CoroutineScope
 import org.koin.dsl.module
 
-/** The TorrServer container and the list screen that polls it. */
+/** The TorrServer container, its settings and the cleanup loop. */
 fun torrServerModule() = module {
-    single<CoroutineScope> { AppCoroutineScope() }
-    single { DockerCli(AppJson.network) }
     single {
         TorrServerClient(
             client = get(),
@@ -33,7 +28,13 @@ fun torrServerModule() = module {
             scope = get(),
         )
     }
-    single { ReleaseTorrentRepository(get()) }
-    single { TorrentsController(get(), get(), get(), get()) }
+    single {
+        TorrServerSettingsStateHolder(
+            configurationService = get(),
+            service = get(),
+            scope = get(),
+        )
+    }
+    single { TorrServerApiService(get()) }
     single { TorrentCleanupService(get(), { get<ConfigurationService>().appConfig.torrServerConfig }, get()) }
 }

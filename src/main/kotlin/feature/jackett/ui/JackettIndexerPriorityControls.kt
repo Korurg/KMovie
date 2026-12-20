@@ -15,17 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.korurg.configuration.model.IndexerPriorityConfig
-import com.github.korurg.configuration.model.JackettConnection
+import com.github.korurg.feature.jackett.domain.IndexerPriorityUi
+import com.github.korurg.feature.jackett.domain.JackettConnectionUi
 import com.github.korurg.feature.jackett.domain.JackettIndexerInfo
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.jackett.domain.withIndexerPriority
+import com.github.korurg.ui.i18n.localizedText
 
 @Composable
-internal fun IndexerPriorityHeader(
-    editor: JackettSettingsState,
-    connection: JackettConnection,
-    priority: IndexerPriorityConfig,
-) {
+internal fun IndexerPriorityHeader(connection: JackettConnectionUi, actions: JackettConnectionActions) {
+    val priority = connection.indexerPriority
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(localizedText("jackettIndexerPriority"), style = MaterialTheme.typography.bodyLarge)
@@ -38,7 +36,7 @@ internal fun IndexerPriorityHeader(
         Switch(
             checked = priority.enabled,
             onCheckedChange = { enabled ->
-                editor.replace(JackettConnections.withIndexerPriority(connection, priority.copy(enabled = enabled)))
+                actions.onChanged(withIndexerPriority(connection, priority.copy(enabled = enabled)))
             },
         )
     }
@@ -46,12 +44,13 @@ internal fun IndexerPriorityHeader(
 
 @Composable
 internal fun IndexerPriorityLoader(
-    editor: JackettSettingsState,
-    connection: JackettConnection,
-    priority: IndexerPriorityConfig,
+    connection: JackettConnectionUi,
     loading: Boolean,
     indexers: List<JackettIndexerInfo>,
+    error: String?,
+    actions: JackettConnectionActions,
 ) {
+    val priority = connection.indexerPriority
     Text(
         text = localizedText("jackettIndexerPriorityHint"),
         style = MaterialTheme.typography.bodySmall,
@@ -72,20 +71,15 @@ internal fun IndexerPriorityLoader(
             value = priority.batchSize.toString(),
             onValueChange = { text ->
                 text.filter(Char::isDigit).take(BATCH_SIZE_DIGITS).toIntOrNull()
-                    ?.takeIf { it in IndexerPriorityConfig.MIN_BATCH_SIZE..IndexerPriorityConfig.MAX_BATCH_SIZE }
+                    ?.takeIf { it in IndexerPriorityUi.MIN_BATCH_SIZE..IndexerPriorityUi.MAX_BATCH_SIZE }
                     ?.let { size ->
-                        editor.replace(
-                            JackettConnections.withIndexerPriority(
-                                connection,
-                                priority.copy(batchSize = size),
-                            ),
-                        )
+                        actions.onChanged(withIndexerPriority(connection, priority.copy(batchSize = size)))
                     }
             },
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
-        OutlinedButton(onClick = { editor.loadIndexers(connection.id) }, enabled = !loading) {
+        OutlinedButton(onClick = { actions.onLoadIndexers(connection.id) }, enabled = !loading) {
             if (loading) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
             } else {
@@ -93,7 +87,7 @@ internal fun IndexerPriorityLoader(
             }
         }
     }
-    editor.indexerErrors[connection.id]?.takeIf { it.isNotBlank() }?.let { message ->
+    error?.takeIf { it.isNotBlank() }?.let { message ->
         Text(
             text = localizedText("jackettLoadIndexersError", "error" to message),
             style = MaterialTheme.typography.bodySmall,

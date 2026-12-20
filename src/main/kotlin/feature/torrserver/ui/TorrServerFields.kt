@@ -10,7 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.i18n.localizedText
 
 @Composable
 internal fun NumberField(
@@ -34,7 +34,7 @@ internal fun NumberField(
 }
 
 @Composable
-internal fun PathField(value: String, onValueChange: (String) -> Unit, isError: Boolean, resolve: (String) -> String) {
+internal fun PathField(value: String, onValueChange: (String) -> Unit, isError: Boolean, resolvedPath: String) {
     Column {
         OutlinedTextField(
             value = value,
@@ -50,7 +50,7 @@ internal fun PathField(value: String, onValueChange: (String) -> Unit, isError: 
         )
         if (!isError) {
             Text(
-                text = resolve(value),
+                text = resolvedPath,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

@@ -3,8 +3,12 @@ package com.github.korurg.feature.audio
 import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.database.domain.AudioStudioRecord
-import com.github.korurg.feature.audio.domain.AudioOption
+import com.github.korurg.database.domain.DEFAULT_AUDIO_STUDIO_RATING
 import com.github.korurg.feature.jackett.domain.SearchResult
+import com.github.korurg.shared.audio.AudioOption
+import com.github.korurg.shared.audio.isGenericAudioName
+import com.github.korurg.shared.audio.namesMatch
+import com.github.korurg.shared.audio.normalizeAudioName
 import io.github.oshai.kotlinlogging.KotlinLogging
 
 private val logger = KotlinLogging.logger {}
@@ -47,9 +51,9 @@ class AudioService(
         studios.findByNormalizedKey(key)?.let { return it }
         return studios.allAliases().firstOrNull { namesMatch(it.normalizedKey, key) }
             ?.let {
-                studios.addAlias(it.studio.id, name.trim(), key)
-                logger.debug { "audio: learned alias \"${name.trim()}\" for studio ${it.studio.id}" }
-                studios.findById(it.studio.id)
+                studios.addAlias(it.studioId, name.trim(), key)
+                logger.debug { "audio: learned alias \"${name.trim()}\" for studio ${it.studioId}" }
+                studios.findById(it.studioId)
             }
     }
 
@@ -81,7 +85,7 @@ class AudioService(
     /** The studio preferred for a title, if any choice was ever remembered. */
     fun preferredForTitle(titleId: Long): AudioStudioRecord? {
         val preference = preferences.find(titleId) ?: return null
-        return studios.findById(preference.studio.id)
+        return studios.findById(preference.studioId)
     }
 
     /** Stores the title-wide choice; a later release of the title inherits it. */
@@ -123,7 +127,7 @@ class AudioService(
         byKey[key] = AudioOption(
             studioId = studio?.id,
             displayName = studio?.canonicalName ?: raw.trim(),
-            rating = studio?.rating ?: AudioStudioRepository.DEFAULT_RATING,
+            rating = studio?.rating ?: DEFAULT_AUDIO_STUDIO_RATING,
             audioTrackIndex = audioTrackIndex,
             matchedName = raw.trim(),
         )

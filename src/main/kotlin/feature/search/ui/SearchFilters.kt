@@ -20,9 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.jackett.domain.SortOption
+import com.github.korurg.feature.search.domain.SearchSortOption
 import com.github.korurg.shared.video.VideoQuality
-import com.github.korurg.ui.localizedText
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.UnavailableChipContainer
 import com.github.korurg.ui.theme.UnavailableChipLabel
 
@@ -80,7 +80,6 @@ fun QualityChips(selected: VideoQuality?, available: Set<VideoQuality>, onSelect
 
 @Composable
 fun VoiceChips(voices: List<String>, available: List<String>, selected: String?, onSelect: (String?) -> Unit) {
-    // A long list of voices is not usable as chips, so only the first are shown.
     val visible = remember(voices) { voices.take(MAX_VOICE_CHIPS) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         AllChip(selected == null) { onSelect(null) }
@@ -116,12 +115,12 @@ fun SeasonChips(seasons: List<Int>, available: Set<Int>, selected: Int?, onSelec
 }
 
 @Composable
-fun SortChips(selected: SortOption, descending: Boolean, onSortSelect: (SortOption) -> Unit) {
+fun SortChips(selected: SearchSortOption, descending: Boolean, onSortSelect: (SearchSortOption) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SortOption.entries.forEach { option ->
+        SearchSortOption.entries.forEach { option ->
             val isSelected = selected == option
             FilterChip(
                 selected = isSelected,
@@ -176,11 +175,11 @@ private fun chipColors(
 }
 
 @Composable
-fun sortLabel(option: SortOption): String = when (option) {
-    SortOption.RECOMMENDED -> localizedText("sortByRecommended")
-    SortOption.PEERS -> localizedText("sortByPeers")
-    SortOption.SIZE -> localizedText("sortBySize")
-    SortOption.QUALITY -> localizedText("sortByQuality")
+fun sortLabel(option: SearchSortOption): String = when (option) {
+    SearchSortOption.RECOMMENDED -> localizedText("sortByRecommended")
+    SearchSortOption.PEERS -> localizedText("sortByPeers")
+    SearchSortOption.SIZE -> localizedText("sortBySize")
+    SearchSortOption.QUALITY -> localizedText("sortByQuality")
 }
 
 @Composable

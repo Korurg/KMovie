@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
@@ -23,35 +23,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.episodes.domain.TitleTarget
-import com.github.korurg.feature.home.HomeController
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
-import com.github.korurg.feature.playback.PlaybackService
-import com.github.korurg.feature.title.ui.SearchSource
-import com.github.korurg.feature.title.ui.TitlePageState
-import com.github.korurg.feature.title.ui.TmdbState
-import com.github.korurg.feature.tmdb.domain.TmdbTitle
-import com.github.korurg.shared.language.LanguageState
-import com.github.korurg.ui.MessageKey
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.home.domain.HomePopularTitle
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.CardColor
 import com.github.korurg.ui.theme.PosterPlaceholderEnd
 import com.github.korurg.ui.theme.PosterPlaceholderStart
 import com.github.korurg.ui.widgets.Poster
 import com.github.korurg.ui.widgets.RatingBadge
-import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 
 /**
@@ -64,74 +52,14 @@ import org.koin.compose.koinInject
  */
 @Composable
 fun HomePage(
-    onOpenTmdbTitle: (TmdbTitle) -> Unit,
-    onOpenContinue: () -> Unit,
-    controller: HomeController = koinInject(),
-    tmdbState: TmdbState = koinInject(),
+    onOpenContinue: (ContinueWatchingItem) -> Unit,
+    onOpenPopular: (HomePopularTitle) -> Unit,
+    stateHolder: HomeStateHolder = koinInject(),
 ) {
-    val playService: PlaybackService = koinInject()
-    val titlePage: TitlePageState = koinInject()
-    val language: LanguageState = koinInject()
-    val tmdbAvailable = controller.tmdbAvailable
-    var continueWatching by remember { mutableStateOf<List<ContinueWatchingItem>>(emptyList()) }
-    var loadingContinue by remember { mutableStateOf(true) }
-    var popularRetry by remember { mutableStateOf(0) }
-    val activePlayback by playService.active.collectAsState()
-    val currentLanguage by language.languageFlow.collectAsState()
-    // Refreshed when the screen appears and when a session ends: the position just
-    // watched is the freshest entry of the rail.
-    LaunchedEffect(activePlayback) {
-        loadingContinue = true
-        continueWatching = controller.loadContinueWatching()
-        loadingContinue = false
-    }
-
-    LaunchedEffect(tmdbAvailable, currentLanguage) {
-        controller.loadGenres(currentLanguage)
-    }
-
-    // Popular lists come from the database cache: refreshed at most once per three
-    // days, so the screen re-reads them on every visit without a network round trip.
-    // The cache is per language, so switching the language reloads the rails. TMDB may
-    // be unreachable on start (no network or the proxy still starting), so a transient
-    // failure keeps retrying without leaving the screen; the button retries any error.
-    // A non-transient error (a rejected key) waits for the user: retrying cannot fix it.
-    LaunchedEffect(tmdbAvailable, currentLanguage, popularRetry) {
-        controller.loadPopular(currentLanguage)
-        while (tmdbAvailable && tmdbState.popularError == MessageKey.TMDB_UNREACHABLE) {
-            delay(POPULAR_RETRY_DELAY_MS)
-            controller.loadPopular(currentLanguage)
-        }
-    }
-
-    /**
-     * The rail opens the card of the title instead of starting the player.
-     *
-     * Continuing is the card's first button now, and the card is what shows the other
-     * episodes and releases of the title: pressing the rail card is "open what I was
-     * watching", not "resume this exact file blindly".
-     */
-    fun openContinue(item: ContinueWatchingItem) {
-        titlePage.open(
-            TitleTarget.Resume(
-                torrentHash = item.torrentHash,
-                filePath = item.filePath,
-                fileName = item.filePath.substringAfterLast('/'),
-                name = item.title,
-                year = null,
-                type = item.mediaType,
-                season = item.season,
-                episode = item.episode,
-            ),
-        )
-        onOpenContinue()
-    }
-
-    fun openPopular(title: TmdbTitle) {
-        // The card lives in the search screen's state; opening it from home switches
-        // there, so one place owns the open title.
-        tmdbState.source = SearchSource.TMDB
-        onOpenTmdbTitle(title)
+    val state by stateHolder.state.collectAsState()
+    DisposableEffect(stateHolder) {
+        stateHolder.onScreenEntered()
+        onDispose { stateHolder.onScreenExited() }
     }
 
     Column(
@@ -141,24 +69,24 @@ fun HomePage(
         Text(localizedText("home"), style = MaterialTheme.typography.headlineMedium)
 
         ContinueWatchingRail(
-            items = continueWatching,
-            loading = loadingContinue,
-            onPlay = ::openContinue,
+            items = state.continueWatching,
+            loading = state.loadingContinue,
+            onPlay = onOpenContinue,
         )
 
-        if (tmdbAvailable) {
+        if (state.tmdbAvailable) {
             PopularSection(
-                tmdbState = tmdbState,
-                onOpen = ::openPopular,
-                onRetry = { popularRetry++ },
+                state = state,
+                onOpen = onOpenPopular,
+                onRetry = stateHolder::onPopularRetry,
             )
         }
     }
 }
 
 @Composable
-private fun PopularSection(tmdbState: TmdbState, onOpen: (TmdbTitle) -> Unit, onRetry: () -> Unit) {
-    tmdbState.popularError?.let { error ->
+private fun PopularSection(state: HomeUiState, onOpen: (HomePopularTitle) -> Unit, onRetry: () -> Unit) {
+    state.popularError?.let { error ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -169,18 +97,20 @@ private fun PopularSection(tmdbState: TmdbState, onOpen: (TmdbTitle) -> Unit, on
             }
         }
     }
+    val moviesListState = rememberLazyListState()
+    val seriesListState = rememberLazyListState()
     PopularRail(
         title = localizedText("tmdbPopularMovies"),
-        items = tmdbState.popularMovies,
-        loading = tmdbState.popularLoading,
-        listState = tmdbState.moviesListState,
+        items = state.popularMovies,
+        loading = state.popularLoading,
+        listState = moviesListState,
         onOpen = onOpen,
     )
     PopularRail(
         title = localizedText("tmdbPopularSeries"),
-        items = tmdbState.popularSeries,
-        loading = tmdbState.popularLoading,
-        listState = tmdbState.seriesListState,
+        items = state.popularSeries,
+        loading = state.popularLoading,
+        listState = seriesListState,
         onOpen = onOpen,
     )
 }
@@ -320,7 +250,6 @@ private fun ContinueWatchingDetails(item: ContinueWatchingItem) {
 private val CARD_WIDTH = 180.dp
 private val POSTER_HEIGHT = 240.dp
 private val PROGRESS_HEIGHT = 3.dp
-private const val POPULAR_RETRY_DELAY_MS = 5_000L
 
 /** `Season 2 · Episode 5 · tracker` for a series, just the tracker for a film. */
 @Composable
@@ -340,10 +269,10 @@ private fun ContinueWatchingItem.subtitle(): String {
 @Composable
 private fun PopularRail(
     title: String,
-    items: List<TmdbTitle>,
+    items: List<HomePopularTitle>,
     loading: Boolean,
     listState: LazyListState,
-    onOpen: (TmdbTitle) -> Unit,
+    onOpen: (HomePopularTitle) -> Unit,
 ) {
     if (!loading && items.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,7 +280,7 @@ private fun PopularRail(
             Text(title, style = MaterialTheme.typography.titleMedium)
         }
         LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(items, key = { it.key }) { item ->
+            items(items, key = { "${it.type.apiValue}:${it.id}" }) { item ->
                 PopularCard(item, onOpen = { onOpen(item) })
             }
         }
@@ -359,7 +288,7 @@ private fun PopularRail(
 }
 
 @Composable
-private fun PopularCard(item: TmdbTitle, onOpen: () -> Unit) {
+private fun PopularCard(item: HomePopularTitle, onOpen: () -> Unit) {
     Column(
         modifier = Modifier.width(128.dp).clickable(onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(4.dp),

@@ -5,14 +5,12 @@ import com.github.korurg.database.domain.ReleaseRecord
 import com.github.korurg.database.domain.ReleaseSaveRequest
 import com.github.korurg.database.domain.TitleRecord
 import com.github.korurg.database.domain.TorrentSaveRequest
-import com.github.korurg.feature.jackett.categoryKey
 import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.torrserver.api.response.TorrentStatus
-import com.github.korurg.feature.torrserver.client.TorrServerClient
+import com.github.korurg.feature.jackett.domain.categoryKey
+import com.github.korurg.feature.torrserver.TorrServerApiService
 import com.github.korurg.feature.torrserver.domain.AddTorrentResult
 import com.github.korurg.feature.torrserver.domain.InProgress
-import com.github.korurg.feature.torrserver.exception.TorrServerRequestException
-import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
+import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.pickVideo
@@ -37,7 +35,7 @@ private val logger = KotlinLogging.logger {}
  * sees it and its disk cache survives restarts.
  */
 class LibraryAddService(
-    private val client: TorrServerClient,
+    private val torrServer: TorrServerApiService,
     private val repository: ReleaseTorrentRepository,
     /** Links a just-added release to the title it was picked for. */
     private val linkTitle: suspend (TitleRecord, ReleaseRecord) -> Unit = { _, _ -> },
@@ -68,7 +66,7 @@ class LibraryAddService(
     suspend fun addAndResolve(
         result: SearchResult,
         title: TitleRecord? = null,
-        pick: suspend (TorrentStatus, List<TorrentFile>) -> TorrentFile? = { _, files ->
+        pick: suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile? = { _, files ->
             files.pickVideo()
         },
     ): AddTorrentResult {
@@ -96,7 +94,7 @@ class LibraryAddService(
         link: String,
         result: SearchResult,
         release: ReleaseRecord?,
-        pick: suspend (TorrentStatus, List<TorrentFile>) -> TorrentFile?,
+        pick: suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile?,
     ): AddTorrentResult {
         val added = addTorrent(link, result.title, result.categoryKey()).getOrElse { error ->
             return failureFor("torrserver: add failed", error)
@@ -112,7 +110,7 @@ class LibraryAddService(
     suspend fun addManual(
         link: String,
         title: String?,
-        pick: suspend (TorrentStatus, List<TorrentFile>) -> TorrentFile? = { _, files ->
+        pick: suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile? = { _, files ->
             files.pickVideo()
         },
     ): AddTorrentResult {
@@ -129,16 +127,18 @@ class LibraryAddService(
         }
     }
 
-    private suspend fun addTorrent(link: String, title: String?, category: String?): Result<TorrentStatus> =
-        runCatchingCancellable { client.add(link, title, category, saveToDb = true) }
+    private suspend fun addTorrent(link: String, title: String?, category: String?): Result<TorrentSnapshot> =
+        runCatchingCancellable { torrServer.addTorrent(link, title, category, saveToDb = true) }
 
     private suspend fun finish(
-        added: TorrentStatus,
-        pick: suspend (TorrentStatus, List<TorrentFile>) -> TorrentFile?,
+        added: TorrentSnapshot,
+        pick: suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile?,
     ): AddTorrentResult {
-        val files = runCatchingCancellable { client.awaitFiles(added.hash) }
+        val files = runCatchingCancellable { torrServer.awaitFiles(added.hash) }
             .onFailure { error ->
-                if (error is TorrServerUnavailableException || error is TorrServerRequestException) {
+                if (error.hasTypeNamed("TorrServerUnavailableException") ||
+                    error.hasTypeNamed("TorrServerRequestException")
+                ) {
                     logger.warn(error) { "torrserver: metadata wait failed" }
                 } else {
                     logger.error(error) { "torrserver: metadata wait failed unexpectedly" }
@@ -151,17 +151,17 @@ class LibraryAddService(
             AddTorrentResult.NoVideo(added)
         } else {
             logger.info { "torrserver: torrent added and ready (file id ${video.id})" }
-            AddTorrentResult.Ready(added, video, client.playUrl(added.hash, video.id))
+            AddTorrentResult.Ready(added, video, torrServer.playUrl(added.hash, video.id))
         }
     }
 
-    private fun failureFor(message: String, error: Throwable): AddTorrentResult = when (error) {
-        is TorrServerUnavailableException -> {
+    private fun failureFor(message: String, error: Throwable): AddTorrentResult = when {
+        error.hasTypeNamed("TorrServerUnavailableException") -> {
             logger.warn(error) { "torrserver: unavailable while adding" }
             AddTorrentResult.Failed("torrServerUnavailable")
         }
 
-        is TorrServerRequestException -> {
+        error.hasTypeNamed("TorrServerRequestException") -> {
             logger.warn(error) { message }
             AddTorrentResult.Failed("torrServerAddFailed")
         }
@@ -171,6 +171,9 @@ class LibraryAddService(
             AddTorrentResult.Failed("torrServerAddFailed")
         }
     }
+
+    private fun Throwable.hasTypeNamed(name: String): Boolean =
+        generateSequence(this) { it.cause }.any { it.javaClass.simpleName == name }
 
     private suspend fun storeRelease(result: SearchResult, link: String): ReleaseRecord? = withContext(ioDispatcher) {
         runCatching {
@@ -193,7 +196,7 @@ class LibraryAddService(
             .getOrNull()
     }
 
-    private suspend fun storeTorrent(release: ReleaseRecord?, status: TorrentStatus) = withContext(ioDispatcher) {
+    private suspend fun storeTorrent(release: ReleaseRecord?, status: TorrentSnapshot) = withContext(ioDispatcher) {
         runCatching {
             val torrent = repository.saveTorrent(
                 TorrentSaveRequest(

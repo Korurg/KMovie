@@ -5,7 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.github.korurg.feature.audio.domain.AudioOption
+import com.github.korurg.shared.audio.AudioOption
 import kotlinx.coroutines.CompletableDeferred
 
 /**

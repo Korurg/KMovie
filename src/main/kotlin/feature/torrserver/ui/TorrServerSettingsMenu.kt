@@ -18,19 +18,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.feature.settings.ui.SettingsDivider
-import com.github.korurg.feature.settings.ui.SettingsItem
-import com.github.korurg.feature.settings.ui.SettingsPage
-import com.github.korurg.feature.settings.ui.SettingsSection
-import com.github.korurg.feature.torrents.ui.TorrServerStatusRow
-import com.github.korurg.feature.torrserver.TorrServerService
-import com.github.korurg.feature.torrserver.domain.TorrServerState
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.torrserver.ui.components.TorrServerStatusRow
+import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.widgets.settings.SettingsDivider
+import com.github.korurg.ui.widgets.settings.SettingsItem
+import com.github.korurg.ui.widgets.settings.SettingsPage
+import com.github.korurg.ui.widgets.settings.SettingsSection
 import org.koin.compose.koinInject
 
 private const val PORT_DIGITS = 5
@@ -38,32 +34,36 @@ private const val LIFETIME_DIGITS = 2
 private const val DAYS_DIGITS = 3
 
 @Composable
-fun TorrServerSettingsMenu(
-    configurationService: ConfigurationService = koinInject(),
-    service: TorrServerService = koinInject(),
-) {
-    val scope = rememberCoroutineScope()
-    val state = remember(configurationService, service, scope) {
-        TorrServerSettingsState(configurationService, service, scope)
+fun TorrServerSettingsMenu() {
+    val stateHolder: TorrServerSettingsStateHolder = koinInject()
+    val state by stateHolder.state.collectAsState()
+    val actions = remember(stateHolder) {
+        TorrServerSettingsActions(
+            onManageContainerChanged = stateHolder::onManageContainerChanged,
+            onDraftChanged = stateHolder::onDraftChanged,
+            onSeedingChanged = stateHolder::onSeedingChanged,
+            onApply = stateHolder::onApply,
+            onWarningDismissed = stateHolder::onWarningDismissed,
+            onDisableSeeding = stateHolder::onDisableSeeding,
+        )
     }
-    val serverState by service.state.collectAsState()
     SettingsPage(
         title = localizedText("torrServerSettings"),
         description = localizedText("torrServerSettingsDescription"),
     ) {
-        ContainerSection(state)
-        CacheSection(state)
-        SeedingSection(state)
-        PathsSection(state)
-        ApplySection(state, serverState)
+        ContainerSection(state, actions)
+        CacheSection(state, actions)
+        SeedingSection(state, actions)
+        PathsSection(state, actions)
+        ApplySection(state, actions)
     }
     if (state.warningOpen) {
-        SeedingWarningDialog(state)
+        SeedingWarningDialog(actions)
     }
 }
 
 @Composable
-private fun ContainerSection(state: TorrServerSettingsState) {
+private fun ContainerSection(state: TorrServerSettingsUiState, actions: TorrServerSettingsActions) {
     val parsed = state.parsed
     SettingsSection(title = localizedText("torrServerContainer")) {
         SettingsItem(
@@ -72,7 +72,7 @@ private fun ContainerSection(state: TorrServerSettingsState) {
         ) {
             Switch(
                 checked = state.draft.manageContainer,
-                onCheckedChange = state::setManageContainer,
+                onCheckedChange = actions.onManageContainerChanged,
             )
         }
         if (state.draft.manageContainer) {
@@ -83,7 +83,7 @@ private fun ContainerSection(state: TorrServerSettingsState) {
             ) {
                 OutlinedTextField(
                     value = state.draft.image,
-                    onValueChange = { state.draft = state.draft.copy(image = it.trim()) },
+                    onValueChange = { value -> actions.onDraftChanged(state.draft.copy(image = value.trim())) },
                     singleLine = true,
                     isError = !parsed.imageValid,
                     supportingText = if (!parsed.imageValid) {
@@ -102,8 +102,10 @@ private fun ContainerSection(state: TorrServerSettingsState) {
         ) {
             OutlinedTextField(
                 value = state.draft.port,
-                onValueChange = {
-                    state.draft = state.draft.copy(port = it.filter(Char::isDigit).take(PORT_DIGITS))
+                onValueChange = { value ->
+                    actions.onDraftChanged(
+                        state.draft.copy(port = value.filter(Char::isDigit).take(PORT_DIGITS)),
+                    )
                 },
                 singleLine = true,
                 isError = !parsed.portValid,
@@ -120,7 +122,7 @@ private fun ContainerSection(state: TorrServerSettingsState) {
 }
 
 @Composable
-private fun CacheSection(state: TorrServerSettingsState) {
+private fun CacheSection(state: TorrServerSettingsUiState, actions: TorrServerSettingsActions) {
     val parsed = state.parsed
     SettingsSection(title = localizedText("torrServerCache")) {
         SettingsItem(
@@ -129,7 +131,7 @@ private fun CacheSection(state: TorrServerSettingsState) {
         ) {
             NumberField(
                 value = state.draft.cachePerTorrent,
-                onValueChange = { state.draft = state.draft.copy(cachePerTorrent = it) },
+                onValueChange = { value -> actions.onDraftChanged(state.draft.copy(cachePerTorrent = value)) },
                 suffix = localizedText("torrServerGigabyteShort"),
                 isError = !parsed.perTorrentValid,
             )
@@ -141,7 +143,7 @@ private fun CacheSection(state: TorrServerSettingsState) {
         ) {
             NumberField(
                 value = state.draft.cacheGlobal,
-                onValueChange = { state.draft = state.draft.copy(cacheGlobal = it) },
+                onValueChange = {},
                 suffix = localizedText("torrServerGigabyteShort"),
                 isError = !parsed.globalValid,
                 enabled = false,
@@ -154,9 +156,9 @@ private fun CacheSection(state: TorrServerSettingsState) {
         ) {
             NumberField(
                 value = state.draft.lifetime,
-                onValueChange = {
-                    state.draft = state.draft.copy(
-                        lifetime = it.filter(Char::isDigit).take(LIFETIME_DIGITS),
+                onValueChange = { value ->
+                    actions.onDraftChanged(
+                        state.draft.copy(lifetime = value.filter(Char::isDigit).take(LIFETIME_DIGITS)),
                     )
                 },
                 suffix = localizedText("torrServerSecondShort"),
@@ -164,21 +166,23 @@ private fun CacheSection(state: TorrServerSettingsState) {
             )
         }
         SettingsDivider()
-        CacheDeleteOlderThanItem(state)
+        CacheDeleteOlderThanItem(state, actions)
     }
 }
 
 @Composable
-private fun CacheDeleteOlderThanItem(state: TorrServerSettingsState) {
+private fun CacheDeleteOlderThanItem(state: TorrServerSettingsUiState, actions: TorrServerSettingsActions) {
     SettingsItem(
         title = localizedText("torrServerDeleteOlderThan"),
         description = localizedText("torrServerDeleteOlderThanDescription"),
     ) {
         NumberField(
             value = state.draft.deleteOlderThanDays,
-            onValueChange = {
-                state.draft = state.draft.copy(
-                    deleteOlderThanDays = it.filter(Char::isDigit).take(DAYS_DIGITS),
+            onValueChange = { value ->
+                actions.onDraftChanged(
+                    state.draft.copy(
+                        deleteOlderThanDays = value.filter(Char::isDigit).take(DAYS_DIGITS),
+                    ),
                 )
             },
             suffix = localizedText("torrServerDayShort"),
@@ -188,7 +192,7 @@ private fun CacheDeleteOlderThanItem(state: TorrServerSettingsState) {
 }
 
 @Composable
-private fun SeedingSection(state: TorrServerSettingsState) {
+private fun SeedingSection(state: TorrServerSettingsUiState, actions: TorrServerSettingsActions) {
     SettingsSection(title = localizedText("torrServerSeeding")) {
         SettingsItem(
             title = localizedText("torrServerSeeding"),
@@ -196,14 +200,14 @@ private fun SeedingSection(state: TorrServerSettingsState) {
         ) {
             Switch(
                 checked = state.draft.seeding,
-                onCheckedChange = state::setSeeding,
+                onCheckedChange = actions.onSeedingChanged,
             )
         }
     }
 }
 
 @Composable
-private fun PathsSection(state: TorrServerSettingsState) {
+private fun PathsSection(state: TorrServerSettingsUiState, actions: TorrServerSettingsActions) {
     val parsed = state.parsed
     SettingsSection(title = localizedText("torrServerPaths")) {
         SettingsItem(
@@ -212,9 +216,9 @@ private fun PathsSection(state: TorrServerSettingsState) {
         ) {
             PathField(
                 value = state.draft.cachePath,
-                onValueChange = { state.draft = state.draft.copy(cachePath = it) },
+                onValueChange = { value -> actions.onDraftChanged(state.draft.copy(cachePath = value)) },
                 isError = !parsed.cachePathValid,
-                resolve = state::resolvePath,
+                resolvedPath = state.resolvedCachePath,
             )
         }
         SettingsDivider()
@@ -224,36 +228,36 @@ private fun PathsSection(state: TorrServerSettingsState) {
         ) {
             PathField(
                 value = state.draft.configPath,
-                onValueChange = { state.draft = state.draft.copy(configPath = it) },
+                onValueChange = { value -> actions.onDraftChanged(state.draft.copy(configPath = value)) },
                 isError = !parsed.configPathValid,
-                resolve = state::resolvePath,
+                resolvedPath = state.resolvedConfigPath,
             )
         }
     }
 }
 
 @Composable
-private fun ApplySection(state: TorrServerSettingsState, serverState: TorrServerState) {
+private fun ApplySection(state: TorrServerSettingsUiState, actions: TorrServerSettingsActions) {
     SettingsSection(title = localizedText("torrServerApply")) {
         val pendingContainer = state.pendingContainer
         val pendingLive = state.pendingLive
         Text(
             text = localizedText(
-                if (pendingContainer != null) {
+                if (pendingContainer) {
                     "torrServerApplyDescription"
                 } else {
                     "torrServerLiveApplyDescription"
                 },
             ),
             style = MaterialTheme.typography.bodySmall,
-            color = if (pendingContainer != null) {
+            color = if (pendingContainer) {
                 MaterialTheme.colorScheme.tertiary
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
         )
-        ApplyActionsRow(state)
-        if (pendingContainer != null && pendingLive != null) {
+        ApplyActionsRow(state, actions)
+        if (pendingContainer && pendingLive) {
             // Both groups changed: recreating the container applies the live fields too.
             Text(
                 text = localizedText("torrServerApplyBothHint"),
@@ -262,25 +266,25 @@ private fun ApplySection(state: TorrServerSettingsState, serverState: TorrServer
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
-        Box(Modifier.padding(top = 10.dp)) { TorrServerStatusRow(serverState) }
+        Box(Modifier.padding(top = 10.dp)) { TorrServerStatusRow(state.serverState) }
         ApplyMessage(state)
     }
 }
 
 @Composable
-private fun ApplyActionsRow(state: TorrServerSettingsState) {
+private fun ApplyActionsRow(state: TorrServerSettingsUiState, actions: TorrServerSettingsActions) {
     Row(
         modifier = Modifier.padding(top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Button(
-            enabled = state.pending != null && !state.applying,
-            onClick = state::applyPending,
+            enabled = state.pending && !state.applying,
+            onClick = actions.onApply,
         ) {
             Text(
                 localizedText(
-                    if (state.pendingContainer != null) "torrServerApply" else "torrServerApplyLive",
+                    if (state.pendingContainer) "torrServerApply" else "torrServerApplyLive",
                 ),
             )
         }
@@ -289,7 +293,7 @@ private fun ApplyActionsRow(state: TorrServerSettingsState) {
 }
 
 @Composable
-private fun ApplyMessage(state: TorrServerSettingsState) {
+private fun ApplyMessage(state: TorrServerSettingsUiState) {
     state.messageKey?.let { key ->
         Text(
             text = localizedText(key) +
@@ -302,18 +306,18 @@ private fun ApplyMessage(state: TorrServerSettingsState) {
 }
 
 @Composable
-private fun SeedingWarningDialog(state: TorrServerSettingsState) {
+private fun SeedingWarningDialog(actions: TorrServerSettingsActions) {
     AlertDialog(
-        onDismissRequest = { state.warningOpen = false },
+        onDismissRequest = actions.onWarningDismissed,
         title = { Text(localizedText("torrServerSeedingWarningTitle")) },
         text = { Text(localizedText("torrServerSeedingWarning")) },
         confirmButton = {
-            TextButton(onClick = state::disableSeeding) {
+            TextButton(onClick = actions.onDisableSeeding) {
                 Text(localizedText("torrServerSeedingWarningDisable"))
             }
         },
         dismissButton = {
-            TextButton(onClick = { state.warningOpen = false }) {
+            TextButton(onClick = actions.onWarningDismissed) {
                 Text(localizedText("torrServerSeedingWarningKeep"))
             }
         },

@@ -54,6 +54,7 @@ dependencies {
     ksp(libs.jimmer.ksp)
     kspTest(libs.jimmer.ksp)
     testImplementation(kotlin("test"))
+    testImplementation(libs.archunit)
     // Table-driven parser tests: a failure names the row that broke.
     testImplementation("org.junit.jupiter:junit-jupiter-params:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -120,6 +121,26 @@ tasks.test {
         // Live tests leave the machine; they run from the explicit `liveTest` task only.
         excludeTags("live")
     }
+}
+
+// Unit and integration tests share one source set, so the split is by package.
+// This keeps fast feedback free of SQLite/Liquibase and the real Koin graph.
+tasks.register<Test>("unitTest") {
+    description = "Runs unit tests (com.github.korurg.unit.*)."
+    group = "verification"
+    useJUnitPlatform { excludeTags("live") }
+    filter { includeTestsMatching("com.github.korurg.unit.*") }
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+}
+
+tasks.register<Test>("integrationTest") {
+    description = "Runs integration tests (com.github.korurg.integration.*)."
+    group = "verification"
+    useJUnitPlatform { excludeTags("live") }
+    filter { includeTestsMatching("com.github.korurg.integration.*") }
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
 }
 
 // Tests that hit the network; run by hand when a real connection is available.

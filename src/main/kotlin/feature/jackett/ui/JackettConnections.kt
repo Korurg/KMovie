@@ -1,84 +1,179 @@
 package com.github.korurg.feature.jackett.ui
 
-import com.github.korurg.configuration.model.DockerJackettConnection
-import com.github.korurg.configuration.model.FlareSolverrConfig
-import com.github.korurg.configuration.model.JackettConfig
-import com.github.korurg.configuration.model.JackettConnection
-import com.github.korurg.configuration.model.RemoteJackettInstance
-import java.util.UUID
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.dp
+import com.github.korurg.feature.jackett.domain.JackettConnectionState
+import com.github.korurg.feature.jackett.domain.JackettConnectionUi
+import com.github.korurg.feature.jackett.domain.JackettProxyChoice
+import com.github.korurg.shared.platform.openInBrowser
+import com.github.korurg.ui.i18n.localizedText
 
-/**
- * Pure list operations for the Jackett settings screen: the priority order is the
- * list order, and a new connection gets a free id, port and config folder.
- */
-object JackettConnections {
-    fun moveUp(connections: List<JackettConnection>, id: String): List<JackettConnection> {
-        val index = connections.indexOfFirst { it.id == id }
-        if (index <= 0) return connections
-        return connections.toMutableList().apply { add(index - 1, removeAt(index)) }
+@Composable
+internal fun ConnectionEditor(
+    state: JackettSettingsUiState,
+    connection: JackettConnectionUi,
+    index: Int,
+    actions: JackettConnectionActions,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    var indexersExpanded by remember(connection.id) { mutableStateOf(true) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .background(
+                if (state.draggedConnectionId == connection.id) {
+                    MaterialTheme.colorScheme.surfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+                shape,
+            )
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .onGloballyPositioned { actions.onBounds(connection.id, it.boundsInRoot()) }
+            .padding(12.dp),
+    ) {
+        ConnectionHeader(state, connection, index, actions)
+        ConnectionBody(connection, state.proxyServers, actions)
+        SettingBlock(
+            title = localizedText("jackettSectionIndexers"),
+            expanded = indexersExpanded,
+            onToggle = { indexersExpanded = !indexersExpanded },
+        ) {
+            IndexerPriorityFields(
+                connection = connection,
+                indexers = state.indexersByConnection[connection.id].orEmpty(),
+                loading = connection.id in state.loadingIndexers,
+                error = state.indexerErrors[connection.id],
+                actions = actions,
+            )
+        }
+        ConnectionFooter(connection, actions)
     }
+}
 
-    fun moveDown(connections: List<JackettConnection>, id: String): List<JackettConnection> {
-        val index = connections.indexOfFirst { it.id == id }
-        if (index < 0 || index >= connections.lastIndex) return connections
-        return connections.toMutableList().apply { add(index + 1, removeAt(index)) }
-    }
+@Composable
+private fun ConnectionBody(
+    connection: JackettConnectionUi,
+    proxyServers: List<JackettProxyChoice>,
+    actions: JackettConnectionActions,
+) {
+    when (connection) {
+        is JackettConnectionUi.Remote -> SettingBlock(localizedText("jackettSectionRemote")) {
+            RemoteFields(connection) { actions.onChanged(it) }
+        }
 
-    fun remove(connections: List<JackettConnection>, id: String): List<JackettConnection> =
-        connections.filterNot { it.id == id }
-
-    fun nextId(connections: List<JackettConnection>): String {
-        val used = connections.map { it.id }.toSet()
-        while (true) {
-            val candidate = "c-" + UUID.randomUUID().toString().take(8)
-            if (candidate !in used) return candidate
+        is JackettConnectionUi.Docker -> {
+            SettingBlock(localizedText("jackettSectionDocker")) {
+                DockerFields(connection) { actions.onChanged(it) }
+            }
+            SettingBlock(localizedText("flaresolverrTitle")) {
+                FlareSolverrFields(connection.flareSolverr) { fs ->
+                    actions.onChanged(connection.copy(flareSolverr = fs))
+                }
+            }
+            SettingBlock(localizedText("jackettSectionProxy")) {
+                ProxyFields(connection, proxyServers) { actions.onChanged(it) }
+            }
         }
     }
+}
 
-    fun nextPort(connections: List<JackettConnection>, default: Int): Int {
-        val used = connections.filterIsInstance<DockerJackettConnection>().map { it.port }.toSet()
-        var port = default
-        while (port in used) port++
-        return port
-    }
-
-    fun nextFlarePort(connections: List<JackettConnection>, default: Int): Int {
-        val used = connections.filterIsInstance<DockerJackettConnection>().map { it.flareSolverr.port }.toSet()
-        var port = default
-        while (port in used) port++
-        return port
-    }
-
-    fun addRemote(connections: List<JackettConnection>): List<JackettConnection> =
-        connections + RemoteJackettInstance(id = nextId(connections), name = "", url = "")
-
-    fun addDocker(connections: List<JackettConnection>): List<JackettConnection> {
-        val id = nextId(connections)
-        return connections + DockerJackettConnection(
-            id = id,
-            name = "Jackett",
-            port = nextPort(connections, DockerJackettConnection.DEFAULT_PORT),
-            configPath = "jackett/$id/config",
-            flareSolverr = FlareSolverrConfig(
-                port = nextFlarePort(connections, FlareSolverrConfig.DEFAULT_PORT),
-            ),
+@Composable
+private fun ConnectionHeader(
+    state: JackettSettingsUiState,
+    connection: JackettConnectionUi,
+    index: Int,
+    actions: JackettConnectionActions,
+) {
+    val connectionState = state.states[connection.id] ?: JackettConnectionState.Idle
+    Row(verticalAlignment = Alignment.Top) {
+        DragHandle(
+            onDragStart = { actions.onDragStart(connection.id) },
+            onDragTo = actions::onDragTo,
+            onDragEnd = actions::onDragEnd,
         )
+        Column(Modifier.weight(1f).padding(start = 4.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "${index + 1}. ${connection.name.ifBlank { localizedText("jackettConnection") }}",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = localizedText(
+                        if (connection is JackettConnectionUi.Docker) "jackettDocker" else "jackettRemote",
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            StatusRow(
+                connectionState,
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = { actions.onMoveUp(connection.id) },
+                enabled = index > 0,
+                modifier = Modifier.size(28.dp),
+            ) {
+                Text("↑", style = MaterialTheme.typography.titleMedium)
+            }
+            IconButton(
+                onClick = { actions.onMoveDown(connection.id) },
+                enabled = index < state.connections.lastIndex,
+                modifier = Modifier.size(28.dp),
+            ) {
+                Text("↓", style = MaterialTheme.typography.titleMedium)
+            }
+            TextButton(onClick = { actions.onRemove(connection.id) }) {
+                Text(localizedText("jackettRemove"))
+            }
+        }
     }
+}
 
-    /** The web interface address a browser should open for [connection]. */
-    fun webUrl(connection: JackettConnection): String = when (connection) {
-        is RemoteJackettInstance -> connection.url.trim().trimEnd('/')
-        is DockerJackettConnection -> "http://127.0.0.1:${connection.port}"
-    }
-
-    fun update(config: JackettConfig, connections: List<JackettConnection>): JackettConfig =
-        config.copy(connections = connections)
-
-    /** Toggling proxy/FlareSolverr or changing their settings on a Docker connection needs a restart. */
-    fun requiresRestart(previous: JackettConnection?, next: JackettConnection): Boolean {
-        if (previous !is DockerJackettConnection || next !is DockerJackettConnection) return false
-        return previous.useProxy != next.useProxy ||
-            previous.proxyServerId != next.proxyServerId ||
-            previous.flareSolverr != next.flareSolverr
+@Composable
+private fun ConnectionFooter(connection: JackettConnectionUi, actions: JackettConnectionActions) {
+    Row(
+        modifier = Modifier.padding(top = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(onClick = { actions.onCheck(connection) }) { Text(localizedText("jackettCheck")) }
+        OutlinedButton(onClick = { openInBrowser(connection.webUrl) }) {
+            Text(localizedText("jackettOpenInBrowser"))
+        }
     }
 }

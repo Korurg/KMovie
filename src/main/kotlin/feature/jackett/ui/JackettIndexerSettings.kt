@@ -29,19 +29,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.github.korurg.configuration.model.IndexerPriorityConfig
-import com.github.korurg.configuration.model.JackettConnection
+import com.github.korurg.feature.jackett.domain.IndexerPriorityUi
+import com.github.korurg.feature.jackett.domain.JackettConnectionUi
 import com.github.korurg.feature.jackett.domain.JackettIndexerInfo
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.jackett.domain.moveIndexerDown
+import com.github.korurg.feature.jackett.domain.moveIndexerToFirst
+import com.github.korurg.feature.jackett.domain.moveIndexerToLast
+import com.github.korurg.feature.jackett.domain.moveIndexerUp
+import com.github.korurg.feature.jackett.domain.withIndexerPriority
+import com.github.korurg.ui.i18n.localizedText
 
 @Composable
-internal fun IndexerPriorityFields(editor: JackettSettingsState, connection: JackettConnection) {
+internal fun IndexerPriorityFields(
+    connection: JackettConnectionUi,
+    indexers: List<JackettIndexerInfo>,
+    loading: Boolean,
+    error: String?,
+    actions: JackettConnectionActions,
+) {
     val priority = connection.indexerPriority
-    val indexers = editor.indexersByConnection[connection.id].orEmpty()
-    val loading = connection.id in editor.loadingIndexers
-    IndexerPriorityHeader(editor, connection, priority)
+    IndexerPriorityHeader(connection, actions)
     if (!priority.enabled) return
-    IndexerPriorityLoader(editor, connection, priority, loading, indexers)
+    IndexerPriorityLoader(connection, loading, indexers, error, actions)
     if (indexers.isEmpty() && priority.order.isEmpty()) {
         Text(
             text = localizedText("jackettIndexersEmpty"),
@@ -51,16 +60,16 @@ internal fun IndexerPriorityFields(editor: JackettSettingsState, connection: Jac
         )
         return
     }
-    IndexerList(editor, connection, priority, indexers)
+    IndexerList(connection, indexers, actions)
 }
 
 @Composable
 private fun IndexerList(
-    editor: JackettSettingsState,
-    connection: JackettConnection,
-    priority: IndexerPriorityConfig,
+    connection: JackettConnectionUi,
     indexers: List<JackettIndexerInfo>,
+    actions: JackettConnectionActions,
 ) {
+    val priority = connection.indexerPriority
     var search by remember(connection.id) { mutableStateOf("") }
     OutlinedTextField(
         value = search,
@@ -94,19 +103,22 @@ private fun IndexerList(
         visibleIds.forEach { id ->
             val position = priority.order.indexOf(id)
             key(id) {
-                IndexerRow(editor, connection, id, position)
+                IndexerRow(connection, id, position, byId[id], actions)
             }
         }
     }
 }
 
 @Composable
-private fun IndexerRow(editor: JackettSettingsState, connection: JackettConnection, id: String, position: Int) {
-    val priority = connection.indexerPriority
-    val info = editor.indexersByConnection[connection.id].orEmpty().firstOrNull { it.id == id }
+private fun IndexerRow(
+    connection: JackettConnectionUi,
+    id: String,
+    position: Int,
+    info: JackettIndexerInfo?,
+    actions: JackettConnectionActions,
+) {
     val title = info?.title?.takeIf { it.isNotBlank() } ?: id
     val type = info?.type.orEmpty()
-    val total = priority.order.size
     val rowHeightPx = with(LocalDensity.current) { ROW_HEIGHT.dp.toPx() }
     var dragging by remember(id) { mutableStateOf(false) }
     Row(
@@ -118,24 +130,25 @@ private fun IndexerRow(editor: JackettSettingsState, connection: JackettConnecti
             .background(if (dragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
             .padding(horizontal = 8.dp),
     ) {
-        IndexerDragHandle(editor, connection, id, rowHeightPx) { dragging = it }
-        IndexerPosition(position, priority)
+        IndexerDragHandle(connection, id, rowHeightPx, onDraggingChange = { dragging = it }, actions = actions)
+        IndexerPosition(position, connection.indexerPriority)
         IndexerTitle(id, title)
         IndexerTypeBadge(type)
-        IndexerRowControls(editor, connection, id, position, total)
+        IndexerRowControls(connection, id, position, actions)
     }
 }
 
 @Composable
 private fun IndexerDragHandle(
-    editor: JackettSettingsState,
-    connection: JackettConnection,
+    connection: JackettConnectionUi,
     id: String,
     rowHeightPx: Float,
     onDraggingChange: (Boolean) -> Unit,
+    actions: JackettConnectionActions,
 ) {
     var dragY by remember(id) { mutableStateOf(0f) }
     val currentConnection by rememberUpdatedState(connection)
+    val currentActions by rememberUpdatedState(actions)
     Box(
         modifier = Modifier
             .pointerInput(id) {
@@ -155,14 +168,7 @@ private fun IndexerDragHandle(
                     onDrag = { change, dragAmount ->
                         change.consume()
                         dragY += dragAmount.y
-                        dragY = handleIndexerDrag(dragY, rowHeightPx, id, currentConnection) { order ->
-                            editor.replace(
-                                JackettConnections.withIndexerPriority(
-                                    currentConnection,
-                                    currentConnection.indexerPriority.copy(order = order),
-                                ),
-                            )
-                        }
+                        dragY = handleIndexerDrag(dragY, rowHeightPx, id, currentConnection, currentActions)
                     },
                 )
             }
@@ -176,29 +182,31 @@ private fun handleIndexerDrag(
     dragY: Float,
     rowHeightPx: Float,
     id: String,
-    connection: JackettConnection,
-    move: (List<String>) -> Unit,
+    connection: JackettConnectionUi,
+    actions: JackettConnectionActions,
 ): Float {
-    val order = connection.indexerPriority.order
+    val priority = connection.indexerPriority
+    val order = priority.order
     val pos = order.indexOf(id)
     val threshold = rowHeightPx * DRAG_THRESHOLD_RATIO
     if (dragY > threshold && pos >= 0 && pos < order.lastIndex) {
-        move(JackettConnections.moveIndexerDown(order, id))
+        actions.onChanged(withIndexerPriority(connection, priority.copy(order = moveIndexerDown(order, id))))
         return 0f
     }
     if (dragY < -threshold && pos > 0) {
-        move(JackettConnections.moveIndexerUp(order, id))
+        actions.onChanged(withIndexerPriority(connection, priority.copy(order = moveIndexerUp(order, id))))
         return 0f
     }
     return dragY
 }
 
 @Composable
-private fun IndexerPosition(position: Int, priority: IndexerPriorityConfig) {
+private fun IndexerPosition(position: Int, priority: IndexerPriorityUi) {
+    val batchSize = priority.batchSize.coerceAtLeast(IndexerPriorityUi.MIN_BATCH_SIZE)
     Text(
         text = "${position + 1}",
         style = MaterialTheme.typography.labelSmall,
-        color = if ((position + 1) % priority.batchSize == 1 || priority.batchSize == 1) {
+        color = if ((position + 1) % batchSize == 1 || batchSize == 1) {
             MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
@@ -236,22 +244,20 @@ private fun IndexerTypeBadge(type: String) {
 
 @Composable
 private fun IndexerRowControls(
-    editor: JackettSettingsState,
-    connection: JackettConnection,
+    connection: JackettConnectionUi,
     id: String,
     position: Int,
-    total: Int,
+    actions: JackettConnectionActions,
 ) {
     val priority = connection.indexerPriority
+    val total = priority.order.size
     val update: (List<String>) -> Unit = { order ->
-        editor.replace(
-            JackettConnections.withIndexerPriority(connection, priority.copy(order = order)),
-        )
+        actions.onChanged(withIndexerPriority(connection, priority.copy(order = order)))
     }
-    RowControlButton("↑↑", position > 0) { update(JackettConnections.moveIndexerToFirst(priority.order, id)) }
-    RowControlButton("↑", position > 0) { update(JackettConnections.moveIndexerUp(priority.order, id)) }
-    RowControlButton("↓", position < total - 1) { update(JackettConnections.moveIndexerDown(priority.order, id)) }
-    RowControlButton("↓↓", position < total - 1) { update(JackettConnections.moveIndexerToLast(priority.order, id)) }
+    RowControlButton("↑↑", position > 0) { update(moveIndexerToFirst(priority.order, id)) }
+    RowControlButton("↑", position > 0) { update(moveIndexerUp(priority.order, id)) }
+    RowControlButton("↓", position < total - 1) { update(moveIndexerDown(priority.order, id)) }
+    RowControlButton("↓↓", position < total - 1) { update(moveIndexerToLast(priority.order, id)) }
 }
 
 @Composable

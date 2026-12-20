@@ -1,20 +1,21 @@
 package com.github.korurg.feature.title.ui
 
-import com.github.korurg.feature.episodes.domain.CardFact
-import com.github.korurg.feature.episodes.domain.TitleCard
-import com.github.korurg.feature.episodes.domain.TitleEpisodes
-import com.github.korurg.feature.jackett.domain.SearchResponse
-import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
+import com.github.korurg.feature.title.domain.TitleCardModel
+import com.github.korurg.feature.title.domain.TitleEpisodesModel
+import com.github.korurg.feature.title.domain.TitleFact
+import com.github.korurg.feature.title.domain.TitleReleaseEvaluation
+import com.github.korurg.feature.title.domain.TitleReleaseQuery
+import com.github.korurg.feature.title.domain.TitleReleaseResponse
 import com.github.korurg.feature.title.domain.TitleTorrent
-import com.github.korurg.feature.tmdb.ReleaseQuery
-import com.github.korurg.ui.MessageKey
+import com.github.korurg.feature.title.domain.facts
+import com.github.korurg.shared.i18n.MessageKey
 
 /** Everything the title card renders, as one object: one source, not a dozen parameters. */
 data class TitleDetailsModel(
     /** Card. */
-    val card: TitleCard,
+    val card: TitleCardModel,
     /** Episodes. */
-    val episodes: TitleEpisodes,
+    val episodes: TitleEpisodesModel,
     /** Selected season. */
     val selectedSeason: Int?,
     /** Torrents. */
@@ -22,13 +23,13 @@ data class TitleDetailsModel(
     /** Hash of the torrent the card is associated with: its resume file, else the newest. */
     val currentTorrentHash: String? = null,
     /** Release query. */
-    val releaseQuery: ReleaseQuery,
+    val releaseQuery: TitleReleaseQuery,
     /** Response. */
-    val response: SearchResponse,
+    val response: TitleReleaseResponse,
     /** Response season. */
     val responseSeason: Int? = null,
     /** Evaluations. */
-    val evaluations: Map<String, ReleaseEvaluation> = emptyMap(),
+    val evaluations: Map<String, TitleReleaseEvaluation> = emptyMap(),
     /** Best key. */
     val bestKey: String? = null,
     /** Whether loading. */
@@ -38,9 +39,42 @@ data class TitleDetailsModel(
     /** Notice. */
     val notice: MessageKey?,
     /** Facts. */
-    val facts: List<CardFact> = emptyList(),
+    val facts: List<TitleFact> = emptyList(),
     /** People. */
     val people: List<PersonRow> = emptyList(),
     /** Filters. */
     val filters: ReleaseFilters = ReleaseFilters(),
-)
+) {
+    companion object {
+        /** Projects the immutable screen state into the rendering model; `null` before the card exists. */
+        fun from(state: TitleUiState): TitleDetailsModel? {
+            val card = state.card ?: return null
+            return TitleDetailsModel(
+                card = card,
+                episodes = state.episodes,
+                selectedSeason = state.selectedSeason,
+                torrents = state.torrents,
+                currentTorrentHash = card.resumeFile?.torrentHash,
+                releaseQuery = state.releaseQuery ?: TitleReleaseQuery("", null),
+                response = state.response,
+                responseSeason = state.responseSeason,
+                evaluations = state.evaluations,
+                bestKey = state.bestKey,
+                loading = state.releasesLoading,
+                error = state.releasesError,
+                notice = state.notice,
+                facts = card.facts(),
+                people = card.cast.map { PersonRow(it.name, it.role) } +
+                    card.directors.map { PersonRow(it, null) },
+                filters = ReleaseFilters(
+                    category = state.category,
+                    voice = state.voice,
+                    quality = state.quality,
+                    season = state.season,
+                    sort = state.sort,
+                    descending = state.descending,
+                ),
+            )
+        }
+    }
+}

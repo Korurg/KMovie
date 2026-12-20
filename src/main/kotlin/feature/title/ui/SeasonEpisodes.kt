@@ -32,11 +32,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.episodes.domain.EpisodeProgress
-import com.github.korurg.feature.episodes.domain.EpisodeRow
-import com.github.korurg.feature.episodes.domain.SeasonRow
-import com.github.korurg.feature.episodes.domain.TitleEpisodes
-import com.github.korurg.ui.localizedText
+import com.github.korurg.feature.title.domain.TitleEpisodeProgress
+import com.github.korurg.feature.title.domain.TitleEpisodeRow
+import com.github.korurg.feature.title.domain.TitleEpisodesModel
+import com.github.korurg.feature.title.domain.TitleSeasonRow
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.EpisodeStillGradients
 import com.github.korurg.ui.theme.WatchedColor
 import com.github.korurg.ui.widgets.Poster
@@ -47,8 +47,8 @@ private const val PERCENT = 100
  * The series block: season chips over the rows of the selected season.
  *
  * The block works for a series whose episodes came from a catalog and for one whose
- * episodes were parsed out of file names: [SeasonRow.knownEpisodes] and
- * [SeasonRow.availableEpisodes] carry the difference, and an episode with no file is
+ * episodes were parsed out of file names: [TitleSeasonRow.knownEpisodes] and
+ * [TitleSeasonRow.availableEpisodes] carry the difference, and an episode with no file is
  * still listed, so the user sees what is missing rather than nothing.
  *
  * The card is the mockup's: one titled card, season chips inside it, rows with a
@@ -57,10 +57,10 @@ private const val PERCENT = 100
  */
 @Composable
 fun SeasonEpisodes(
-    episodes: TitleEpisodes,
+    episodes: TitleEpisodesModel,
     selectedSeason: Int?,
     onSeasonSelected: (Int) -> Unit,
-    onPlay: (EpisodeRow) -> Unit,
+    onPlay: (TitleEpisodeRow) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (episodes.seasons.isEmpty()) return
@@ -122,7 +122,7 @@ fun SeasonEpisodes(
  * filled amber pill in the mockup, not an outlined one.
  */
 @Composable
-private fun SeasonChip(season: SeasonRow, selected: Boolean, onSelect: (Int) -> Unit) {
+private fun SeasonChip(season: TitleSeasonRow, selected: Boolean, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         color = if (selected) colors.primary else Color.Transparent,
@@ -155,7 +155,7 @@ private fun SeasonChip(season: SeasonRow, selected: Boolean, onSelect: (Int) -> 
  * obvious in the list.
  */
 @Composable
-fun EpisodeLine(row: EpisodeRow, onPlay: (EpisodeRow) -> Unit, isCurrent: Boolean = false) {
+fun EpisodeLine(row: TitleEpisodeRow, onPlay: (TitleEpisodeRow) -> Unit, isCurrent: Boolean = false) {
     val progress = row.progress
     val watched = progress?.watchedToEnd == true
     Row(
@@ -197,7 +197,7 @@ fun EpisodeLine(row: EpisodeRow, onPlay: (EpisodeRow) -> Unit, isCurrent: Boolea
 }
 
 @Composable
-private fun EpisodeNumber(row: EpisodeRow, watched: Boolean) {
+private fun EpisodeNumber(row: TitleEpisodeRow, watched: Boolean) {
     val colors = MaterialTheme.colorScheme
     Text(
         text = row.ref.episode?.toString() ?: localizedText("seasonPackLabel"),
@@ -208,7 +208,7 @@ private fun EpisodeNumber(row: EpisodeRow, watched: Boolean) {
 }
 
 @Composable
-private fun EpisodeName(row: EpisodeRow, watched: Boolean, isCurrent: Boolean) {
+private fun EpisodeName(row: TitleEpisodeRow, watched: Boolean, isCurrent: Boolean) {
     val colors = MaterialTheme.colorScheme
     Text(
         text = row.name ?: localizedText("episodeUnnamed", "number" to row.ref.episode?.toString().orEmpty()),
@@ -225,7 +225,7 @@ private fun EpisodeName(row: EpisodeRow, watched: Boolean, isCurrent: Boolean) {
 }
 
 @Composable
-private fun EpisodeMetaRow(row: EpisodeRow, watched: Boolean, progress: EpisodeProgress?) {
+private fun EpisodeMetaRow(row: TitleEpisodeRow, watched: Boolean, progress: TitleEpisodeProgress?) {
     val colors = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         row.runtimeMinutes?.let {
@@ -262,7 +262,7 @@ private fun EpisodeMetaRow(row: EpisodeRow, watched: Boolean, progress: EpisodeP
 
 /** A square-ish still; the mockup's gradient stands in when TMDB has none. */
 @Composable
-private fun EpisodeThumb(row: EpisodeRow) {
+private fun EpisodeThumb(row: TitleEpisodeRow) {
     val shape = RoundedCornerShape(6.dp)
     if (row.stillPath != null) {
         Poster(
@@ -288,7 +288,7 @@ private fun EpisodeThumb(row: EpisodeRow) {
  * its play button in the watched green instead of being disabled.
  */
 @Composable
-private fun EpisodeTrailing(row: EpisodeRow, watched: Boolean, onPlay: (EpisodeRow) -> Unit) {
+private fun EpisodeTrailing(row: TitleEpisodeRow, watched: Boolean, onPlay: (TitleEpisodeRow) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val canPlay = row.available
     val background = when {
