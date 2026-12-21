@@ -44,6 +44,9 @@ class TmdbCatalogService(
     /** Emits the refreshed title after its background details were saved. */
     val updates: SharedFlow<TmdbCatalogUpdate> = _updates.asSharedFlow()
 
+    /** Whether TMDB is configured and can be called for missing details and refreshes. */
+    val available: Boolean get() = isAvailable()
+
     private val refreshLock = Any()
     private val refreshing = mutableSetOf<String>()
 
@@ -56,6 +59,7 @@ class TmdbCatalogService(
             }
             return@withContext stored.details
         }
+        if (!isAvailable()) throw TmdbAuthException()
         val fetched = fetchDetails(type, id, language)
         storage.save(fetched, language, refreshService.currentTimeMillis())
         fetched
