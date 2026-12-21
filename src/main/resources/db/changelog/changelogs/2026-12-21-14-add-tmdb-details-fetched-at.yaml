@@ -1,0 +1,21 @@
+databaseChangeLog:
+  # A tmdb_title row created from a popular list or search result carries only a
+  # summary. details_fetched_at marks rows filled by a full details response, so the
+  # card can tell stored details from a summary it still has to complete.
+  - changeSet:
+      id: 2026-12-21-14-add-tmdb-details-fetched-at
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: tmdb_title
+        - not:
+            - columnExists:
+                tableName: tmdb_title
+                columnName: details_fetched_at
+      changes:
+        # Raw ALTER TABLE: Liquibase's SQLite addColumn rebuilds the table and leaves
+        # child foreign keys pointing at the temporary table name.
+        - sql:
+            sql: |
+              ALTER TABLE tmdb_title ADD COLUMN details_fetched_at BIGINT

@@ -50,6 +50,8 @@ data class TmdbTitleRecord(
     val popularity: Double?,
     /** Adult flag. */
     val adult: Boolean?,
+    /** When full details were last fetched, or `null` for a summary-only row. */
+    val detailsFetchedAt: Long?,
     /** Updated at. */
     val updatedAt: Long,
 )

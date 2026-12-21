@@ -14,7 +14,7 @@ import org.babyfish.jimmer.sql.Table
  * An abstract episode: season and number identify it, nothing else does.
  *
  * The row exists as soon as the episode is known, from either side. TMDB fills the
- * name, the air date and the runtime through [EpisodeText]; a torrent file fills
+ * name, the air date and the runtime through [TmdbEpisode]; a torrent file fills
  * [com.github.korurg.database.entity.EpisodeFile]. Keeping the two apart is what lets
  * a release-born series list its episodes before any metadata is fetched, and lets a
  * re-parse of file names re-point a file without losing what was watched.

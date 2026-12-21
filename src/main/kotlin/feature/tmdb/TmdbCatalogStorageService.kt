@@ -33,7 +33,7 @@ class TmdbCatalogStorageService(private val titles: TmdbTitleRepository, private
                 relations = titles.relations(record.id),
                 seasons = titles.seasons(record.id, language),
             ),
-            updatedAt = record.updatedAt,
+            detailsFetchedAt = record.detailsFetchedAt,
         )
     }.onFailure { error ->
         logger.error(error) { "database: cannot read TMDB details for ${type.apiValue}/${id.value}" }
@@ -41,7 +41,7 @@ class TmdbCatalogStorageService(private val titles: TmdbTitleRepository, private
 
     /** Saves the title graph in [language] at [now]; returns whether it was stored. */
     fun save(details: TmdbTitleDetails, language: Language, now: Long): Boolean = runCatching {
-        val saved = titles.saveTitle(details.toTitleSaveRequest(language), now)
+        val saved = titles.saveTitle(details.toTitleSaveRequest(language, detailsFetchedAt = now), now)
         titles.saveRelations(saved.id, details.toRelations(), now)
         titles.saveSeasons(saved.id, details.toSeasonSaveRequests(language), now)
         genres.saveGenreNames(language, details.genreRows())

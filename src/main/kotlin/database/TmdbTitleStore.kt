@@ -75,6 +75,7 @@ internal class TmdbTitleStore(private val sql: KSqlClient) {
             voteCount = pick(request.voteCount, existing?.voteCount)
             popularity = pick(request.popularity, existing?.popularity)
             adult = pick(request.adult, existing?.adult)
+            detailsFetchedAt = request.detailsFetchedAt ?: existing?.detailsFetchedAt
             createdAt = existing?.createdAt ?: now
             updatedAt = now
         }

@@ -214,7 +214,11 @@ class EpisodeMigrationTest {
             assertEquals("ru overview", rows.getString("overview"))
         }
         assertEquals(3, count(statement, "tmdb_episode_translation"), "every legacy language is kept")
-        assertEquals(3, count(statement, "episode_translation"), "the legacy table stays until cleanup")
+        assertEquals(
+            0,
+            count(statement, "sqlite_master WHERE type = 'table' AND name = 'episode_translation'"),
+            "the legacy table is dropped",
+        )
     }
 
     private fun count(statement: Statement, source: String): Int =

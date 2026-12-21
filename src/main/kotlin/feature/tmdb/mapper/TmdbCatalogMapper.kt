@@ -32,7 +32,10 @@ private const val CREATOR_JOB = "Creator"
 private const val DIRECTOR_DEPARTMENT = "Directing"
 
 /** Maps feature details into the save requests of the normalized TMDB tables. */
-internal fun TmdbTitleDetails.toTitleSaveRequest(language: Language): TmdbTitleSaveRequest = TmdbTitleSaveRequest(
+internal fun TmdbTitleDetails.toTitleSaveRequest(
+    language: Language,
+    detailsFetchedAt: Long? = null,
+): TmdbTitleSaveRequest = TmdbTitleSaveRequest(
     mediaType = type,
     tmdbId = id.value,
     translation = TmdbTitleTranslation(
@@ -61,6 +64,7 @@ internal fun TmdbTitleDetails.toTitleSaveRequest(language: Language): TmdbTitleS
     revenue = revenue,
     voteAverage = voteAverage,
     voteCount = voteCount,
+    detailsFetchedAt = detailsFetchedAt,
 )
 
 internal fun TmdbTitleDetails.toRelations(): TmdbTitleRelations = TmdbTitleRelations(
