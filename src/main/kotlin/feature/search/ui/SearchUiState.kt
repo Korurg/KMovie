@@ -6,16 +6,15 @@ import com.github.korurg.feature.search.domain.SearchReleaseEvaluation
 import com.github.korurg.feature.search.domain.SearchResponse
 import com.github.korurg.feature.search.domain.SearchRunKey
 import com.github.korurg.feature.search.domain.SearchSortOption
-import com.github.korurg.feature.search.domain.SearchSource
 import com.github.korurg.feature.search.domain.SearchSuggestion
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.video.VideoQuality
 
 /**
- * Immutable snapshot of the search screen.
+ * Immutable snapshot of the home search block.
  *
- * State lives in an application-scoped holder, so switching to Settings and back
- * returns to the same query, filters, results and suggestions.
+ * State lives in an application-scoped holder, so opening a title or switching
+ * screens and coming back returns to the same query, filters, results and suggestions.
  */
 data class SearchUiState(
     /** Text field content. */
@@ -58,10 +57,6 @@ data class SearchUiState(
     val lastRunKey: SearchRunKey? = null,
     /** Whether the TMDB half is usable. */
     val tmdbAvailable: Boolean = false,
-    /** Current search source. */
-    val source: SearchSource = SearchSource.JACKETT,
-    /** True once the user picked a source by hand; the default must not override it. */
-    val sourceChosen: Boolean = false,
     /** Query the current [suggestions] belong to. */
     val tmdbAppliedQuery: String = "",
     /** TMDB suggestions. */
@@ -70,8 +65,6 @@ data class SearchUiState(
     val tmdbSearching: Boolean = false,
     /** Suggestion error. */
     val tmdbSearchError: MessageKey? = null,
-    /** Suggestion under the cursor, shown by the preview panel. */
-    val previewedSuggestion: SearchSuggestion? = null,
     /** Genres of the current UI language, keyed by TMDB genre id. */
     val genreNames: Map<Int, String> = emptyMap(),
     /** Keys of results that are being added to the library. */

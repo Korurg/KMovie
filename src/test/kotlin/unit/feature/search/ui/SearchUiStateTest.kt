@@ -9,9 +9,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The search screen is destroyed when the user switches to Settings, so its state
- * is an immutable snapshot held above the switcher. These checks pin what "same
- * state" means.
+ * The home search block is disposed when the user opens a title or switches screens,
+ * so its state is an immutable snapshot held in the application-scoped holder. These
+ * checks pin what "same state" means.
  */
 class SearchUiStateTest {
 
