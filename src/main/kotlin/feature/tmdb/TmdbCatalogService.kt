@@ -26,10 +26,11 @@ private val logger = KotlinLogging.logger {}
  *
  * An empty database is the only case that waits for TMDB: the response is saved and
  * returned. When the title is already stored, it is returned immediately and a
- * background refresh in the requested language is started when the daily refresh is
- * due (see [TmdbCatalogRefreshService]); after the refresh is saved, [updates] emits
- * the title's key so an open card can reload it. At most one background refresh per
- * title runs at a time, so reopening a card does not stack network calls.
+ * background refresh in the requested language is started when the row is still only a
+ * popular/search summary or the daily refresh is due (see [TmdbCatalogRefreshService]);
+ * after the refresh is saved, [updates] emits the title's key so an open card can
+ * reload it. At most one background refresh per title runs at a time, so reopening a
+ * card does not stack network calls.
  */
 class TmdbCatalogService(
     private val storage: TmdbCatalogStorageService,
@@ -50,11 +51,17 @@ class TmdbCatalogService(
     private val refreshLock = Any()
     private val refreshing = mutableSetOf<String>()
 
-    /** Details from the database, or a synchronous TMDB fetch when nothing is stored yet. */
+    /**
+     * Details from the database, or a synchronous TMDB fetch when nothing is stored
+     * yet. A stored title is returned at once: a summary saved from a popular list or
+     * search result gets a background refresh right away, a full title gets one when
+     * the daily refresh is due; after either is saved, [updates] reloads the open card.
+     */
     suspend fun details(type: MediaType, id: TmdbId, language: Language): TmdbTitleDetails = withContext(ioDispatcher) {
         val stored = storage.read(type, id, language)
         if (stored != null) {
-            if (isAvailable() && refreshService.isDue(stored.updatedAt)) {
+            val fetchedAt = stored.detailsFetchedAt
+            if (isAvailable() && (fetchedAt == null || refreshService.isDue(fetchedAt))) {
                 refreshInBackground(type, id, language)
             }
             return@withContext stored.details

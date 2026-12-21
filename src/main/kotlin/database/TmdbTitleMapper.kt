@@ -29,6 +29,7 @@ internal fun TmdbTitle.toRecord(): TmdbTitleRecord = TmdbTitleRecord(
     voteCount = voteCount,
     popularity = popularity,
     adult = adult,
+    detailsFetchedAt = detailsFetchedAt,
     updatedAt = updatedAt,
 )
 

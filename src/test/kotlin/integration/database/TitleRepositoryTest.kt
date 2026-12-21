@@ -151,9 +151,6 @@ class TitleRepositoryTest {
         val tmdb = assertNotNull(tmdbTitles.findTitle(MediaType.MOVIE, 693134))
         assertEquals("/poster.jpg", tmdb.posterPath)
         assertEquals("Дюна: Часть вторая", tmdbTitles.translation(tmdb.id, Language.RU)?.title)
-        assertEquals(0, rowCount("title_translation"))
-        assertEquals(0, rowCount("title_external_id"))
-        assertNull(legacyPosterPath(title.id))
     }
 
     @Test
@@ -276,25 +273,6 @@ class TitleRepositoryTest {
         assertEquals("Action", genres.genres(Language.EN).getValue(28))
         assertEquals("Боевик", genres.genres(Language.RU).getValue(28))
         assertTrue(genres.genres(Language.FALLBACK).isNotEmpty())
-    }
-
-    private fun rowCount(table: String): Int = dataSource.connection.use { connection ->
-        connection.createStatement().use { statement ->
-            statement.executeQuery("SELECT COUNT(*) FROM $table").use { rows ->
-                rows.next()
-                rows.getInt(1)
-            }
-        }
-    }
-
-    private fun legacyPosterPath(titleId: Long): String? = dataSource.connection.use { connection ->
-        connection.prepareStatement("SELECT poster_path FROM title WHERE id = ?").use { statement ->
-            statement.setLong(1, titleId)
-            statement.executeQuery().use { rows ->
-                rows.next()
-                rows.getString(1)
-            }
-        }
     }
 
     private fun saveRelease(key: String): ReleaseRecord {

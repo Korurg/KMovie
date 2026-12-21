@@ -3,7 +3,6 @@ package com.github.korurg.database
 import com.github.korurg.database.domain.AudioStudioRecord
 import com.github.korurg.database.domain.EpisodeFileRecord
 import com.github.korurg.database.domain.EpisodeRecord
-import com.github.korurg.database.domain.EpisodeTextRecord
 import com.github.korurg.database.domain.ReleaseRecord
 import com.github.korurg.database.domain.StudioAliasRecord
 import com.github.korurg.database.domain.TitleAudioPreferenceRecord
@@ -13,7 +12,6 @@ import com.github.korurg.database.domain.WatchProgressRecord
 import com.github.korurg.database.entity.AudioStudio
 import com.github.korurg.database.entity.Episode
 import com.github.korurg.database.entity.EpisodeFile
-import com.github.korurg.database.entity.EpisodeText
 import com.github.korurg.database.entity.JackettRelease
 import com.github.korurg.database.entity.StudioAlias
 import com.github.korurg.database.entity.TitleAudioPreference
@@ -83,15 +81,6 @@ internal fun TitleReleaseLink.toRecord(): TitleReleaseLinkRecord = TitleReleaseL
     titleId = title.id,
     releaseId = jackettRelease.id,
     createdAt = createdAt,
-)
-
-/** One language's name and air date of an episode. */
-internal fun EpisodeText.toEpisodeTextRecord(): EpisodeTextRecord = EpisodeTextRecord(
-    name = name,
-    overview = overview,
-    airDate = airDate,
-    runtimeMinutes = runtimeMinutes,
-    stillPath = stillPath,
 )
 
 internal fun JackettRelease.toRecord(): ReleaseRecord = ReleaseRecord(

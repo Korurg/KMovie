@@ -2,6 +2,8 @@ package com.github.korurg.integration.feature.tmdb
 
 import com.github.korurg.database.GenreRepository
 import com.github.korurg.database.TmdbTitleRepository
+import com.github.korurg.database.domain.TmdbTitleSaveRequest
+import com.github.korurg.database.domain.TmdbTitleTranslation
 import com.github.korurg.feature.tmdb.TmdbCatalogRefreshService
 import com.github.korurg.feature.tmdb.TmdbCatalogService
 import com.github.korurg.feature.tmdb.TmdbCatalogStorageService
@@ -162,6 +164,94 @@ class TmdbCatalogServiceTest {
         budget = 100,
         revenue = 200,
     )
+
+    private fun saveSummary(now: Long) {
+        titleRepository.saveTitle(
+            TmdbTitleSaveRequest(
+                mediaType = MediaType.MOVIE,
+                tmdbId = 693134,
+                translation = TmdbTitleTranslation(
+                    language = Language.RU,
+                    title = "Дюна: Часть вторая (кратко)",
+                    overview = "Краткое описание",
+                ),
+                posterPath = "/poster.jpg",
+                releaseDate = "2024",
+                voteAverage = 8.1,
+            ),
+            now,
+        )
+    }
+
+    @Test
+    fun `a summary saved today is refreshed in the background while the summary shows at once`() {
+        val millis = now.toInstant().toEpochMilli()
+        saveSummary(millis)
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        responder = { _, _ ->
+            started.complete(Unit)
+            release.await()
+            richDetails(MediaType.MOVIE, 693134)
+        }
+        val service = createService()
+        val id = TmdbId.of(693134)
+
+        runBlocking {
+            val update = async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeout(5_000) { service.updates.first() }
+            }
+            val summary = service.details(MediaType.MOVIE, id, Language.RU)
+            assertEquals("Дюна: Часть вторая (кратко)", summary.title)
+            started.await()
+            release.complete(Unit)
+            assertEquals("movie:693134", update.await().key)
+        }
+
+        assertEquals(1, fetches)
+        val stored = assertNotNull(titleRepository.findTitle(MediaType.MOVIE, 693134))
+        assertEquals(millis, stored.detailsFetchedAt)
+        assertNotNull(titleRepository.relations(stored.id).cast.firstOrNull())
+        val completed = runBlocking { service.details(MediaType.MOVIE, id, Language.RU) }
+        assertEquals("Разделение", completed.title)
+        assertEquals(55, completed.minutes)
+        assertEquals(2022, completed.releaseYear)
+        assertEquals("tt11280740", completed.imdbId)
+
+        saveSummary(millis + 1)
+        val preserved = assertNotNull(titleRepository.findTitle(MediaType.MOVIE, 693134))
+        assertEquals(millis, preserved.detailsFetchedAt)
+    }
+
+    @Test
+    fun `a stored summary is returned when TMDB is unavailable`() {
+        saveSummary(now.toInstant().toEpochMilli())
+        available = false
+        val service = createService()
+
+        val details = runBlocking { service.details(MediaType.MOVIE, TmdbId.of(693134), Language.RU) }
+
+        assertEquals(0, fetches)
+        assertEquals("Дюна: Часть вторая (кратко)", details.title)
+        assertEquals("Краткое описание", details.overview)
+    }
+
+    @Test
+    fun `a failing background refresh keeps the stored summary`() {
+        saveSummary(now.toInstant().toEpochMilli())
+        val attempted = CompletableDeferred<Unit>()
+        responder = { _, _ ->
+            attempted.complete(Unit)
+            throw TmdbUnreachableException("offline")
+        }
+        val service = createService()
+
+        val details = runBlocking { service.details(MediaType.MOVIE, TmdbId.of(693134), Language.RU) }
+        runBlocking { withTimeout(5_000) { attempted.await() } }
+
+        assertEquals(1, fetches)
+        assertEquals("Дюна: Часть вторая (кратко)", details.title)
+    }
 
     @Test
     fun `details are fetched and stored in the requested language`() {

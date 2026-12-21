@@ -109,6 +109,10 @@ interface TmdbTitle {
     /** Adult flag. */
     val adult: Boolean?
 
+    /** When full details were last fetched, or `null` for a summary-only row. */
+    @Column(name = "details_fetched_at")
+    val detailsFetchedAt: Long?
+
     /** Created at. */
     @Column(name = "created_at")
     val createdAt: Long

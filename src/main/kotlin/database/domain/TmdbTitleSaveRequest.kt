@@ -59,4 +59,6 @@ data class TmdbTitleSaveRequest(
     val popularity: Double? = null,
     /** Adult flag. */
     val adult: Boolean? = null,
+    /** When full details were fetched; `null` keeps the existing mark. */
+    val detailsFetchedAt: Long? = null,
 )

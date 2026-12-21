@@ -1,0 +1,22 @@
+databaseChangeLog:
+  # The normalized TMDB tables now own metadata and translations; application titles
+  # and episodes only keep their links to them. The legacy tables and old title
+  # metadata columns are no longer read or written.
+  - changeSet:
+      id: 2026-12-21-13-cleanup-legacy-schema
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: title
+        - tableExists:
+            tableName: title_external_id
+      changes:
+        - sql:
+            sql: |
+              DROP TABLE IF EXISTS episode_translation;
+              DROP TABLE IF EXISTS title_translation;
+              DROP TABLE IF EXISTS title_external_id;
+              ALTER TABLE title DROP COLUMN poster_path;
+              ALTER TABLE title DROP COLUMN backdrop_path;
+              ALTER TABLE title DROP COLUMN vote_average;

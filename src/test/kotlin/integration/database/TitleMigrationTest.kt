@@ -8,12 +8,15 @@ import liquibase.database.jvm.JdbcConnection
 import liquibase.resource.ClassLoaderResourceAccessor
 import java.nio.file.Files
 import java.sql.DriverManager
+import java.sql.Statement
 import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The application title used to keep its own TMDB columns, external ids and
@@ -125,11 +128,27 @@ class TitleMigrationTest {
                     rows.next()
                     assertEquals(2L, rows.getLong(1))
                 }
-                statement.executeQuery("SELECT COUNT(*) FROM title_translation").use { rows ->
-                    rows.next()
-                    assertEquals(2, rows.getInt(1), "the legacy table stays until cleanup")
-                }
+                assertLegacySchemaDropped(statement)
             }
+        }
+    }
+
+    private fun assertLegacySchemaDropped(statement: Statement) {
+        statement.executeQuery(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' " +
+                "AND name IN ('title_translation', 'title_external_id', 'episode_translation')",
+        ).use { rows ->
+            rows.next()
+            assertEquals(0, rows.getInt(1), "the legacy tables are dropped")
+        }
+        statement.executeQuery("PRAGMA table_info(title)").use { rows ->
+            val columns = buildList {
+                while (rows.next()) add(rows.getString("name"))
+            }
+            assertTrue("tmdb_title_id" in columns)
+            assertFalse("poster_path" in columns)
+            assertFalse("backdrop_path" in columns)
+            assertFalse("vote_average" in columns)
         }
     }
 

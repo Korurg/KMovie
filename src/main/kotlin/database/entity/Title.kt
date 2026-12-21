@@ -13,10 +13,9 @@ import org.babyfish.jimmer.sql.Table
 /**
  * An abstract title: a film or a series, not bound to TMDB and not bound to a torrent.
  *
- * Everything that identifies a film lives here or in [TitleText] and
- * [TitleExternalId] (legacy until cleanup); a release is one way to watch it, never its
- * definition. That is what lets the card open for a Jackett result with no TMDB key
- * configured at all.
+ * Everything that identifies a film lives here or in the linked TMDB title; a release
+ * is one way to watch it, never its definition. That is what lets the card open for a
+ * Jackett result with no TMDB key configured at all.
  *
  * [nameKey] is the merge key for a title that has no TMDB title yet: a normalized
  * name plus the year. A release-born title later gains a TMDB title id in [tmdbTitle]

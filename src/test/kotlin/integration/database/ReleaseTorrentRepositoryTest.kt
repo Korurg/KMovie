@@ -103,6 +103,9 @@ class ReleaseTorrentRepositoryTest {
         // absence is part of the schema contract now.
         assertFalse("tmdb_release" in tables, "legacy tables must be gone: $tables")
         assertFalse("tmdb_popular_cache" in tables, "the JSON popular cache must be gone: $tables")
+        assertFalse("title_translation" in tables, "legacy title translations must be gone: $tables")
+        assertFalse("title_external_id" in tables, "legacy external ids must be gone: $tables")
+        assertFalse("episode_translation" in tables, "legacy episode translations must be gone: $tables")
     }
 
     @Test
