@@ -167,6 +167,22 @@ class ContinueWatchingFeedTest {
     }
 
     @Test
+    fun `a release-born title shows its release-name fallback`() {
+        watch()
+        val torrent = releases.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune"))
+        val release = saveRelease("magnet:dune", title = "Dune 2024 release")
+        releases.link(release, torrent)
+        val title = tmdb.saveReleaseTitle(MediaType.MOVIE, "Dune: Part Two", 2024)
+        links.linkRelease(title, release)
+
+        val item = assertNotNull(runBlocking { feed.load() }.firstOrNull())
+
+        assertEquals("Dune: Part Two", item.title)
+        assertEquals("Dune: Part Two", item.tmdbTitle)
+        assertNull(item.tmdbPosterPath)
+    }
+
+    @Test
     fun `a TMDB title supplies the localized name and the poster`() {
         watch()
         val torrent = releases.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune"))

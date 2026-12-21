@@ -38,6 +38,17 @@ internal class TmdbTitleStore(private val sql: KSqlClient) {
         select(table)
     }.fetchOneOrNull()
 
+    fun ensureTitle(mediaType: MediaType, tmdbId: Long, now: Long): TmdbTitle =
+        titleEntity(mediaType, tmdbId) ?: sql.saveOrInsert(
+            null,
+            TmdbTitle {
+                this.tmdbId = tmdbId
+                this.mediaType = mediaType
+                createdAt = now
+                updatedAt = now
+            },
+        )
+
     fun saveTitle(request: TmdbTitleSaveRequest, now: Long): TmdbTitleRecord {
         val existing = titleEntity(request.mediaType, request.tmdbId)
         val draft = TmdbTitle {

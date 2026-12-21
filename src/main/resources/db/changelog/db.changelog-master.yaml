@@ -75,3 +75,5 @@ databaseChangeLog:
       file: db/changelog/changelogs/2026-12-21-09-create-tmdb-popular.yaml
   - include:
       file: db/changelog/changelogs/2026-12-21-10-drop-tmdb-popular-cache.yaml
+  - include:
+      file: db/changelog/changelogs/2026-12-21-11-link-title-to-tmdb.yaml

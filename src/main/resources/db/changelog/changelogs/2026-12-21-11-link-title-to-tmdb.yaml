@@ -1,0 +1,115 @@
+databaseChangeLog:
+  # The application title now points at the normalized TMDB title. Existing TMDB
+  # metadata, translations and links are copied first; the legacy tables and columns
+  # stay in place until the cleanup task.
+  - changeSet:
+      id: 2026-12-21-11-link-title-to-tmdb
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: title
+        - tableExists:
+            tableName: tmdb_title
+        - not:
+            - columnExists:
+                tableName: title
+                columnName: tmdb_title_id
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE title
+              ADD COLUMN tmdb_title_id INTEGER REFERENCES tmdb_title(id)
+        - sql:
+            sql: |
+              ALTER TABLE title
+              ADD COLUMN fallback_name TEXT
+        - createIndex:
+            tableName: title
+            indexName: ux_title_tmdb_title_id
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+        - sql:
+            sql: |
+              INSERT INTO tmdb_title (tmdb_id, media_type, poster_path, backdrop_path,
+                                      release_date, first_air_date, vote_average,
+                                      created_at, updated_at)
+              SELECT CAST(e.external_id AS BIGINT),
+                     e.media_type,
+                     t.poster_path,
+                     t.backdrop_path,
+                     CASE WHEN e.media_type = 'MOVIE' THEN CAST(t.release_year AS TEXT) END,
+                     CASE WHEN e.media_type = 'TV' THEN CAST(t.release_year AS TEXT) END,
+                     t.vote_average,
+                     t.created_at,
+                     t.updated_at
+              FROM title_external_id e
+              JOIN title t ON t.id = e.title_id
+              WHERE e.source = 'TMDB'
+                AND e.external_id GLOB '[0-9]*'
+                AND e.external_id NOT GLOB '*[^0-9]*'
+                AND NOT EXISTS (
+                  SELECT 1
+                  FROM tmdb_title existing
+                  WHERE existing.media_type = e.media_type
+                    AND existing.tmdb_id = CAST(e.external_id AS BIGINT)
+                )
+        - sql:
+            sql: |
+              INSERT INTO tmdb_title_translation (tmdb_title_id, language, title,
+                                                  original_title, overview, updated_at)
+              SELECT tt.id,
+                     ttr.language,
+                     ttr.name,
+                     ttr.original_title,
+                     ttr.overview,
+                     ttr.updated_at
+              FROM title_translation ttr
+              JOIN title_external_id e ON e.title_id = ttr.title_id AND e.source = 'TMDB'
+              JOIN tmdb_title tt
+                ON tt.media_type = e.media_type
+               AND tt.tmdb_id = CAST(e.external_id AS BIGINT)
+              WHERE NOT EXISTS (
+                SELECT 1
+                FROM tmdb_title_translation existing
+                WHERE existing.tmdb_title_id = tt.id
+                  AND existing.language = ttr.language
+              )
+        - sql:
+            sql: |
+              UPDATE title
+              SET tmdb_title_id = (
+                SELECT tt.id
+                FROM title_external_id e
+                JOIN tmdb_title tt
+                  ON tt.media_type = e.media_type
+                 AND tt.tmdb_id = CAST(e.external_id AS BIGINT)
+                WHERE e.title_id = title.id
+                  AND e.source = 'TMDB'
+                LIMIT 1
+              )
+              WHERE EXISTS (
+                SELECT 1
+                FROM title_external_id e
+                WHERE e.title_id = title.id
+                  AND e.source = 'TMDB'
+              )
+        - sql:
+            sql: |
+              UPDATE title
+              SET fallback_name = (
+                SELECT ttr.name
+                FROM title_translation ttr
+                WHERE ttr.title_id = title.id
+                ORDER BY ttr.updated_at DESC, ttr.id DESC
+                LIMIT 1
+              )
+              WHERE tmdb_title_id IS NULL
+                AND fallback_name IS NULL
+                AND EXISTS (
+                  SELECT 1
+                  FROM title_translation ttr
+                  WHERE ttr.title_id = title.id
+                )
