@@ -7,6 +7,8 @@ import com.github.korurg.database.domain.TmdbCastRecord
 import com.github.korurg.database.domain.TmdbCompanyRecord
 import com.github.korurg.database.domain.TmdbCountryRecord
 import com.github.korurg.database.domain.TmdbCrewRecord
+import com.github.korurg.database.domain.TmdbEpisodeSaveRequest
+import com.github.korurg.database.domain.TmdbSeasonSaveRequest
 import com.github.korurg.database.domain.TmdbSpokenLanguageRecord
 import com.github.korurg.database.domain.TmdbTitleRelations
 import com.github.korurg.database.domain.TmdbTitleSaveRequest
@@ -242,5 +244,96 @@ class TmdbTitleRepositoryTest {
             }
         }
         assertEquals(3, people)
+    }
+
+    @Test
+    fun `seasons are upserted, translated per language and removed when absent`() {
+        val saved = saveTitle()
+        repository.saveSeasons(
+            saved.id,
+            listOf(
+                TmdbSeasonSaveRequest(
+                    seasonNumber = 1,
+                    tmdbSeasonId = 100,
+                    episodeCount = 2,
+                    airDate = "2022-02-18",
+                    language = Language.EN,
+                    name = "Season 1",
+                ),
+                TmdbSeasonSaveRequest(
+                    seasonNumber = 2,
+                    episodeCount = 3,
+                    language = Language.EN,
+                    name = "Season 2",
+                ),
+            ),
+        )
+
+        val english = repository.seasons(saved.id, Language.EN)
+        assertEquals(listOf(1, 2), english.map { it.seasonNumber })
+        assertEquals("Season 1", english.first().name)
+        assertEquals("Season 1", repository.seasons(saved.id, Language.RU).first().name)
+
+        repository.saveSeasons(
+            saved.id,
+            listOf(
+                TmdbSeasonSaveRequest(seasonNumber = 1, language = Language.RU, name = "Сезон 1"),
+                TmdbSeasonSaveRequest(seasonNumber = 2, language = Language.EN, name = "Season 2"),
+            ),
+        )
+        assertEquals("Сезон 1", repository.seasons(saved.id, Language.RU).first().name)
+        assertEquals("Season 1", repository.seasons(saved.id, Language.EN).first().name)
+
+        repository.saveSeasons(saved.id, listOf(TmdbSeasonSaveRequest(2, language = Language.EN, name = "Season 2")))
+        assertEquals(listOf(2), repository.seasons(saved.id, Language.EN).map { it.seasonNumber })
+    }
+
+    @Test
+    fun `episodes keep translations per language and removed episodes disappear`() {
+        val saved = saveTitle()
+        repository.saveEpisodes(
+            saved.id,
+            seasonNumber = 1,
+            episodes = listOf(
+                TmdbEpisodeSaveRequest(
+                    episodeNumber = 1,
+                    tmdbEpisodeId = 11,
+                    airDate = "2022-02-18",
+                    runtimeMinutes = 57,
+                    stillPath = "/e1.jpg",
+                    language = Language.EN,
+                    name = "Good News",
+                    overview = "overview",
+                ),
+                TmdbEpisodeSaveRequest(episodeNumber = 2, language = Language.EN, name = "Half Loop"),
+            ),
+        )
+
+        val english = repository.episodes(saved.id, 1, Language.EN)
+        assertEquals(listOf(1, 2), english.map { it.episodeNumber })
+        assertEquals("Good News", english.first().name)
+        assertEquals(57, english.first().runtimeMinutes)
+        assertEquals("Good News", repository.episodes(saved.id, 1, Language.RU).first().name)
+
+        repository.saveEpisodes(
+            saved.id,
+            seasonNumber = 1,
+            episodes = listOf(
+                TmdbEpisodeSaveRequest(episodeNumber = 1, language = Language.RU, name = "Доброе утро"),
+                TmdbEpisodeSaveRequest(episodeNumber = 2, language = Language.RU, name = "Половина времени"),
+            ),
+        )
+        assertEquals("Доброе утро", repository.episodes(saved.id, 1, Language.RU).first().name)
+        assertEquals("Good News", repository.episodes(saved.id, 1, Language.EN).first().name)
+
+        repository.saveEpisodes(
+            saved.id,
+            seasonNumber = 1,
+            episodes = listOf(TmdbEpisodeSaveRequest(episodeNumber = 1, language = Language.RU, name = "Доброе утро")),
+        )
+        val remaining = repository.episodes(saved.id, 1, Language.RU)
+        assertEquals(listOf(1), remaining.map { it.episodeNumber })
+        assertEquals(11, remaining.single().tmdbEpisodeId)
+        assertTrue(repository.episodes(saved.id, 99, Language.RU).isEmpty())
     }
 }
