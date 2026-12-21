@@ -27,7 +27,7 @@ import com.github.korurg.feature.title.domain.TitleWatchOutcome
 import com.github.korurg.feature.title.domain.TitleWatchPort
 import com.github.korurg.feature.title.mapper.toJackettSort
 import com.github.korurg.feature.title.screen.TitleScreenScenarioService
-import com.github.korurg.feature.tmdb.TmdbService
+import com.github.korurg.feature.tmdb.TmdbCatalogService
 import com.github.korurg.feature.torrserver.TorrServerApiService
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.episode.EpisodeRef
@@ -46,7 +46,7 @@ fun titleWiringModule() = module {
             sources = TitleScenarioSourcesService(
                 titleService = get(),
                 episodes = get<EpisodeCatalogService>(),
-                tmdb = get<TmdbService>(),
+                catalog = get<TmdbCatalogService>(),
                 search = get<SearchService>(),
                 torrServer = get<TorrServerApiService>(),
             ),

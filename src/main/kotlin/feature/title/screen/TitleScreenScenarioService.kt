@@ -37,7 +37,7 @@ import com.github.korurg.feature.title.mapper.toJackettSort
 import com.github.korurg.feature.title.mapper.toModel
 import com.github.korurg.feature.title.mapper.toTitleReleaseResponse
 import com.github.korurg.feature.title.mapper.toTmdbSeasons
-import com.github.korurg.feature.tmdb.TmdbService
+import com.github.korurg.feature.tmdb.TmdbCatalogService
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.feature.torrserver.TorrServerApiService
 import com.github.korurg.shared.audio.AudioOption
@@ -63,7 +63,7 @@ class TitleScreenScenarioService(
 
     private val titleService: TitleService get() = sources.titleService
     private val episodes: EpisodeCatalogService get() = sources.episodes
-    private val tmdb: TmdbService get() = sources.tmdb
+    private val catalog: TmdbCatalogService get() = sources.catalog
     private val search: SearchService get() = sources.search
     private val torrServer: TorrServerApiService get() = sources.torrServer
     private val rankingPort: TitleRankingPort get() = ports.ranking
@@ -111,7 +111,6 @@ class TitleScreenScenarioService(
     }
 
     private suspend fun loadDetails(target: TitleTarget): Pair<TmdbTitleDetails?, TitleLoadError?> {
-        if (!tmdb.available) return null to null
         val resolved: TitleTarget.Tmdb = when (target) {
             is TitleTarget.Tmdb -> target
 
@@ -125,19 +124,27 @@ class TitleScreenScenarioService(
         }
         var details: TmdbTitleDetails? = null
         var error: TitleLoadError? = null
-        runCatchingCancellable { tmdb.details(resolved.type, resolved.id) }
+        runCatchingCancellable { catalog.details(resolved.type, resolved.id, titleService.language) }
             .onSuccess { details = it }
             .onFailure { failure ->
-                if (failure.javaClass.simpleName == "TmdbUnreachableException") {
-                    logger.warn(failure) {
-                        "tmdb: cannot load details for ${resolved.type.apiValue}/${resolved.id.value}"
+                when {
+                    failure.javaClass.simpleName == "TmdbUnreachableException" -> {
+                        logger.warn(failure) {
+                            "tmdb: cannot load details for ${resolved.type.apiValue}/${resolved.id.value}"
+                        }
+                        error = TitleLoadError.TMDB_UNREACHABLE
                     }
-                    error = TitleLoadError.TMDB_UNREACHABLE
-                } else {
-                    logger.error(failure) {
-                        "tmdb: details request failed for ${resolved.type.apiValue}/${resolved.id.value}"
+
+                    failure.javaClass.simpleName == "TmdbAuthException" && !catalog.available -> {
+                        logger.debug { "tmdb: details are not loaded, the integration is not configured" }
                     }
-                    error = TitleLoadError.TMDB_DETAILS_FAILED
+
+                    else -> {
+                        logger.error(failure) {
+                            "tmdb: details request failed for ${resolved.type.apiValue}/${resolved.id.value}"
+                        }
+                        error = TitleLoadError.TMDB_DETAILS_FAILED
+                    }
                 }
             }
         return details to error
