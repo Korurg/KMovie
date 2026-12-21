@@ -2,8 +2,8 @@ package com.github.korurg.integration.feature.tmdb
 
 import com.github.korurg.database.GenreRepository
 import com.github.korurg.database.TmdbTitleRepository
-import com.github.korurg.database.domain.TmdbTitleSaveRequest
-import com.github.korurg.database.domain.TmdbTitleTranslation
+import com.github.korurg.database.domain.tmdb.TmdbTitleSaveRequest
+import com.github.korurg.database.domain.tmdb.TmdbTitleTranslation
 import com.github.korurg.feature.tmdb.TmdbCatalogRefreshService
 import com.github.korurg.feature.tmdb.TmdbCatalogService
 import com.github.korurg.feature.tmdb.TmdbCatalogStorageService

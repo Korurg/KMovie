@@ -1,8 +1,8 @@
 package com.github.korurg.feature.home.mapper
 
-import com.github.korurg.database.domain.ReleaseRecord
-import com.github.korurg.database.domain.TitleRecord
-import com.github.korurg.database.domain.WatchProgressRecord
+import com.github.korurg.database.domain.application.ReleaseRecord
+import com.github.korurg.database.domain.application.TitleRecord
+import com.github.korurg.database.domain.application.WatchProgressRecord
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.feature.jackett.domain.ReleaseTitleParser
 import com.github.korurg.shared.episode.EpisodeNameParser

@@ -1,9 +1,9 @@
 package com.github.korurg.feature.library
 
 import com.github.korurg.database.TitleRepository
-import com.github.korurg.database.domain.TitleRecord
-import com.github.korurg.database.domain.TitleSaveRequest
-import com.github.korurg.database.domain.TitleTranslation
+import com.github.korurg.database.domain.application.TitleRecord
+import com.github.korurg.database.domain.application.TitleSaveRequest
+import com.github.korurg.database.domain.application.TitleTranslation
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.library.domain.LibraryResult
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails

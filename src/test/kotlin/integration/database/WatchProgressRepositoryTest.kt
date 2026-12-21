@@ -1,8 +1,8 @@
 package com.github.korurg.integration.database
 
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.domain.WatchPositionUpdate
-import com.github.korurg.database.domain.WatchStartRequest
+import com.github.korurg.database.domain.application.WatchPositionUpdate
+import com.github.korurg.database.domain.application.WatchStartRequest
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import liquibase.Contexts

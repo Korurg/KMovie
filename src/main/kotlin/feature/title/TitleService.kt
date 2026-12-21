@@ -3,9 +3,9 @@ package com.github.korurg.feature.title
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
-import com.github.korurg.database.domain.TitleRecord
-import com.github.korurg.database.domain.TitleSaveRequest
-import com.github.korurg.database.domain.TitleTranslation
+import com.github.korurg.database.domain.application.TitleRecord
+import com.github.korurg.database.domain.application.TitleSaveRequest
+import com.github.korurg.database.domain.application.TitleTranslation
 import com.github.korurg.feature.episodes.domain.TitleTarget
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.title.domain.TitleTorrent

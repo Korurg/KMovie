@@ -2,8 +2,8 @@ package com.github.korurg.feature.tmdb.popular
 
 import com.github.korurg.database.TmdbPopularRepository
 import com.github.korurg.database.TmdbTitleRepository
-import com.github.korurg.database.domain.POPULAR_TTL_MILLIS
-import com.github.korurg.database.domain.TmdbPopularRecord
+import com.github.korurg.database.domain.tmdb.POPULAR_TTL_MILLIS
+import com.github.korurg.database.domain.tmdb.TmdbPopularRecord
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.feature.tmdb.exception.TmdbApiException

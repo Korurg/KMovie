@@ -2,13 +2,13 @@ package com.github.korurg.integration.feature.tmdb
 
 import com.github.korurg.database.TmdbPopularRepository
 import com.github.korurg.database.TmdbTitleRepository
-import com.github.korurg.database.domain.POPULAR_TTL_MILLIS
-import com.github.korurg.database.entity.TmdbPopular
-import com.github.korurg.database.entity.fetchedAt
-import com.github.korurg.database.entity.id
-import com.github.korurg.database.entity.language
-import com.github.korurg.database.entity.media
-import com.github.korurg.database.entity.tmdbTitle
+import com.github.korurg.database.domain.tmdb.POPULAR_TTL_MILLIS
+import com.github.korurg.database.entity.tmdb.TmdbPopular
+import com.github.korurg.database.entity.tmdb.fetchedAt
+import com.github.korurg.database.entity.tmdb.id
+import com.github.korurg.database.entity.tmdb.language
+import com.github.korurg.database.entity.tmdb.media
+import com.github.korurg.database.entity.tmdb.tmdbTitle
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.feature.tmdb.popular.PopularTmdbService
 import com.github.korurg.shared.id.TmdbId

@@ -1,10 +1,10 @@
 package com.github.korurg.feature.library
 
 import com.github.korurg.database.ReleaseTorrentRepository
-import com.github.korurg.database.domain.ReleaseRecord
-import com.github.korurg.database.domain.ReleaseSaveRequest
-import com.github.korurg.database.domain.TitleRecord
-import com.github.korurg.database.domain.TorrentSaveRequest
+import com.github.korurg.database.domain.application.ReleaseRecord
+import com.github.korurg.database.domain.application.ReleaseSaveRequest
+import com.github.korurg.database.domain.application.TitleRecord
+import com.github.korurg.database.domain.application.TorrentSaveRequest
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.categoryKey
 import com.github.korurg.feature.torrserver.TorrServerApiService

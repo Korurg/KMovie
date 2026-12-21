@@ -1,13 +1,14 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.domain.WatchPositionUpdate
-import com.github.korurg.database.domain.WatchProgressRecord
-import com.github.korurg.database.domain.WatchStartRequest
-import com.github.korurg.database.entity.WatchProgress
-import com.github.korurg.database.entity.episodeId
-import com.github.korurg.database.entity.filePath
-import com.github.korurg.database.entity.lastWatchedAt
-import com.github.korurg.database.entity.torrentHash
+import com.github.korurg.database.domain.application.WatchPositionUpdate
+import com.github.korurg.database.domain.application.WatchProgressRecord
+import com.github.korurg.database.domain.application.WatchStartRequest
+import com.github.korurg.database.entity.application.WatchProgress
+import com.github.korurg.database.entity.application.episodeId
+import com.github.korurg.database.entity.application.filePath
+import com.github.korurg.database.entity.application.lastWatchedAt
+import com.github.korurg.database.entity.application.torrentHash
+import com.github.korurg.database.mapper.toRecord
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.desc
 import org.babyfish.jimmer.sql.kt.ast.expression.eq

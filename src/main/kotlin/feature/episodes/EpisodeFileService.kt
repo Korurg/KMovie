@@ -2,9 +2,9 @@ package com.github.korurg.feature.episodes
 
 import com.github.korurg.database.EpisodeRepository
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.domain.EpisodeFileMappingRequest
-import com.github.korurg.database.domain.EpisodeFileRecord
-import com.github.korurg.database.domain.EpisodeKey
+import com.github.korurg.database.domain.application.EpisodeFileMappingRequest
+import com.github.korurg.database.domain.application.EpisodeFileRecord
+import com.github.korurg.database.domain.application.EpisodeKey
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.episode.EpisodeNameParser
 import com.github.korurg.shared.episode.EpisodeRef

@@ -1,17 +1,17 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.domain.ReleaseRecord
-import com.github.korurg.database.domain.TitleRecord
-import com.github.korurg.database.domain.TitleReleaseLinkRecord
-import com.github.korurg.database.domain.TitleTextRecord
-import com.github.korurg.database.domain.TitleTranslation
+import com.github.korurg.database.domain.application.ReleaseRecord
+import com.github.korurg.database.domain.application.TitleRecord
+import com.github.korurg.database.domain.application.TitleReleaseLinkRecord
+import com.github.korurg.database.domain.application.TitleTextRecord
+import com.github.korurg.database.domain.application.TitleTranslation
 import com.github.korurg.shared.language.Language
 import org.babyfish.jimmer.sql.kt.KSqlClient
 
 /** Release links and translations of titles, exposed to feature services. */
 class TitleLinksRepository(client: KSqlClient) {
-    private val links = TitleReleaseLinkStore(client)
-    private val texts = TitleTextStore(client)
+    private val links = TitleReleaseLinkRepository(client)
+    private val texts = TitleTextRepository(client)
 
     /** Links a release to a title; calling it twice keeps one link. */
     fun linkRelease(title: TitleRecord, release: ReleaseRecord) = links.linkRelease(title, release)

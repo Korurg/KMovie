@@ -1,7 +1,7 @@
 package com.github.korurg.feature.tmdb
 
 import com.github.korurg.database.GenreRepository
-import com.github.korurg.database.domain.GenreRow
+import com.github.korurg.database.domain.tmdb.GenreRow
 import com.github.korurg.feature.tmdb.domain.TmdbGenre
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.language.Language

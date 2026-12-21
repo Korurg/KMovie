@@ -10,7 +10,7 @@ import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TmdbPopularRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.domain.GenreRow
+import com.github.korurg.database.domain.tmdb.GenreRow
 import com.github.korurg.feature.home.ContinueWatchingService
 import com.github.korurg.feature.home.HomeService
 import com.github.korurg.feature.home.ui.HomeStateHolder

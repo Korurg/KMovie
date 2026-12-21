@@ -1,9 +1,10 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.domain.TitleAudioPreferenceRecord
-import com.github.korurg.database.entity.TitleAudioPreference
-import com.github.korurg.database.entity.id
-import com.github.korurg.database.entity.title
+import com.github.korurg.database.domain.application.TitleAudioPreferenceRecord
+import com.github.korurg.database.entity.application.TitleAudioPreference
+import com.github.korurg.database.entity.application.id
+import com.github.korurg.database.entity.application.title
+import com.github.korurg.database.mapper.toRecord
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.eq
 

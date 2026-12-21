@@ -1,8 +1,8 @@
 package com.github.korurg.integration.database
 
-import com.github.korurg.database.domain.EpisodeFileMappingRequest
-import com.github.korurg.database.domain.EpisodeKey
-import com.github.korurg.database.domain.TmdbEpisodeSaveRequest
+import com.github.korurg.database.domain.application.EpisodeFileMappingRequest
+import com.github.korurg.database.domain.application.EpisodeKey
+import com.github.korurg.database.domain.tmdb.TmdbEpisodeSaveRequest
 import com.github.korurg.shared.episode.EpisodeNameParser
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType

@@ -38,21 +38,33 @@ class RepositoryArchitectureTest {
     }
 
     @Test
-    fun `repositories do not depend on other repositories`() {
+    fun `repositories do not depend on repositories outside database`() {
         noClasses()
             .that(repositoryClasses())
             .should()
-            .dependOnClassesThat()
-            .haveSimpleNameEndingWith("Repository")
+            .dependOnClassesThat(repositoryOutsideDatabase())
             .check(productionClasses)
     }
 
     @Test
-    fun `only services and di depend on repositories`() {
+    fun `only services di and database depend on repositories`() {
         classes()
             .that(repositoryClasses())
             .should()
-            .onlyHaveDependentClassesThat(serviceOrDiClass())
+            .onlyHaveDependentClassesThat(serviceDiOrDatabaseClass())
+            .check(productionClasses)
+    }
+
+    @Test
+    fun `database mappers reside in mapper package`() {
+        classes()
+            .that()
+            .resideInAPackage("$ROOT_PACKAGE.database..")
+            .and()
+            .haveSimpleNameContaining("Mapper")
+            .should()
+            .resideInAPackage("$ROOT_PACKAGE.database.mapper..")
+            .allowEmptyShould(true)
             .check(productionClasses)
     }
 
@@ -108,7 +120,16 @@ class RepositoryArchitectureTest {
             }
         }
 
-    private fun serviceOrDiClass() = object : DescribedPredicate<JavaClass>("is a service or a DI class") {
-        override fun test(input: JavaClass): Boolean = isServiceLike(input) || isDiPackage(input.packageName)
-    }
+    private fun repositoryOutsideDatabase() =
+        object : DescribedPredicate<JavaClass>("is a repository outside database") {
+            override fun test(input: JavaClass): Boolean = isRepositoryLike(input) &&
+                !isPackageOrChild(input.packageName, "$ROOT_PACKAGE.database")
+        }
+
+    private fun serviceDiOrDatabaseClass() =
+        object : DescribedPredicate<JavaClass>("is a service, a DI class or a database class") {
+            override fun test(input: JavaClass): Boolean = isServiceLike(input) ||
+                isDiPackage(input.packageName) ||
+                isPackageOrChild(input.packageName, "$ROOT_PACKAGE.database")
+        }
 }

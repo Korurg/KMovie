@@ -1,11 +1,11 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.domain.TitleRecord
-import com.github.korurg.database.domain.TitleSaveRequest
-import com.github.korurg.database.entity.Title
-import com.github.korurg.database.entity.TitleOrigin
-import com.github.korurg.database.entity.id
-import com.github.korurg.database.entity.updatedAt
+import com.github.korurg.database.domain.application.TitleRecord
+import com.github.korurg.database.domain.application.TitleSaveRequest
+import com.github.korurg.database.entity.application.Title
+import com.github.korurg.database.entity.application.TitleOrigin
+import com.github.korurg.database.entity.application.id
+import com.github.korurg.database.entity.application.updatedAt
 import com.github.korurg.shared.media.MediaType
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.desc
@@ -20,7 +20,7 @@ import org.babyfish.jimmer.sql.kt.ast.expression.desc
  * release-name fallback.
  */
 class TitleRepository(private val client: KSqlClient) {
-    private val core = TitleCoreStore(client)
+    private val core = TitleCoreRepository(client)
     private val tmdbWriter = TitleTmdbWriter(client)
 
     /**

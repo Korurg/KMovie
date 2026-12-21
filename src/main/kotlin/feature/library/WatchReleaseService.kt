@@ -2,7 +2,7 @@ package com.github.korurg.feature.library
 
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.domain.TitleRecord
+import com.github.korurg.database.domain.application.TitleRecord
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.library.domain.AudioStart
 import com.github.korurg.feature.library.domain.LibraryResult

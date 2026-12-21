@@ -1,6 +1,6 @@
 package com.github.korurg.unit.feature.playback
 
-import com.github.korurg.database.domain.WatchProgressRecord
+import com.github.korurg.database.domain.application.WatchProgressRecord
 import com.github.korurg.feature.playback.domain.Playhead
 import com.github.korurg.feature.playback.domain.VlcStatus
 import com.github.korurg.feature.playback.domain.isWatchedToEnd
