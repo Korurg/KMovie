@@ -69,3 +69,5 @@ databaseChangeLog:
       file: db/changelog/changelogs/2026-12-21-06-create-tmdb-episode.yaml
   - include:
       file: db/changelog/changelogs/2026-12-21-07-create-tmdb-people-credits.yaml
+  - include:
+      file: db/changelog/changelogs/2026-12-21-08-create-tmdb-reference-links.yaml
