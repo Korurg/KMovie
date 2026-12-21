@@ -18,4 +18,8 @@ data class TmdbEpisodeRecord(
     val runtimeMinutes: Int?,
     /** TMDB still path. */
     val stillPath: String?,
+    /** Whether the text comes from the requested language rather than the fallback. */
+    val translated: Boolean,
+    /** Last save time of the episode row. */
+    val updatedAt: Long,
 )

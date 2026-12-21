@@ -56,7 +56,8 @@ internal class TmdbTitleEpisodeStore(private val sql: KSqlClient) {
         }
         return episodes.map { episode ->
             val byLanguage = translations[episode.id].orEmpty()
-            val text = byLanguage[language] ?: byLanguage[Language.FALLBACK]
+            val exact = byLanguage[language]
+            val text = exact ?: byLanguage[Language.FALLBACK]
             TmdbEpisodeRecord(
                 seasonNumber = season.seasonNumber,
                 episodeNumber = episode.episodeNumber,
@@ -66,6 +67,8 @@ internal class TmdbTitleEpisodeStore(private val sql: KSqlClient) {
                 airDate = episode.airDate,
                 runtimeMinutes = episode.runtimeMinutes,
                 stillPath = episode.stillPath,
+                translated = exact != null,
+                updatedAt = episode.updatedAt,
             )
         }
     }
@@ -78,17 +81,17 @@ internal class TmdbTitleEpisodeStore(private val sql: KSqlClient) {
 
     private fun ensureSeason(titleId: Long, seasonNumber: Int, episodeCount: Int, now: Long): Long {
         val existing = seasonEntity(titleId, seasonNumber)
-        if (existing != null) return existing.id
         val stored = sql.saveOrInsert(
-            null,
+            existing,
             TmdbSeason {
+                existing?.let { id = it.id }
                 tmdbTitle { id = titleId }
                 this.seasonNumber = seasonNumber
-                tmdbSeasonId = null
+                tmdbSeasonId = existing?.tmdbSeasonId
                 this.episodeCount = episodeCount
-                airDate = null
-                posterPath = null
-                createdAt = now
+                airDate = existing?.airDate
+                posterPath = existing?.posterPath
+                createdAt = existing?.createdAt ?: now
                 updatedAt = now
             },
         )
