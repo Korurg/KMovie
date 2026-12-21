@@ -1,0 +1,109 @@
+databaseChangeLog:
+  # Episodes hang off a season; the localized name and overview are separate rows per
+  # language, while air date, runtime and still are language-independent.
+  - changeSet:
+      id: 2026-12-21-06-create-tmdb-episode
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: tmdb_episode
+      changes:
+        - createTable:
+            tableName: tmdb_episode
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: season_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_episode_season
+                    references: tmdb_season(id)
+                    deleteCascade: true
+              - column:
+                  name: tmdb_episode_id
+                  type: BIGINT
+              - column:
+                  name: episode_number
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: air_date
+                  type: TEXT
+              - column:
+                  name: runtime_minutes
+                  type: INTEGER
+              - column:
+                  name: still_path
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_episode
+            indexName: ux_tmdb_episode_key
+            unique: true
+            columns:
+              - column:
+                  name: season_id
+              - column:
+                  name: episode_number
+        - createTable:
+            tableName: tmdb_episode_translation
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: episode_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_episode_translation_episode
+                    references: tmdb_episode(id)
+                    deleteCascade: true
+              - column:
+                  name: language
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+              - column:
+                  name: overview
+                  type: TEXT
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_episode_translation
+            indexName: ux_tmdb_episode_translation_key
+            unique: true
+            columns:
+              - column:
+                  name: episode_id
+              - column:
+                  name: language
