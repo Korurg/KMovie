@@ -1,10 +1,13 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.TmdbEpisodeRecord
+import com.github.korurg.database.domain.TmdbEpisodeSaveRequest
+import com.github.korurg.database.domain.TmdbSeasonRecord
+import com.github.korurg.database.domain.TmdbSeasonSaveRequest
 import com.github.korurg.database.domain.TmdbTitleGenreRecord
 import com.github.korurg.database.domain.TmdbTitleRecord
 import com.github.korurg.database.domain.TmdbTitleRelations
 import com.github.korurg.database.domain.TmdbTitleSaveRequest
-import com.github.korurg.database.domain.TmdbTitleTranslation
 import com.github.korurg.database.domain.TmdbTitleTranslationRecord
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
@@ -15,6 +18,8 @@ class TmdbTitleRepository(private val sql: KSqlClient) {
     private val store = TmdbTitleStore(sql)
     private val credits = TmdbTitleCreditsStore(sql)
     private val references = TmdbTitleReferencesStore(sql)
+    private val seasonStore = TmdbTitleSeasonStore(sql)
+    private val episodeStore = TmdbTitleEpisodeStore(sql)
 
     /**
      * Creates or updates the title by `(media_type, tmdb_id)`, saves one language of
@@ -24,19 +29,9 @@ class TmdbTitleRepository(private val sql: KSqlClient) {
     fun saveTitle(request: TmdbTitleSaveRequest, now: Long = System.currentTimeMillis()): TmdbTitleRecord =
         sql.transaction { store.saveTitle(request, now) }
 
-    /** Saves one language of a title's text without touching the title row. */
-    fun saveTranslation(
-        titleId: Long,
-        translation: TmdbTitleTranslation,
-        now: Long = System.currentTimeMillis(),
-    ): TmdbTitleTranslationRecord = sql.transaction { store.saveTranslation(titleId, translation, now) }
-
     /** The title known by its media type and TMDB id, or `null`. */
     fun findTitle(mediaType: MediaType, tmdbId: Long): TmdbTitleRecord? =
         store.titleEntity(mediaType, tmdbId)?.toRecord()
-
-    /** The title with the given row id, or `null`. */
-    fun findTitleById(id: Long): TmdbTitleRecord? = store.titleEntityById(id)?.toRecord()
 
     /** One language's text, falling back to [Language.FALLBACK] when the language is missing. */
     fun translation(titleId: Long, language: Language): TmdbTitleTranslationRecord? =
@@ -49,11 +44,6 @@ class TmdbTitleRepository(private val sql: KSqlClient) {
 
     /** Genre links of the title, ordered by TMDB genre id, with localized names when known. */
     fun genres(titleId: Long, language: Language): List<TmdbTitleGenreRecord> = store.genres(titleId, language)
-
-    /** Replaces genre links of the title by TMDB genre ids. */
-    fun replaceGenres(titleId: Long, mediaType: MediaType, genreIds: Collection<Int>) {
-        sql.transaction { store.replaceGenres(titleId, mediaType, genreIds) }
-    }
 
     /** Replaces cast, crew, countries, companies and spoken languages of the title. */
     fun saveRelations(titleId: Long, relations: TmdbTitleRelations, now: Long = System.currentTimeMillis()) {
@@ -77,4 +67,26 @@ class TmdbTitleRepository(private val sql: KSqlClient) {
         companies = references.companies(titleId),
         spokenLanguages = references.spokenLanguages(titleId),
     )
+
+    /** Replaces the title's seasons with [seasons] and removes seasons no longer present. */
+    fun saveSeasons(titleId: Long, seasons: List<TmdbSeasonSaveRequest>, now: Long = System.currentTimeMillis()) {
+        sql.transaction { seasonStore.saveSeasons(titleId, seasons, now) }
+    }
+
+    /** Seasons of the title ordered by season number, with text in [language] or fallback. */
+    fun seasons(titleId: Long, language: Language): List<TmdbSeasonRecord> = seasonStore.seasons(titleId, language)
+
+    /** Replaces one season's episodes with [episodes] and removes episodes no longer present. */
+    fun saveEpisodes(
+        titleId: Long,
+        seasonNumber: Int,
+        episodes: List<TmdbEpisodeSaveRequest>,
+        now: Long = System.currentTimeMillis(),
+    ) {
+        sql.transaction { episodeStore.saveEpisodes(titleId, seasonNumber, episodes, now) }
+    }
+
+    /** Episodes of one season ordered by episode number, with text in [language] or fallback. */
+    fun episodes(titleId: Long, seasonNumber: Int, language: Language): List<TmdbEpisodeRecord> =
+        episodeStore.episodes(titleId, seasonNumber, language)
 }
