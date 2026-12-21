@@ -2,6 +2,7 @@ package com.github.korurg.database
 
 import com.github.korurg.database.domain.TmdbTitleGenreRecord
 import com.github.korurg.database.domain.TmdbTitleRecord
+import com.github.korurg.database.domain.TmdbTitleRelations
 import com.github.korurg.database.domain.TmdbTitleSaveRequest
 import com.github.korurg.database.domain.TmdbTitleTranslation
 import com.github.korurg.database.domain.TmdbTitleTranslationRecord
@@ -12,6 +13,8 @@ import org.babyfish.jimmer.sql.kt.KSqlClient
 /** TMDB title, its localized text and genre links. */
 class TmdbTitleRepository(private val sql: KSqlClient) {
     private val store = TmdbTitleStore(sql)
+    private val credits = TmdbTitleCreditsStore(sql)
+    private val references = TmdbTitleReferencesStore(sql)
 
     /**
      * Creates or updates the title by `(media_type, tmdb_id)`, saves one language of
@@ -51,4 +54,27 @@ class TmdbTitleRepository(private val sql: KSqlClient) {
     fun replaceGenres(titleId: Long, mediaType: MediaType, genreIds: Collection<Int>) {
         sql.transaction { store.replaceGenres(titleId, mediaType, genreIds) }
     }
+
+    /** Replaces cast, crew, countries, companies and spoken languages of the title. */
+    fun saveRelations(titleId: Long, relations: TmdbTitleRelations, now: Long = System.currentTimeMillis()) {
+        sql.transaction {
+            credits.saveCredits(titleId, relations.cast, relations.crew, now)
+            references.saveReferences(
+                titleId,
+                relations.countries,
+                relations.companies,
+                relations.spokenLanguages,
+                now,
+            )
+        }
+    }
+
+    /** Reads cast, crew, countries, companies and spoken languages of the title. */
+    fun relations(titleId: Long): TmdbTitleRelations = TmdbTitleRelations(
+        cast = credits.cast(titleId),
+        crew = credits.crew(titleId),
+        countries = references.countries(titleId),
+        companies = references.companies(titleId),
+        spokenLanguages = references.spokenLanguages(titleId),
+    )
 }

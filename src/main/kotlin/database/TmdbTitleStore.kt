@@ -24,7 +24,7 @@ import org.babyfish.jimmer.sql.kt.ast.expression.eq
 import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
 import com.github.korurg.database.domain.TmdbTitleTranslation as TmdbTitleTranslationInput
 
-/** Internal queries and writes of [TmdbTitleRepository]. */
+/** Internal queries and writes of [TmdbTitleRepository] for titles, text and genres. */
 internal class TmdbTitleStore(private val sql: KSqlClient) {
 
     fun titleEntity(mediaType: MediaType, tmdbId: Long): TmdbTitle? = sql.createQuery(TmdbTitle::class) {
