@@ -125,6 +125,11 @@ tasks.test {
     }
 }
 
+// A hanging test must fail instead of holding the whole build until it is killed by hand.
+tasks.withType<Test>().configureEach {
+    systemProperty("junit.jupiter.execution.timeout.default", "120 s")
+}
+
 // Unit and integration tests share one source set, so the split is by package.
 // This keeps fast feedback free of SQLite/Liquibase and the real Koin graph.
 tasks.register<Test>("unitTest") {

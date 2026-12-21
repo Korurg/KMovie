@@ -5,6 +5,7 @@ import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.di.configurationModule
+import com.github.korurg.di.coroutineModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
 import com.github.korurg.feature.episodes.EpisodeCatalogService
@@ -106,6 +107,7 @@ class TitleCardCatalogTest {
             modules(
                 databaseModule(databasePath = { directory.resolve("kmovie.db") }),
                 configurationModule(configurationPath = directory.resolve("config.json")),
+                coroutineModule(),
                 httpClientModule(),
                 tmdbModule(),
                 episodesModule(),

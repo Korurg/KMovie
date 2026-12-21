@@ -98,6 +98,17 @@ internal fun TmdbTitleDetails.toSeasonSaveRequests(language: Language): List<Tmd
 
 internal fun TmdbTitleDetails.genreRows(): List<GenreRow> = genres.map { GenreRow(it.id, it.name, type) }
 
+internal fun TmdbSeasonRecord.toTmdbSeason(): TmdbSeason = TmdbSeason(
+    seasonNumber = seasonNumber,
+    name = name ?: "Season $seasonNumber",
+    episodeCount = episodeCount,
+    airYear = airDate?.take(YEAR_LENGTH)?.toIntOrNull(),
+    posterPath = posterPath,
+    tmdbSeasonId = tmdbSeasonId,
+    airDate = airDate,
+    overview = overview,
+)
+
 /** Maps the normalized rows back into the feature details model. */
 internal fun TmdbTitleRecord.toDetails(
     translation: TmdbTitleTranslationRecord?,
@@ -122,18 +133,7 @@ internal fun TmdbTitleRecord.toDetails(
         genres = genres.map { TmdbGenre(it.genreId, it.name ?: it.genreId.toString()) },
         countries = relations.countries.map { it.name },
         minutes = runtimeMinutes ?: episodeRunTimeMinutes,
-        seasons = seasons.map { season ->
-            TmdbSeason(
-                seasonNumber = season.seasonNumber,
-                name = season.name ?: "Season ${season.seasonNumber}",
-                episodeCount = season.episodeCount,
-                airYear = season.airDate?.take(YEAR_LENGTH)?.toIntOrNull(),
-                posterPath = season.posterPath,
-                tmdbSeasonId = season.tmdbSeasonId,
-                airDate = season.airDate,
-                overview = season.overview,
-            )
-        },
+        seasons = seasons.map { season -> season.toTmdbSeason() },
         numberOfSeasons = numberOfSeasons,
         numberOfEpisodes = numberOfEpisodes,
         imdbId = imdbId,

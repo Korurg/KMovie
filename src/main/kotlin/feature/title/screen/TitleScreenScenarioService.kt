@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -82,9 +83,12 @@ class TitleScreenScenarioService(
     /** Keys of releases that are being added to the library right now. */
     val adding: StateFlow<Set<String>> get() = watchPort.inProgress
 
-    /** Emits the refreshed title when stored TMDB details are updated in the background. */
+    /** Emits the refreshed title when stored TMDB details or episodes are updated in the background. */
     val catalogUpdates: Flow<TitleCatalogUpdate>
-        get() = catalog.updates.map { update -> TitleCatalogUpdate(update.key) }
+        get() = merge(
+            catalog.updates.map { update -> TitleCatalogUpdate(update.key) },
+            episodes.updates.map { update -> TitleCatalogUpdate(update.key) },
+        )
 
     suspend fun load(target: TitleOpenTarget): TitleLoadResult {
         val episodeTarget = target.toEpisodeTarget()
@@ -102,18 +106,19 @@ class TitleScreenScenarioService(
         if (stored != null && details != null && titleService.isReleaseBorn(stored)) {
             titleService.attachMetadata(stored, details)
         }
-        val catalog = details.toCatalog()
+        var catalog = details?.seasons.orEmpty().toCatalog()
         var episodesModel = TitleEpisodesModel.EMPTY
         var torrents: List<TitleTorrent> = emptyList()
         var resumeFileIndex = 0
         if (stored != null) {
             torrents = titleService.torrentsOf(stored.id)
-            // Episode names come from the catalog and are stored before the block is
-            // assembled, so a second open shows them without a network round trip.
-            episodes.fillNames(stored.id, details)
+            // Seasons and episode names come from the database first; only a season
+            // without stored episodes waits for TMDB, the rest refreshes in background.
+            val seasons = episodes.prepareCatalog(stored.id, details)
             val files = filesOf(stored.id)
-            val block = episodes.block(stored.id, details, files, card.resumeFile?.toEpisodeResumeFile())
+            val block = episodes.block(stored.id, seasons, files, card.resumeFile?.toEpisodeResumeFile())
             episodesModel = block.toModel()
+            catalog = seasons.toCatalog()
             resumeFileIndex = resolveResumeFileIndex(card.resumeFile)
         }
         return TitleLoadResult(
