@@ -12,7 +12,7 @@ import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.feature.home.domain.HomePopularTitle
 import com.github.korurg.feature.home.ui.HomePage
 import com.github.korurg.feature.search.domain.SearchOpenTarget
-import com.github.korurg.feature.search.ui.SearchPage
+import com.github.korurg.feature.search.ui.HomeSearchHost
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.title.ui.TitlePageHost
 import com.github.korurg.feature.torrents.ui.TorrentsPage
@@ -32,12 +32,7 @@ fun ShellContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellA
             )
             Row(Modifier.weight(1f)) {
                 when (state.currentScreen) {
-                    Screen.HOME -> HomePage(
-                        onOpenContinue = { item -> actions.onTitleRequested(item.toTitleTarget()) },
-                        onOpenPopular = { title -> actions.onTitleRequested(title.toTitleTarget()) },
-                    )
-
-                    Screen.SEARCH -> {
+                    Screen.HOME -> {
                         val target = state.titleTarget
                         if (target != null) {
                             TitlePageHost(
@@ -46,8 +41,16 @@ fun ShellContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellA
                                 onBack = actions.onTitleClosed,
                             )
                         } else {
-                            SearchPage(
-                                onOpenTitle = { target -> actions.onTitleRequested(target.toTitleTarget()) },
+                            HomePage(
+                                onOpenContinue = { item -> actions.onTitleRequested(item.toTitleTarget()) },
+                                onOpenPopular = { title -> actions.onTitleRequested(title.toTitleTarget()) },
+                                searchHeader = {
+                                    HomeSearchHost(
+                                        onOpenTitle = { openTarget ->
+                                            actions.onTitleRequested(openTarget.toTitleTarget())
+                                        },
+                                    )
+                                },
                             )
                         }
                     }

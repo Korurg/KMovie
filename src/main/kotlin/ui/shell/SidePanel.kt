@@ -28,9 +28,6 @@ import com.github.korurg.ui.widgets.SidePanelItemModel
 /** Keys of the navigation items; [selected] is one of them. */
 const val HOME_KEY = "home"
 
-/** Search key. */
-const val SEARCH_KEY = "search"
-
 /** Torrents key. */
 const val TORRENTS_KEY = "torrents"
 

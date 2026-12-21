@@ -45,15 +45,17 @@ import org.koin.compose.koinInject
 /**
  * Home screen.
  *
- * Top to bottom: "continue watching", then — when a TMDB integration is available —
- * the popular films and popular series rails. Without TMDB the rails are absent; the
- * continue-watching cards still show the posters already in the on-disk cache, because
- * a linked title carries its poster path even when the network is down.
+ * Top to bottom: the optional [searchHeader] supplied by the shell, "continue watching",
+ * then — when a TMDB integration is available — the popular films and popular series
+ * rails. Without TMDB the rails are absent; the continue-watching cards still show the
+ * posters already in the on-disk cache, because a linked title carries its poster path
+ * even when the network is down.
  */
 @Composable
 fun HomePage(
     onOpenContinue: (ContinueWatchingItem) -> Unit,
     onOpenPopular: (HomePopularTitle) -> Unit,
+    searchHeader: @Composable () -> Unit = {},
     stateHolder: HomeStateHolder = koinInject(),
 ) {
     val state by stateHolder.state.collectAsState()
@@ -67,6 +69,7 @@ fun HomePage(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Text(localizedText("home"), style = MaterialTheme.typography.headlineMedium)
+        searchHeader()
 
         ContinueWatchingRail(
             items = state.continueWatching,

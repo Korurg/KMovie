@@ -57,9 +57,9 @@ class ShellStateHolder(
         _state.update { it.copy(currentScreen = screen) }
     }
 
-    /** Opens the title card over the search screen. */
+    /** Opens the title card over the home screen. */
     fun onTitleRequested(target: TitleOpenTarget) {
-        _state.update { it.copy(currentScreen = Screen.SEARCH, titleTarget = target) }
+        _state.update { it.copy(currentScreen = Screen.HOME, titleTarget = target) }
     }
 
     /** Closes the title card. */
