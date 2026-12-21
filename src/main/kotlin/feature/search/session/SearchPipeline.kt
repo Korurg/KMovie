@@ -7,7 +7,6 @@ import com.github.korurg.feature.search.domain.SearchQueryRules
 import com.github.korurg.feature.search.domain.SearchRequest
 import com.github.korurg.feature.search.domain.SearchResponse
 import com.github.korurg.feature.search.domain.SearchSearchOutcome
-import com.github.korurg.feature.search.domain.SearchSource
 import com.github.korurg.feature.search.ui.SearchUiState
 import com.github.korurg.shared.window.MonitorSize
 import kotlinx.coroutines.CoroutineScope
@@ -43,16 +42,7 @@ internal class SearchPipeline(
         if (screenJob?.isActive == true) return
         currentMonitorSize = monitorSize
         val availability = service.tmdbAvailable
-        state.update { current ->
-            val source = if (current.sourceChosen) {
-                current.source
-            } else if (availability) {
-                SearchSource.TMDB
-            } else {
-                SearchSource.JACKETT
-            }
-            current.copy(tmdbAvailable = availability, source = source)
-        }
+        state.update { it.copy(tmdbAvailable = availability) }
         val job = SupervisorJob(scope.coroutineContext[Job])
         val screen = CoroutineScope(scope.coroutineContext + job)
         screenJob = job
@@ -113,12 +103,6 @@ internal class SearchPipeline(
         triggerSearch(activeScope, debouncedQuery)
     }
 
-    /** Selects the search source explicitly. */
-    fun onSourceSelected(source: SearchSource) {
-        state.update { it.copy(sourceChosen = true, source = source) }
-        triggerSearch(activeScope, debouncedQuery)
-    }
-
     /** Increments the refresh generation and runs the search again. */
     fun onRefresh() {
         state.update { it.copy(refreshGeneration = it.refreshGeneration + 1) }
@@ -140,7 +124,7 @@ internal class SearchPipeline(
     suspend fun runSearch(query: String, monitorSize: MonitorSize? = null) {
         if (query.isEmpty()) return
         debouncedQuery = query
-        if (service.tmdbAvailable && state.value.source == SearchSource.TMDB) return
+        if (service.tmdbAvailable) return
         val runKey = state.value.runKey(query)
         val profile = service.rankingProfile(monitorSize)
         val current = state.value

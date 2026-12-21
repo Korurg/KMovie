@@ -3,7 +3,6 @@ package com.github.korurg.feature.search.session
 import com.github.korurg.feature.search.SearchScreenService
 import com.github.korurg.feature.search.domain.SearchFailure
 import com.github.korurg.feature.search.domain.SearchQueryRules
-import com.github.korurg.feature.search.domain.SearchSource
 import com.github.korurg.feature.search.domain.SearchSuggestionsOutcome
 import com.github.korurg.feature.search.ui.SearchUiState
 import com.github.korurg.shared.i18n.MessageKey
@@ -58,15 +57,10 @@ internal class SearchSuggestionsPipeline(
         restartSuggestions(activeScope)
     }
 
-    /** Restarts suggestions after a source change. */
-    fun onSourceSelected() {
-        restartSuggestions(activeScope)
-    }
-
     private fun restartSuggestions(screen: CoroutineScope) {
         suggestionJob?.cancel()
         val current = state.value
-        if (!service.tmdbAvailable || current.source != SearchSource.TMDB) return
+        if (!service.tmdbAvailable) return
         val query = current.query.trim()
         if (query.length < SearchQueryRules.MIN_QUERY_LENGTH) {
             state.update {

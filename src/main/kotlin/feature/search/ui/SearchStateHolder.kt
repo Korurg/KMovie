@@ -4,8 +4,6 @@ import com.github.korurg.feature.search.SearchScreenService
 import com.github.korurg.feature.search.domain.SearchAudioEvent
 import com.github.korurg.feature.search.domain.SearchFilterSelection
 import com.github.korurg.feature.search.domain.SearchRelease
-import com.github.korurg.feature.search.domain.SearchSource
-import com.github.korurg.feature.search.domain.SearchSuggestion
 import com.github.korurg.feature.search.session.SearchPipeline
 import com.github.korurg.feature.search.session.SearchSuggestionsPipeline
 import com.github.korurg.feature.search.session.SearchWatchController
@@ -17,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * State holder of the search screen.
+ * State holder of the home search block.
  *
  * Owns the query, filters, results, TMDB suggestions and the pending audio picker;
  * the screen-scoped pipelines are cancelled on exit while the state and app-scoped
@@ -57,12 +55,6 @@ class SearchStateHolder(service: SearchScreenService, scope: CoroutineScope) {
         searchPipeline.onFiltersChanged(selection)
     }
 
-    /** Selects the search source explicitly. */
-    fun onSourceSelected(source: SearchSource) {
-        searchPipeline.onSourceSelected(source)
-        suggestionsPipeline.onSourceSelected()
-    }
-
     /** Increments the refresh generation and runs the search again. */
     fun onRefresh() {
         searchPipeline.onRefresh()
@@ -71,11 +63,6 @@ class SearchStateHolder(service: SearchScreenService, scope: CoroutineScope) {
     /** Clears every filter and reruns the current search. */
     fun onResetFilters() {
         searchPipeline.onResetFilters()
-    }
-
-    /** Shows [suggestion] in the preview panel. */
-    fun onSuggestionHovered(suggestion: SearchSuggestion) {
-        _state.update { it.copy(previewedSuggestion = suggestion) }
     }
 
     /** Dismisses the current notice. */

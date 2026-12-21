@@ -17,7 +17,6 @@ import com.github.korurg.feature.search.domain.SearchRankingProfile
 import com.github.korurg.feature.search.domain.SearchRelease
 import com.github.korurg.feature.search.domain.SearchReleaseRanking
 import com.github.korurg.feature.search.domain.SearchSortOption
-import com.github.korurg.feature.search.domain.SearchSource
 import com.github.korurg.feature.search.domain.SearchWatchOutcome
 import com.github.korurg.feature.search.domain.SearchWatchPort
 import com.github.korurg.feature.search.session.refreshSearch
@@ -158,9 +157,8 @@ class SearchFlowTest {
     }
 
     @Test
-    fun `no jackett query while TMDB is the source`() = runBlocking {
+    fun `no jackett query while TMDB is available`() = runBlocking {
         val holder = holder(available = true)
-        holder.onSourceSelected(SearchSource.TMDB)
 
         holder.runSearch("dune")
 
