@@ -92,9 +92,9 @@ class TmdbService(
             .mapNotNull { it.toTitle(type) }
     }
 
-    suspend fun details(type: MediaType, id: TmdbId): TmdbTitleDetails {
+    suspend fun details(type: MediaType, id: TmdbId, language: Language = languageProvider()): TmdbTitleDetails {
         requireConfigured()
-        return client.details(apiKey(), type.apiValue, id.value, language().localeTag).toDetails(type)
+        return client.details(apiKey(), type.apiValue, id.value, language.localeTag).toDetails(type)
     }
 
     /**

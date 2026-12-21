@@ -12,4 +12,10 @@ data class TmdbSeason(
     val airYear: Int?,
     /** TMDB poster path. */
     val posterPath: String?,
+    /** TMDB season identifier. */
+    val tmdbSeasonId: Long? = null,
+    /** Full air date. */
+    val airDate: String? = null,
+    /** Overview text. */
+    val overview: String? = null,
 )

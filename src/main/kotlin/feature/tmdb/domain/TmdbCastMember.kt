@@ -6,4 +6,8 @@ data class TmdbCastMember(
     val name: String,
     /** Character. */
     val character: String?,
+    /** TMDB person identifier, when the response carried it. */
+    val id: Long? = null,
+    /** TMDB profile path. */
+    val profilePath: String? = null,
 )
