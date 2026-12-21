@@ -76,9 +76,10 @@ internal class TitleReleaseLinkStore(private val sql: KSqlClient) {
         val titles = sql.createQuery(Title::class) {
             where(table.id valueIn titleIds)
             select(table)
-        }.execute().associateBy { it.id }
+        }.execute()
+        val records = TitleCoreStore(sql).records(titles).associateBy { it.id }
         return links.mapNotNull { link ->
-            titles[link.title.id]?.let { link.jackettRelease.id to it.toRecord() }
+            records[link.title.id]?.let { link.jackettRelease.id to it }
         }.toMap()
     }
 

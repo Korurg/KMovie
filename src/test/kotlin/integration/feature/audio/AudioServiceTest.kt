@@ -6,7 +6,6 @@ import com.github.korurg.database.TitleRepository
 import com.github.korurg.feature.audio.AudioService
 import com.github.korurg.feature.jackett.domain.MediaTrack
 import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.video.VideoQuality
 import com.zaxxer.hikari.HikariConfig
@@ -135,7 +134,7 @@ class AudioServiceTest {
 
     @Test
     fun `a title inherits the studio chosen for it`() {
-        val title = titles.saveReleaseTitle(MediaType.MOVIE, "Sintel", 2010, Language.EN)
+        val title = titles.saveReleaseTitle(MediaType.MOVIE, "Sintel", 2010)
         val studio = assertNotNull(service.ensureStudio("LostFilm"))
 
         service.rememberTitleChoice(title.id, studio.id)

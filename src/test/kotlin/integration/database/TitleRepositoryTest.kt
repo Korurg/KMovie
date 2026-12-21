@@ -5,6 +5,7 @@ import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleKeys
 import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
+import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.domain.GenreRow
 import com.github.korurg.database.domain.ReleaseRecord
 import com.github.korurg.database.domain.ReleaseSaveRequest
@@ -30,6 +31,7 @@ import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -56,6 +58,7 @@ class TitleRepositoryTest {
     private val repository: TitleRepository
     private val links: TitleLinksRepository
     private val genres: GenreRepository
+    private val tmdbTitles: TmdbTitleRepository
 
     init {
         dataSource.connection.use { connection ->
@@ -71,6 +74,7 @@ class TitleRepositoryTest {
         repository = TitleRepository(client)
         links = TitleLinksRepository(client)
         genres = GenreRepository(client)
+        tmdbTitles = TmdbTitleRepository(client)
     }
 
     @AfterTest
@@ -113,6 +117,52 @@ class TitleRepositoryTest {
         assertEquals("Dune: Part Two", translatedTitle(second))
         assertEquals(1, links.translations(second.id).size)
         assertTrue(first.id > 0, "a new title must get a generated id, got ${first.id}")
+    }
+
+    @Test
+    fun `a release-born title gains its TMDB link and keeps its release`() {
+        val title = repository.saveReleaseTitle(MediaType.MOVIE, "Dune", 2024)
+        val release = saveRelease("magnet:dune-release")
+        links.linkRelease(title, release)
+        assertTrue(title.releaseBorn)
+        assertEquals("Dune", links.translation(title.id, Language.RU)?.name)
+
+        repository.attachTmdbId(title, 693134)
+        val linked = saveTitle()
+
+        assertEquals(title.id, linked.id)
+        assertEquals(693134L, repository.tmdbId(title.id))
+        assertEquals("/poster.jpg", linked.posterPath)
+        assertFalse(linked.releaseBorn)
+        assertEquals(listOf(release.id), links.linkedReleases(linked).map { it.id })
+        assertEquals("Dune", links.translation(title.id, Language.EN)?.name)
+        assertEquals("Дюна: Часть вторая", links.translation(title.id, Language.RU)?.name)
+    }
+
+    @Test
+    fun `TMDB fields and translations are read from the linked TMDB title`() {
+        val title = saveTitle()
+
+        val stored = assertNotNull(repository.titleById(title.id))
+        assertEquals("/poster.jpg", stored.posterPath)
+        assertEquals("/backdrop.jpg", stored.backdropPath)
+        assertEquals(8.1, stored.voteAverage)
+        assertEquals(2024, stored.releaseYear)
+        val tmdb = assertNotNull(tmdbTitles.findTitle(MediaType.MOVIE, 693134))
+        assertEquals("/poster.jpg", tmdb.posterPath)
+        assertEquals("Дюна: Часть вторая", tmdbTitles.translation(tmdb.id, Language.RU)?.title)
+        assertEquals(0, rowCount("title_translation"))
+        assertEquals(0, rowCount("title_external_id"))
+        assertNull(legacyPosterPath(title.id))
+    }
+
+    @Test
+    fun `a release-born title uses its release name as fallback`() {
+        val title = repository.saveReleaseTitle(MediaType.MOVIE, "Sintel", 2010)
+
+        assertEquals("Sintel", links.translation(title.id, Language.RU)?.name)
+        assertEquals("Sintel", links.translations(title.id)[Language.FALLBACK]?.name)
+        assertNull(links.translation(title.id, Language.RU)?.overview)
     }
 
     @Test
@@ -226,6 +276,25 @@ class TitleRepositoryTest {
         assertEquals("Action", genres.genres(Language.EN).getValue(28))
         assertEquals("Боевик", genres.genres(Language.RU).getValue(28))
         assertTrue(genres.genres(Language.FALLBACK).isNotEmpty())
+    }
+
+    private fun rowCount(table: String): Int = dataSource.connection.use { connection ->
+        connection.createStatement().use { statement ->
+            statement.executeQuery("SELECT COUNT(*) FROM $table").use { rows ->
+                rows.next()
+                rows.getInt(1)
+            }
+        }
+    }
+
+    private fun legacyPosterPath(titleId: Long): String? = dataSource.connection.use { connection ->
+        connection.prepareStatement("SELECT poster_path FROM title WHERE id = ?").use { statement ->
+            statement.setLong(1, titleId)
+            statement.executeQuery().use { rows ->
+                rows.next()
+                rows.getString(1)
+            }
+        }
     }
 
     private fun saveRelease(key: String): ReleaseRecord {

@@ -6,7 +6,6 @@ import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.WatchPositionUpdate
 import com.github.korurg.database.domain.WatchStartRequest
-import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -102,7 +101,7 @@ class AudioStudioTest {
 
     @Test
     fun `a title keeps one preferred studio`() {
-        val title = titles.saveReleaseTitle(MediaType.MOVIE, "Sintel", 2010, Language.EN)
+        val title = titles.saveReleaseTitle(MediaType.MOVIE, "Sintel", 2010)
         val lostfilm = studios.createStudio("LostFilm", "lostfilm")
         val yakuza = studios.createStudio("Yakuza", "yakuza")
 

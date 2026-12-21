@@ -83,7 +83,6 @@ class TitleService(
                         mediaType = target.type,
                         name = target.name,
                         year = target.year,
-                        language = language,
                     )
 
                     // A resume note usually belongs to a title that already exists: the
@@ -94,7 +93,6 @@ class TitleService(
                             mediaType = target.type,
                             name = target.name,
                             year = target.year,
-                            language = language,
                         )
                 }
             }.onFailure { logger.error(it) { "database: cannot store the open title" } }
