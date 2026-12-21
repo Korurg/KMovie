@@ -30,6 +30,7 @@ import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -178,5 +179,38 @@ class SearchFlowTest {
         assertTrue(state.response.items.isEmpty())
         assertFalse(state.searched)
         assertNotNull(state.error?.let { null } ?: "no error")
+    }
+
+    @Test
+    fun `changing a filter reruns the search with the new filter`() = runBlocking {
+        val holder = holder()
+        holder.runSearch("dune")
+        val initialRunKey = holder.state.value.lastRunKey
+
+        holder.onFiltersChanged(holder.state.value.filterSelection().copy(quality = VideoQuality.P1080))
+
+        val state = holder.state.first {
+            it.lastRunKey?.quality == VideoQuality.P1080 && it.lastRunKey != initialRunKey && !it.loading
+        }
+        assertEquals(VideoQuality.P1080, state.quality)
+        assertEquals(1, state.response.items.size)
+    }
+
+    @Test
+    fun `resetting filters reruns the search without filters`() = runBlocking {
+        val holder = holder()
+        holder.runSearch("dune")
+        holder.onFiltersChanged(holder.state.value.filterSelection().copy(quality = VideoQuality.P1080))
+        val filteredRunKey = holder.state.first {
+            it.lastRunKey?.quality == VideoQuality.P1080 && !it.loading
+        }.lastRunKey
+
+        holder.onResetFilters()
+
+        val state = holder.state.first {
+            it.lastRunKey?.quality == null && it.lastRunKey != filteredRunKey && !it.hasFilters && !it.loading
+        }
+        assertFalse(state.hasFilters)
+        assertEquals(1, state.response.items.size)
     }
 }
