@@ -12,7 +12,7 @@ data class ShellUiState(
     val language: Language = Language.EN,
     /** Whether TorrServer is running. */
     val torrServerRunning: Boolean = false,
-    /** Title card currently open over the search screen, if any. */
+    /** Title card currently open over the home screen, if any. */
     val titleTarget: TitleOpenTarget? = null,
     /** Selected page of the settings section. */
     val activeSettingsMenu: ActiveSettingsMenu = ActiveSettingsMenu.GENERAL,
