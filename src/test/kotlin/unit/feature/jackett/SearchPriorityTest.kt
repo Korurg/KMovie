@@ -10,6 +10,7 @@ import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.jackett.exception.JackettAllUnavailableException
 import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
 import com.github.korurg.shared.video.VideoQuality
+import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,6 +34,7 @@ class SearchPriorityTest {
             fetch = { target, _, _ ->
                 SearchResults(emptyList(), emptyList()).also { assertEquals("http://first", target.url) }
             },
+            ioDispatcher = testUnconfinedDispatcher(),
         )
 
         service.search("dune")
@@ -52,6 +54,7 @@ class SearchPriorityTest {
                 assertEquals("http://second", target.url)
                 SearchResults(emptyList(), emptyList())
             },
+            ioDispatcher = testUnconfinedDispatcher(),
         )
 
         service.search("dune")
@@ -63,6 +66,7 @@ class SearchPriorityTest {
             connectionsProvider = { listOf(first, second) },
             prepare = { error("down") },
             fetch = { _, _, _ -> SearchResults(emptyList(), emptyList()) },
+            ioDispatcher = testUnconfinedDispatcher(),
         )
 
         assertFailsWith<JackettAllUnavailableException> {
@@ -76,6 +80,7 @@ class SearchPriorityTest {
             connectionsProvider = { emptyList() },
             prepare = { PreparedJackett("http://x", "k") },
             fetch = { _, _, _ -> SearchResults(emptyList(), emptyList()) },
+            ioDispatcher = testUnconfinedDispatcher(),
         )
 
         assertFailsWith<JackettNotConfiguredException> {
@@ -93,6 +98,7 @@ class SearchPriorityTest {
                 PreparedJackett("http://first", "k1")
             },
             fetch = { _, _, _ -> SearchResults(emptyList(), emptyList()) },
+            ioDispatcher = testUnconfinedDispatcher(),
         )
 
         service.search("dune")
@@ -119,6 +125,7 @@ class SearchPriorityTest {
                     SearchResults(items = emptyList(), failedIndexers = listOf("broken-${ids?.first()}"))
                 }
             },
+            ioDispatcher = testUnconfinedDispatcher(),
         )
 
         val response = service.search("dune")
@@ -144,6 +151,7 @@ class SearchPriorityTest {
                     SearchResults(items = listOf(result("later")), failedIndexers = emptyList())
                 }
             },
+            ioDispatcher = testUnconfinedDispatcher(),
         )
 
         val response = service.search("dune")
@@ -162,6 +170,7 @@ class SearchPriorityTest {
                 batches += ids
                 SearchResults(items = emptyList(), failedIndexers = emptyList())
             },
+            ioDispatcher = testUnconfinedDispatcher(),
         )
 
         service.search("dune")

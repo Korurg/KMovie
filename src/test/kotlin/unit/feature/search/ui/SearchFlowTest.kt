@@ -67,6 +67,7 @@ class SearchFlowTest {
             calls.incrementAndGet()
             SearchResults(listOf(result(query)), emptyList())
         },
+        ioDispatcher = testUnconfinedDispatcher(),
     )
 
     private fun service(available: Boolean = false): SearchScreenService {
@@ -112,6 +113,7 @@ class SearchFlowTest {
                     override val inProgress = progress
                 },
             ),
+            ioDispatcher = testUnconfinedDispatcher(),
         )
     }
 
