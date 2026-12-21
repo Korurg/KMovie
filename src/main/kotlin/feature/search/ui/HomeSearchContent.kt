@@ -1,5 +1,17 @@
 package com.github.korurg.feature.search.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,11 +84,23 @@ private fun HomeSearchField(
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (state.tmdbAvailable && state.tmdbSearching) {
+                AnimatedVisibility(
+                    visible = state.tmdbAvailable && state.tmdbSearching,
+                    enter = fadeIn(tween(FAST_ANIMATION_MILLIS)) +
+                        scaleIn(tween(FAST_ANIMATION_MILLIS), initialScale = 0.8f),
+                    exit = fadeOut(tween(FAST_ANIMATION_MILLIS)) +
+                        scaleOut(tween(FAST_ANIMATION_MILLIS), targetScale = 0.8f),
+                ) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
                 SourceBadge(tmdb = state.tmdbAvailable)
-                if (state.query.isNotEmpty()) {
+                AnimatedVisibility(
+                    visible = state.query.isNotEmpty(),
+                    enter = fadeIn(tween(FAST_ANIMATION_MILLIS)) +
+                        scaleIn(tween(FAST_ANIMATION_MILLIS), initialScale = 0.8f),
+                    exit = fadeOut(tween(FAST_ANIMATION_MILLIS)) +
+                        scaleOut(tween(FAST_ANIMATION_MILLIS), targetScale = 0.8f),
+                ) {
                     IconButton(onClick = onClear) {
                         Icon(Icons.Default.Close, contentDescription = localizedText("clear"))
                     }
@@ -104,42 +128,77 @@ private fun SourceBadge(tmdb: Boolean) {
 @Composable
 private fun TmdbHomeResults(state: SearchUiState, callbacks: HomeSearchCallbacks) {
     val query = state.query.trim()
-    state.tmdbSearchError?.let { error ->
-        Text(localizedText(error), color = MaterialTheme.colorScheme.error)
+    val infoMessage = when {
+        state.tmdbSearchError != null -> null
+
+        query.length < SearchQueryRules.MIN_QUERY_LENGTH ->
+            if (state.query.isNotEmpty()) localizedText("tmdbSearchHint") else null
+
+        state.suggestions.isEmpty() &&
+            !state.tmdbSearching &&
+            state.tmdbAppliedQuery == query -> localizedText("nothingFound")
+
+        else -> null
     }
-    if (query.length < SearchQueryRules.MIN_QUERY_LENGTH) {
-        if (state.query.isNotEmpty()) {
+    AnimatedContent(
+        targetState = state.tmdbSearchError,
+        transitionSpec = { fadeIn(tween(ANIMATION_MILLIS)) togetherWith fadeOut(tween(FAST_ANIMATION_MILLIS)) },
+        label = "tmdbSearchError",
+    ) { error ->
+        if (error != null) {
+            Text(localizedText(error), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    AnimatedContent(
+        targetState = infoMessage,
+        transitionSpec = { fadeIn(tween(ANIMATION_MILLIS)) togetherWith fadeOut(tween(FAST_ANIMATION_MILLIS)) },
+        label = "tmdbSearchMessage",
+    ) { message ->
+        if (message != null) {
             Text(
-                text = localizedText("tmdbSearchHint"),
+                text = message,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        return
     }
-    if (state.suggestions.isNotEmpty()) {
-        SearchSuggestionPosterGrid(
-            query = state.query,
-            suggestions = state.suggestions,
-            onOpen = callbacks.onOpenSuggestion,
-        )
-        return
-    }
-    if (!state.tmdbSearching && state.tmdbSearchError == null && state.tmdbAppliedQuery == query) {
-        Text(localizedText("nothingFound"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    AnimatedContent(
+        targetState = state.suggestions,
+        transitionSpec = {
+            (
+                fadeIn(tween(ANIMATION_MILLIS)) +
+                    slideInVertically(tween(ANIMATION_MILLIS)) { height -> height / SLIDE_DIVISOR }
+                ) togetherWith (
+                fadeOut(tween(FAST_ANIMATION_MILLIS)) +
+                    slideOutVertically(tween(FAST_ANIMATION_MILLIS)) { height -> -height / SLIDE_DIVISOR }
+                )
+        },
+        label = "tmdbSuggestions",
+    ) { suggestions ->
+        if (suggestions.isNotEmpty()) {
+            SearchSuggestionPosterGrid(
+                query = state.query,
+                suggestions = suggestions,
+                onOpen = callbacks.onOpenSuggestion,
+            )
+        }
     }
 }
 
 @Composable
 private fun JackettHomeResults(state: SearchUiState, callbacks: HomeSearchCallbacks) {
     val query = state.query.trim()
-    if (query.isNotEmpty() && query.length < SearchQueryRules.MIN_QUERY_LENGTH) {
+    val tooShort = query.isNotEmpty() && query.length < SearchQueryRules.MIN_QUERY_LENGTH
+    AnimatedVisibility(
+        visible = tooShort,
+        enter = fadeIn(tween(ANIMATION_MILLIS)) + expandVertically(tween(ANIMATION_MILLIS)),
+        exit = fadeOut(tween(FAST_ANIMATION_MILLIS)) + shrinkVertically(tween(FAST_ANIMATION_MILLIS)),
+    ) {
         Text(
             text = localizedText("searchPlaceholder"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        return
     }
     if (query.length < SearchQueryRules.MIN_QUERY_LENGTH) return
     Row(
@@ -157,23 +216,46 @@ private fun JackettHomeResults(state: SearchUiState, callbacks: HomeSearchCallba
             Icon(Icons.Default.Refresh, contentDescription = localizedText("refreshSearch"))
         }
     }
-    if (state.searched || state.loading) {
+    AnimatedVisibility(
+        visible = state.searched || state.loading,
+        enter = fadeIn(tween(ANIMATION_MILLIS)) + expandVertically(tween(ANIMATION_MILLIS)),
+        exit = fadeOut(tween(FAST_ANIMATION_MILLIS)) + shrinkVertically(tween(FAST_ANIMATION_MILLIS)),
+    ) {
         SearchFilterBar(state = state, callbacks = callbacks)
     }
-    if (state.response.items.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.response.items.forEach { result ->
-                key(result.key) {
-                    SearchResultItem(
-                        result = result,
-                        state = SearchResultItemUiState(
-                            adding = result.torrentLink?.let { state.adding.contains(it) } == true,
-                            evaluation = state.evaluations[result.key],
-                            isBest = result.key == state.bestKey,
-                        ),
-                        onClick = { callbacks.onOpenResult(result) },
-                        onWatch = { callbacks.onWatch(result) },
-                    )
+    JackettResultsList(state, callbacks)
+}
+
+@Composable
+private fun JackettResultsList(state: SearchUiState, callbacks: HomeSearchCallbacks) {
+    AnimatedContent(
+        targetState = state.response.items,
+        transitionSpec = {
+            (
+                fadeIn(tween(ANIMATION_MILLIS)) +
+                    slideInVertically(tween(ANIMATION_MILLIS)) { height -> height / SLIDE_DIVISOR }
+                ) togetherWith (
+                fadeOut(tween(FAST_ANIMATION_MILLIS)) +
+                    slideOutVertically(tween(FAST_ANIMATION_MILLIS)) { height -> -height / SLIDE_DIVISOR }
+                )
+        },
+        label = "jackettResults",
+    ) { items ->
+        if (items.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items.forEach { result ->
+                    key(result.key) {
+                        SearchResultItem(
+                            result = result,
+                            state = SearchResultItemUiState(
+                                adding = result.torrentLink?.let { state.adding.contains(it) } == true,
+                                evaluation = state.evaluations[result.key],
+                                isBest = result.key == state.bestKey,
+                            ),
+                            onClick = { callbacks.onOpenResult(result) },
+                            onWatch = { callbacks.onWatch(result) },
+                        )
+                    }
                 }
             }
         }
@@ -182,7 +264,11 @@ private fun JackettHomeResults(state: SearchUiState, callbacks: HomeSearchCallba
 
 @Composable
 private fun JackettStatusRows(state: SearchUiState, callbacks: HomeSearchCallbacks) {
-    if (state.loading) {
+    AnimatedVisibility(
+        visible = state.loading,
+        enter = fadeIn(tween(ANIMATION_MILLIS)) + expandVertically(tween(ANIMATION_MILLIS)),
+        exit = fadeOut(tween(FAST_ANIMATION_MILLIS)) + shrinkVertically(tween(FAST_ANIMATION_MILLIS)),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp)
             Text(
@@ -193,31 +279,70 @@ private fun JackettStatusRows(state: SearchUiState, callbacks: HomeSearchCallbac
             )
         }
     }
-    state.error?.let { Text(localizedText(it), color = MaterialTheme.colorScheme.error) }
-    state.notice?.let { key ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = localizedText(key),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = callbacks.onNoticeDismissed) { Text(localizedText("close")) }
+    AnimatedContent(
+        targetState = state.error,
+        transitionSpec = { fadeIn(tween(ANIMATION_MILLIS)) togetherWith fadeOut(tween(FAST_ANIMATION_MILLIS)) },
+        label = "jackettError",
+    ) { error ->
+        if (error != null) {
+            Text(localizedText(error), color = MaterialTheme.colorScheme.error)
         }
     }
-    if (state.response.failedIndexers.isNotEmpty()) {
-        val unknownIndexer = localizedText("unknownIndexer")
-        val names = state.response.failedIndexers.joinToString { it.ifBlank { unknownIndexer } }
-        Text(
-            text = "${localizedText("indexersFailed")}: $names",
-            color = MaterialTheme.colorScheme.tertiary,
-        )
+    AnimatedContent(
+        targetState = state.notice,
+        transitionSpec = { fadeIn(tween(ANIMATION_MILLIS)) togetherWith fadeOut(tween(FAST_ANIMATION_MILLIS)) },
+        label = "jackettNotice",
+    ) { notice ->
+        if (notice != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = localizedText(notice),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = callbacks.onNoticeDismissed) { Text(localizedText("close")) }
+            }
+        }
     }
-    if (state.searched && state.response.items.isEmpty()) {
-        val key = if (state.response.failedIndexers.isNotEmpty() && state.response.totalResults == 0) {
+    JackettResultStatus(state)
+}
+
+@Composable
+private fun JackettResultStatus(state: SearchUiState) {
+    AnimatedContent(
+        targetState = state.response.failedIndexers,
+        transitionSpec = { fadeIn(tween(ANIMATION_MILLIS)) togetherWith fadeOut(tween(FAST_ANIMATION_MILLIS)) },
+        label = "jackettFailedIndexers",
+    ) { failedIndexers ->
+        if (failedIndexers.isNotEmpty()) {
+            val unknownIndexer = localizedText("unknownIndexer")
+            val names = failedIndexers.joinToString { it.ifBlank { unknownIndexer } }
+            Text(
+                text = "${localizedText("indexersFailed")}: $names",
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+    }
+    val noResultsKey = if (state.searched && state.response.items.isEmpty()) {
+        if (state.response.failedIndexers.isNotEmpty() && state.response.totalResults == 0) {
             "noResultsIndexerFailure"
         } else {
             "nothingFound"
         }
-        Text(localizedText(key))
+    } else {
+        null
+    }
+    AnimatedContent(
+        targetState = noResultsKey,
+        transitionSpec = { fadeIn(tween(ANIMATION_MILLIS)) togetherWith fadeOut(tween(FAST_ANIMATION_MILLIS)) },
+        label = "jackettNoResults",
+    ) { messageKey ->
+        if (messageKey != null) {
+            Text(localizedText(messageKey))
+        }
     }
 }
+
+private const val ANIMATION_MILLIS = 220
+private const val FAST_ANIMATION_MILLIS = 140
+private const val SLIDE_DIVISOR = 16
