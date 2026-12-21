@@ -1,8 +1,9 @@
 package com.github.korurg.feature.episodes
 
 import com.github.korurg.database.EpisodeRepository
+import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.domain.EpisodeKey
-import com.github.korurg.database.domain.EpisodeTextUpdate
+import com.github.korurg.database.domain.TmdbEpisodeSaveRequest
 import com.github.korurg.feature.episodes.domain.TitleCard
 import com.github.korurg.feature.episodes.domain.TitleEpisodes
 import com.github.korurg.feature.tmdb.TmdbService
@@ -32,6 +33,7 @@ class EpisodeCatalogService(
     private val episodes: EpisodeRepository,
     private val torrentEpisodes: TorrentEpisodeService,
     private val tmdb: TmdbService,
+    private val tmdbTitles: TmdbTitleRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val language: () -> Language,
 ) {
@@ -84,7 +86,8 @@ class EpisodeCatalogService(
     }
 
     /**
-     * Fills the episode translation table with the catalog's names.
+     * Fills the normalized TMDB episode tables with the catalog's names and links the
+     * application episode rows to them.
      *
      * Names are fetched once per season and stored, so the card shows them offline and
      * a language switch re-reads only what it does not have. Both the episode list and
@@ -98,6 +101,12 @@ class EpisodeCatalogService(
         val seasons = details.seasons.filter { it.episodeCount > 0 }
         if (seasons.isEmpty()) return@withContext
         val language = language()
+        val tmdbTitleId = runCatching { tmdbTitles.findTitle(type, tmdbId.value)?.id }
+            .onFailure { logger.error(it) { "database: cannot read TMDB title $tmdbId" } }
+            .getOrNull()
+        if (tmdbTitleId == null) {
+            logger.warn { "database: TMDB title ${type.apiValue}/$tmdbId is not stored for episodes" }
+        }
 
         val stored = runCatchingCancellable { episodes.episodesOf(titleId) }
             .onFailure { logger.error(it) { "database: cannot read episodes of title $titleId" } }
@@ -120,7 +129,28 @@ class EpisodeCatalogService(
                 .getOrDefault(emptyList())
             if (fetched.isEmpty()) return@forEach
 
-            val saved = runCatching {
+            if (tmdbTitleId != null) {
+                runCatching {
+                    tmdbTitles.saveEpisodes(
+                        titleId = tmdbTitleId,
+                        seasonNumber = season.seasonNumber,
+                        episodes = fetched.map { episode ->
+                            TmdbEpisodeSaveRequest(
+                                episodeNumber = episode.episodeNumber,
+                                airDate = episode.airDate,
+                                runtimeMinutes = episode.runtimeMinutes,
+                                stillPath = episode.stillPath,
+                                language = language,
+                                name = episode.name,
+                                overview = episode.overview,
+                            )
+                        },
+                    )
+                }.onFailure {
+                    logger.error(it) { "database: cannot save TMDB episodes for title $titleId" }
+                }
+            }
+            runCatching {
                 episodes.saveEpisodes(
                     titleId = titleId,
                     refs = fetched.map {
@@ -128,27 +158,6 @@ class EpisodeCatalogService(
                     },
                 )
             }.onFailure { logger.error(it) { "database: cannot save episode rows for title $titleId" } }
-                .getOrNull()
-                ?.associateBy { it.episodeNumber }
-                ?: return@forEach
-            fetched.forEach { episode ->
-                val row = saved[episode.episodeNumber] ?: return@forEach
-                runCatching {
-                    episodes.saveText(
-                        EpisodeTextUpdate(
-                            episodeId = row.id,
-                            language = language,
-                            name = episode.name,
-                            overview = episode.overview,
-                            airDate = episode.airDate,
-                            runtimeMinutes = episode.runtimeMinutes,
-                            stillPath = episode.stillPath,
-                        ),
-                    )
-                }.onFailure {
-                    logger.error(it) { "database: cannot save episode text for title $titleId" }
-                }
-            }
         }
     }
 }

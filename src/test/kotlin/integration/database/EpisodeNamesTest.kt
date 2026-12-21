@@ -2,11 +2,12 @@ package com.github.korurg.integration.database
 
 import com.github.korurg.database.EpisodeRepository
 import com.github.korurg.database.TitleRepository
+import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.EpisodeKey
-import com.github.korurg.database.domain.EpisodeTextUpdate
 import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
+import com.github.korurg.database.domain.TmdbEpisodeSaveRequest
 import com.github.korurg.feature.episodes.EpisodeFileService
 import com.github.korurg.feature.episodes.SeriesBlockService
 import com.github.korurg.feature.episodes.TorrentEpisodeService
@@ -31,6 +32,7 @@ import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /**
  * Episode names: stored per language next to the episode, and shown by the series
@@ -52,6 +54,7 @@ class EpisodeNamesTest {
 
     private val sql: KSqlClient
     private val titles: TitleRepository
+    private val tmdbTitles: TmdbTitleRepository
     private val episodes: EpisodeRepository
     private val service: TorrentEpisodeService
 
@@ -67,6 +70,7 @@ class EpisodeNamesTest {
             setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
         }
         titles = TitleRepository(sql)
+        tmdbTitles = TmdbTitleRepository(sql)
         episodes = EpisodeRepository(sql)
         val progress = WatchProgressRepository(sql)
         service = TorrentEpisodeService(EpisodeFileService(episodes, progress), SeriesBlockService(episodes, progress))
@@ -90,16 +94,33 @@ class EpisodeNamesTest {
         ),
     ).id
 
+    private fun tmdbTitleId(): Long = assertNotNull(tmdbTitles.findTitle(MediaType.TV, 95396)).id
+
     @Test
     fun `a stored name is shown for an episode no file holds`() = runBlocking {
         val titleId = createSeries()
-        val rows = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1), EpisodeKey(1, 2)))
-        episodes.saveText(
-            EpisodeTextUpdate(rows[0].id, Language.RU, "Доброе утро, мисс Кобел", null, "2022-02-18", 57),
+        tmdbTitles.saveEpisodes(
+            tmdbTitleId(),
+            seasonNumber = 1,
+            episodes = listOf(
+                TmdbEpisodeSaveRequest(
+                    episodeNumber = 1,
+                    airDate = "2022-02-18",
+                    runtimeMinutes = 57,
+                    stillPath = "/e1.jpg",
+                    language = Language.RU,
+                    name = "Доброе утро, мисс Кобел",
+                ),
+                TmdbEpisodeSaveRequest(
+                    episodeNumber = 2,
+                    airDate = "2022-02-25",
+                    runtimeMinutes = 53,
+                    language = Language.RU,
+                    name = "Половина времени",
+                ),
+            ),
         )
-        episodes.saveText(
-            EpisodeTextUpdate(rows[1].id, Language.RU, "Половина времени", null, "2022-02-25", 53),
-        )
+        episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1), EpisodeKey(1, 2)))
 
         val block = service.seriesBlock(
             titleId = titleId,
@@ -115,18 +136,37 @@ class EpisodeNamesTest {
         )
         assertEquals("2022-02-18", season.episodes.first().airDate)
         assertEquals(57, season.episodes.first().runtimeMinutes)
+        assertEquals("/e1.jpg", season.episodes.first().stillPath)
     }
 
     @Test
     fun `a name is stored per language and does not overwrite another language`() {
         val titleId = createSeries()
         val row = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1))).single()
-
-        episodes.saveText(
-            EpisodeTextUpdate(row.id, Language.RU, "Доброе утро, мисс Кобел", null, null, 57),
+        tmdbTitles.saveEpisodes(
+            tmdbTitleId(),
+            seasonNumber = 1,
+            episodes = listOf(
+                TmdbEpisodeSaveRequest(
+                    episodeNumber = 1,
+                    runtimeMinutes = 57,
+                    language = Language.RU,
+                    name = "Доброе утро, мисс Кобел",
+                ),
+            ),
         )
-        episodes.saveText(
-            EpisodeTextUpdate(row.id, Language.EN, "Good News About Hell", null, null, 57),
+        episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1)))
+        tmdbTitles.saveEpisodes(
+            tmdbTitleId(),
+            seasonNumber = 1,
+            episodes = listOf(
+                TmdbEpisodeSaveRequest(
+                    episodeNumber = 1,
+                    runtimeMinutes = 57,
+                    language = Language.EN,
+                    name = "Good News About Hell",
+                ),
+            ),
         )
 
         assertEquals("Доброе утро, мисс Кобел", episodes.texts(listOf(row.id), Language.RU)[row.id]?.name)

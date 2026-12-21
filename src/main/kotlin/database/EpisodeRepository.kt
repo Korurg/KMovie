@@ -5,17 +5,22 @@ import com.github.korurg.database.domain.EpisodeFileRecord
 import com.github.korurg.database.domain.EpisodeKey
 import com.github.korurg.database.domain.EpisodeRecord
 import com.github.korurg.database.domain.EpisodeTextRecord
-import com.github.korurg.database.domain.EpisodeTextUpdate
 import com.github.korurg.database.entity.Episode
 import com.github.korurg.database.entity.EpisodeFile
-import com.github.korurg.database.entity.EpisodeText
+import com.github.korurg.database.entity.TmdbEpisode
+import com.github.korurg.database.entity.TmdbEpisodeTranslation
+import com.github.korurg.database.entity.TmdbSeason
 import com.github.korurg.database.entity.episode
 import com.github.korurg.database.entity.episodeNumber
+import com.github.korurg.database.entity.fetchBy
 import com.github.korurg.database.entity.filePath
 import com.github.korurg.database.entity.id
 import com.github.korurg.database.entity.language
+import com.github.korurg.database.entity.season
 import com.github.korurg.database.entity.seasonNumber
 import com.github.korurg.database.entity.title
+import com.github.korurg.database.entity.tmdbEpisode
+import com.github.korurg.database.entity.tmdbTitle
 import com.github.korurg.database.entity.torrentHash
 import com.github.korurg.shared.language.Language
 import org.babyfish.jimmer.sql.kt.KSqlClient
@@ -33,13 +38,15 @@ import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
  * else.
  */
 class EpisodeRepository(private val sql: KSqlClient) {
+    private val titles = TitleCoreStore(sql)
 
     /**
      * Stores the episodes a title is known to have, keyed by season and number.
      *
      * Called with TMDB's season list or with what the parser read out of file names;
      * calling it twice updates the rows in place, so an episode keeps its id and
-     * therefore its watch history and its file mapping.
+     * therefore its watch history and its file mapping. When the title is linked to
+     * TMDB, the row also points at its normalized TMDB episode.
      */
     fun saveEpisodes(
         titleId: Long,
@@ -49,16 +56,26 @@ class EpisodeRepository(private val sql: KSqlClient) {
         if (refs.isEmpty()) return emptyList()
         val existing = sql.createQuery(Episode::class) {
             where(table.title.id eq titleId)
-            select(table)
+            select(
+                table.fetchBy {
+                    allScalarFields()
+                    tmdbEpisode { allScalarFields() }
+                },
+            )
         }.execute().associateBy { it.seasonNumber to it.episodeNumber }
+        val tmdbEpisodes = tmdbEpisodeIds(titleId, refs)
         val drafts = refs.map { ref ->
             val current = existing[ref.season to ref.episode]
+            val tmdbEpisodeId = tmdbEpisodes[ref.season to ref.episode] ?: current?.tmdbEpisode?.id
             current to Episode {
                 current?.let { id = it.id }
                 title { id = titleId }
                 seasonNumber = ref.season
                 episodeNumber = ref.episode
                 episodeEndNumber = ref.episodeEnd
+                if (tmdbEpisodeId != null) {
+                    tmdbEpisode { id = tmdbEpisodeId }
+                }
                 createdAt = current?.createdAt ?: now
                 updatedAt = now
             }
@@ -164,8 +181,8 @@ class EpisodeRepository(private val sql: KSqlClient) {
      * season 1 and no number, and every file of that season pointed at it. Once the
      * parser reads such a name, the files move to their own episodes and the row is
      * left behind, listed as an episode that exists nowhere. Rows that a file still
-     * plays, that carry a stored name, or that [watched] says were played are kept: a
-     * real season pack and a remembered playhead both live in such a row.
+     * plays or that [watched] says were played are kept: a real season pack and a
+     * remembered playhead both live in such a row.
      *
      * Numbered episodes are not touched: the parser only creates them from a file, so
      * one without a mapping is a bug of a different kind and not this repair.
@@ -177,18 +194,11 @@ class EpisodeRepository(private val sql: KSqlClient) {
             where(table.episode.id valueIn seasons)
             select(table)
         }.execute().map { it.episode.id }.toSet()
-        val described = sql.createQuery(EpisodeText::class) {
-            where(table.episode.id valueIn seasons)
-            select(table)
-        }.execute().map { it.episode.id }.toSet()
-        val dead = seasons.toSet() - mapped - described - watched
+        val dead = seasons.toSet() - mapped - watched
         if (dead.isEmpty()) return 0
         // Children go first: their rows cascade with the episode, but an explicit order
         // does not depend on that and reads as what it is.
         sql.createDelete(EpisodeFile::class) {
-            where(table.episode.id valueIn dead)
-        }.execute()
-        sql.createDelete(EpisodeText::class) {
             where(table.episode.id valueIn dead)
         }.execute()
         sql.createDelete(Episode::class) {
@@ -200,33 +210,53 @@ class EpisodeRepository(private val sql: KSqlClient) {
     /** Names and air dates of the given episodes, keyed by episode id. */
     fun texts(episodeIds: Collection<Long>, language: Language): Map<Long, EpisodeTextRecord> {
         if (episodeIds.isEmpty()) return emptyMap()
-        return sql.createQuery(EpisodeText::class) {
-            where(table.episode.id valueIn episodeIds)
+        val rows = sql.createQuery(Episode::class) {
+            where(table.id valueIn episodeIds)
+            select(
+                table.fetchBy {
+                    allScalarFields()
+                    tmdbEpisode { allScalarFields() }
+                },
+            )
+        }.execute()
+        val tmdbEpisodeIds = rows.mapNotNull { it.tmdbEpisode?.id }.distinct()
+        if (tmdbEpisodeIds.isEmpty()) return emptyMap()
+        val translations = sql.createQuery(TmdbEpisodeTranslation::class) {
+            where(table.episode.id valueIn tmdbEpisodeIds)
             where(table.language eq language)
             select(table)
-        }.execute().associateBy({ it.episode.id }, { it.toEpisodeTextRecord() })
+        }.execute().associateBy { it.episode.id }
+        return rows.mapNotNull { row ->
+            val tmdbEpisode = row.tmdbEpisode ?: return@mapNotNull null
+            val text = translations[tmdbEpisode.id] ?: return@mapNotNull null
+            row.id to EpisodeTextRecord(
+                name = text.name,
+                overview = text.overview,
+                airDate = tmdbEpisode.airDate,
+                runtimeMinutes = tmdbEpisode.runtimeMinutes,
+                stillPath = tmdbEpisode.stillPath,
+            )
+        }.toMap()
     }
 
-    /** Stores one language's name and air date for an episode; TMDB is the only writer. */
-    fun saveText(update: EpisodeTextUpdate, now: Long = System.currentTimeMillis()): EpisodeTextRecord {
-        val existing = sql.createQuery(EpisodeText::class) {
-            where(table.episode.id eq update.episodeId)
-            where(table.language eq update.language)
+    private fun tmdbEpisodeIds(titleId: Long, refs: Collection<EpisodeKey>): Map<Pair<Int, Int>, Long> {
+        val tmdbTitleId = titles.titleEntity(titleId)?.tmdbTitle?.id ?: return emptyMap()
+        val seasonNumbers = refs.map { it.season }.distinct()
+        val seasons = sql.createQuery(TmdbSeason::class) {
+            where(table.tmdbTitle.id eq tmdbTitleId)
+            where(table.seasonNumber valueIn seasonNumbers)
             select(table)
-        }.fetchOneOrNull()
-        val draft = EpisodeText {
-            existing?.let { id = it.id }
-            episode { id = update.episodeId }
-            language = update.language
-            name = update.name
-            overview = update.overview
-            airDate = update.airDate
-            runtimeMinutes = update.runtimeMinutes
-            stillPath = update.stillPath
-            updatedAt = now
-        }
-        val saved = sql.saveOrInsert(existing, draft)
-        return saved.toEpisodeTextRecord()
+        }.execute().associateBy { it.seasonNumber }
+        if (seasons.isEmpty()) return emptyMap()
+        val seasonNumbersById = seasons.values.associate { it.id to it.seasonNumber }
+        val episodes = sql.createQuery(TmdbEpisode::class) {
+            where(table.season.id valueIn seasons.values.map { it.id })
+            select(table)
+        }.execute()
+        return episodes.mapNotNull { episode ->
+            val seasonNumber = seasonNumbersById[episode.season.id] ?: return@mapNotNull null
+            (seasonNumber to episode.episodeNumber) to episode.id
+        }.toMap()
     }
 
     /** The mapping entity, used by the writer. */

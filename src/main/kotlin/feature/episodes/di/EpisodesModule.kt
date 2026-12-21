@@ -15,7 +15,7 @@ fun episodesModule() = module {
     single { SeriesBlockService(get(), get()) }
     single { TorrentEpisodeService(get(), get()) }
     single {
-        EpisodeCatalogService(get(), get(), get()) {
+        EpisodeCatalogService(get(), get(), get(), get()) {
             get<ConfigurationService>().appConfig.generalConfig.language
         }
     }

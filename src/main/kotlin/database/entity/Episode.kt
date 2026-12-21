@@ -50,6 +50,11 @@ interface Episode {
     @Column(name = "episode_end_number")
     val episodeEndNumber: Int?
 
+    /** Linked TMDB episode, or `null` for a release-born episode TMDB has not matched. */
+    @ManyToOne
+    @JoinColumn(name = "tmdb_episode_id")
+    val tmdbEpisode: TmdbEpisode?
+
     /** Created at. */
     @Column(name = "created_at")
     val createdAt: Long
