@@ -1,5 +1,12 @@
 package com.github.korurg.feature.search.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,27 +51,42 @@ internal fun SearchSuggestionPosterGrid(
 ) {
     if (suggestions.isEmpty()) return
     var expanded by remember(query) { mutableStateOf(false) }
-    if (expanded) {
-        FlowRow(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(CARD_SPACING),
-            verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
-        ) {
-            suggestions.forEach { suggestion ->
-                SuggestionPosterCard(suggestion = suggestion, onOpen = { onOpen(suggestion) })
+    AnimatedContent(
+        targetState = expanded,
+        modifier = modifier.fillMaxWidth(),
+        transitionSpec = {
+            (
+                fadeIn(tween(GRID_ANIMATION_MILLIS)) +
+                    slideInVertically(tween(GRID_ANIMATION_MILLIS)) { height -> height / GRID_SLIDE_DIVISOR }
+                ) togetherWith (
+                fadeOut(tween(GRID_FAST_ANIMATION_MILLIS)) +
+                    slideOutVertically(tween(GRID_FAST_ANIMATION_MILLIS)) { height -> -height / GRID_SLIDE_DIVISOR }
+                )
+        },
+        label = "suggestionGrid",
+    ) { isExpanded ->
+        if (isExpanded) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(CARD_SPACING),
+                verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
+            ) {
+                suggestions.forEach { suggestion ->
+                    SuggestionPosterCard(suggestion = suggestion, onOpen = { onOpen(suggestion) })
+                }
             }
-        }
-        return
-    }
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val slots = ((maxWidth + CARD_SPACING) / (CARD_WIDTH + CARD_SPACING)).toInt().coerceAtLeast(1)
-        val layout = searchSuggestionRowLayout(suggestions, slots)
-        Row(horizontalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
-            layout.visible.forEach { suggestion ->
-                SuggestionPosterCard(suggestion = suggestion, onOpen = { onOpen(suggestion) })
-            }
-            if (layout.showAll) {
-                ShowAllPosterTile(onClick = { expanded = true })
+        } else {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val slots = ((maxWidth + CARD_SPACING) / (CARD_WIDTH + CARD_SPACING)).toInt().coerceAtLeast(1)
+                val layout = searchSuggestionRowLayout(suggestions, slots)
+                Row(horizontalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
+                    layout.visible.forEach { suggestion ->
+                        SuggestionPosterCard(suggestion = suggestion, onOpen = { onOpen(suggestion) })
+                    }
+                    if (layout.showAll) {
+                        ShowAllPosterTile(onClick = { expanded = true })
+                    }
+                }
             }
         }
     }
@@ -125,3 +147,6 @@ private fun ShowAllPosterTile(onClick: () -> Unit) {
 private val CARD_WIDTH = 128.dp
 private val POSTER_HEIGHT = 192.dp
 private val CARD_SPACING = 10.dp
+private const val GRID_ANIMATION_MILLIS = 240
+private const val GRID_FAST_ANIMATION_MILLIS = 140
+private const val GRID_SLIDE_DIVISOR = 12
