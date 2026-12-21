@@ -89,6 +89,9 @@ class ReleaseTorrentRepositoryTest {
         assertTrue("tmdb_season_translation" in tables, "tables: $tables")
         assertTrue("tmdb_episode" in tables, "tables: $tables")
         assertTrue("tmdb_episode_translation" in tables, "tables: $tables")
+        assertTrue("tmdb_person" in tables, "tables: $tables")
+        assertTrue("tmdb_title_cast" in tables, "tables: $tables")
+        assertTrue("tmdb_title_crew" in tables, "tables: $tables")
         // The legacy TMDB release link was replaced by title_release and is gone; its
         // absence is part of the schema contract now.
         assertFalse("tmdb_release" in tables, "legacy tables must be gone: $tables")

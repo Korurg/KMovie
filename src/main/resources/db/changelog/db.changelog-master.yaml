@@ -67,3 +67,5 @@ databaseChangeLog:
       file: db/changelog/changelogs/2026-12-21-05-create-tmdb-season.yaml
   - include:
       file: db/changelog/changelogs/2026-12-21-06-create-tmdb-episode.yaml
+  - include:
+      file: db/changelog/changelogs/2026-12-21-07-create-tmdb-people-credits.yaml
