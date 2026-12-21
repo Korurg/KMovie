@@ -1,13 +1,19 @@
 package com.github.korurg.integration.feature.tmdb
 
-import com.github.korurg.database.TmdbPopularCacheRepository
+import com.github.korurg.database.TmdbPopularRepository
+import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.domain.POPULAR_TTL_MILLIS
+import com.github.korurg.database.entity.TmdbPopular
+import com.github.korurg.database.entity.fetchedAt
+import com.github.korurg.database.entity.id
+import com.github.korurg.database.entity.language
+import com.github.korurg.database.entity.media
+import com.github.korurg.database.entity.tmdbTitle
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.feature.tmdb.popular.PopularTmdbService
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
-import com.github.korurg.shared.serialization.AppJson
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.CancellationException
@@ -20,6 +26,7 @@ import liquibase.database.jvm.JdbcConnection
 import liquibase.resource.ClassLoaderResourceAccessor
 import org.babyfish.jimmer.sql.dialect.SQLiteDialect
 import org.babyfish.jimmer.sql.kt.KSqlClient
+import org.babyfish.jimmer.sql.kt.ast.expression.eq
 import org.babyfish.jimmer.sql.kt.newKSqlClient
 import org.babyfish.jimmer.sql.runtime.ConnectionManager
 import java.io.IOException
@@ -33,9 +40,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * The popular rails are served from the database: the network is asked once per three
- * days, a fresh cache is never refetched, and a failed refresh keeps the stale list
- * instead of emptying the screen.
+ * The popular rails are stored in `tmdb_popular` and their titles in the normalized
+ * TMDB tables: the network is asked once per three days, a fresh cache is never
+ * refetched, and a failed refresh keeps the stale list instead of emptying the screen.
  */
 class PopularTmdbServiceTest {
 
@@ -52,11 +59,14 @@ class PopularTmdbServiceTest {
     )
 
     private val sql: KSqlClient
-    private val repository: TmdbPopularCacheRepository
-    private val json = AppJson.cache
+    private val titleRepository: TmdbTitleRepository
+    private val popularRepository: TmdbPopularRepository
 
     private var fetches = 0
     private var failure: Throwable? = null
+    private var responder: (MediaType, Language, Int) -> List<TmdbTitle> = { media, _, index ->
+        listOf(title(media, index))
+    }
 
     init {
         dataSource.connection.use { connection ->
@@ -69,7 +79,8 @@ class PopularTmdbServiceTest {
             setDialect(SQLiteDialect())
             setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
         }
-        repository = TmdbPopularCacheRepository(sql)
+        titleRepository = TmdbTitleRepository(sql)
+        popularRepository = TmdbPopularRepository(sql)
     }
 
     @AfterTest
@@ -80,13 +91,13 @@ class PopularTmdbServiceTest {
 
     /** A service whose "network" answers from a counter, so calls are countable. */
     private fun createService(): PopularTmdbService = PopularTmdbService(
-        fetchPopular = { media, _ ->
+        fetchPopular = { media, language ->
             fetches++
             failure?.let { throw it }
-            listOf(title(media, fetches))
+            responder(media, language, fetches)
         },
-        repository = repository,
-        json = json,
+        titleRepository = titleRepository,
+        popularRepository = popularRepository,
     )
 
     private fun title(type: MediaType, index: Int) = TmdbTitle(
@@ -103,14 +114,61 @@ class PopularTmdbServiceTest {
         genreIds = emptyList(),
     )
 
+    private fun richTitle(type: MediaType, index: Int) = TmdbTitle(
+        id = TmdbId.of(index.toLong()),
+        type = type,
+        title = "${type.apiValue} $index",
+        originalTitle = "Original $index",
+        overview = "Overview $index",
+        posterPath = "/poster.jpg",
+        backdropPath = "/backdrop.jpg",
+        releaseYear = 2024,
+        voteAverage = 7.5,
+        voteCount = 10,
+        genreIds = listOf(28, 878),
+    )
+
+    /** Ages one row of the list past the TTL, leaving its siblings fresh. */
+    private fun ageFirstRow(media: MediaType, language: Language, fetchedAt: Long) {
+        val first = popularRepository.rows(media, language).first()
+        val row = sql.createQuery(TmdbPopular::class) {
+            where(table.tmdbTitle.id eq first.titleId)
+            where(table.media eq media)
+            where(table.language eq language)
+            select(table)
+        }.fetchOneOrNull() ?: error("no popular row for ${first.title}")
+        sql.save(
+            TmdbPopular {
+                id = row.id
+                tmdbTitle { id = row.tmdbTitle.id }
+                this.media = row.media
+                this.language = row.language
+                position = row.position
+                this.fetchedAt = fetchedAt
+            },
+        )
+    }
+
     @Test
-    fun `the first call fetches and the second reads the cache`() {
+    fun `the first call fetches and the second reads the stored list`() {
+        responder = { media, _, index -> listOf(richTitle(media, index)) }
         val service = createService()
 
-        assertEquals(listOf("movie 1"), runBlocking { service.popular(MediaType.MOVIE, Language.EN) }.map { it.title })
-        assertEquals(listOf("movie 1"), runBlocking { service.popular(MediaType.MOVIE, Language.EN) }.map { it.title })
+        val first = runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
+        val second = runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
 
-        assertEquals(1, fetches, "a fresh cache must not be refetched")
+        assertEquals(1, fetches, "a fresh list must not be refetched")
+        assertEquals(first, second)
+        val card = second.single()
+        assertEquals("movie 1", card.title)
+        assertEquals("Original 1", card.originalTitle)
+        assertEquals("Overview 1", card.overview)
+        assertEquals("/poster.jpg", card.posterPath)
+        assertEquals("/backdrop.jpg", card.backdropPath)
+        assertEquals(2024, card.releaseYear)
+        assertEquals(7.5, card.voteAverage)
+        assertEquals(10, card.voteCount)
+        assertEquals(listOf(28, 878), card.genreIds)
     }
 
     @Test
@@ -121,25 +179,22 @@ class PopularTmdbServiceTest {
         runBlocking { service.popular(MediaType.TV, Language.EN) }
 
         assertEquals(2, fetches)
-        assertNotNull(repository.find(MediaType.MOVIE, Language.EN))
-        assertNotNull(repository.find(MediaType.TV, Language.EN))
+        assertTrue(popularRepository.rows(MediaType.MOVIE, Language.EN).isNotEmpty())
+        assertTrue(popularRepository.rows(MediaType.TV, Language.EN).isNotEmpty())
     }
 
     @Test
-    fun `an expired cache is refreshed`() {
+    fun `any stale row refreshes the whole list`() {
+        responder = { media, _, fetch -> listOf(title(media, fetch * 10 + 1), title(media, fetch * 10 + 2)) }
         val service = createService()
         runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
-        // Age the row past the TTL instead of waiting three days.
-        repository.save(
-            MediaType.MOVIE,
-            Language.EN,
-            repository.find(MediaType.MOVIE, Language.EN)!!.payload,
-            System.currentTimeMillis() - POPULAR_TTL_MILLIS - 1,
-        )
+        // Age only one of the two rows: the list is stale if any row is older than the TTL.
+        ageFirstRow(MediaType.MOVIE, Language.EN, System.currentTimeMillis() - POPULAR_TTL_MILLIS - 1)
 
-        runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
+        val refreshed = runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
 
         assertEquals(2, fetches)
+        assertEquals(listOf("movie 21", "movie 22"), refreshed.map { it.title })
     }
 
     @Test
@@ -147,34 +202,61 @@ class PopularTmdbServiceTest {
         val service = createService()
         runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
 
-        // A language switch must not reuse the English payload.
+        // A language switch must not reuse the English rows.
         runBlocking { service.popular(MediaType.MOVIE, Language.RU) }
         runBlocking { service.popular(MediaType.MOVIE, Language.RU) }
 
-        assertEquals(2, fetches, "Russian is fetched once and then cached on its own")
-        assertNotNull(repository.find(MediaType.MOVIE, Language.RU))
+        assertEquals(2, fetches, "Russian is fetched once and then stored on its own")
+        assertTrue(popularRepository.rows(MediaType.MOVIE, Language.RU).isNotEmpty())
+    }
+
+    @Test
+    fun `refresh replaces only its popular rows and keeps titles`() {
+        responder = { media, _, fetch -> listOf(title(media, fetch * 10 + 1), title(media, fetch * 10 + 2)) }
+        val service = createService()
+        runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
+        runBlocking { service.popular(MediaType.TV, Language.EN) }
+        runBlocking { service.popular(MediaType.MOVIE, Language.RU) }
+        val tvRowsBefore = popularRepository.rows(MediaType.TV, Language.EN).map { it.titleId to it.position }
+        val ruRowsBefore = popularRepository.rows(MediaType.MOVIE, Language.RU).map { it.titleId to it.position }
+
+        responder = { media, _, _ -> listOf(title(media, 99)) }
+        runBlocking { service.popular(MediaType.MOVIE, Language.EN, force = true) }
+
+        val englishRows = popularRepository.rows(MediaType.MOVIE, Language.EN)
+        assertEquals(listOf("movie 99"), englishRows.map { it.translation?.title })
+        assertTrue(englishRows.none { it.title.tmdbId == 11L || it.title.tmdbId == 12L })
+        val tvRowsAfter = popularRepository.rows(MediaType.TV, Language.EN).map { it.titleId to it.position }
+        val ruRowsAfter = popularRepository.rows(MediaType.MOVIE, Language.RU).map { it.titleId to it.position }
+        assertEquals(tvRowsBefore, tvRowsAfter)
+        assertEquals(ruRowsBefore, ruRowsAfter)
+        assertNotNull(titleRepository.findTitle(MediaType.MOVIE, 11))
+        assertNotNull(titleRepository.findTitle(MediaType.MOVIE, 12))
+
+        service.invalidate(MediaType.MOVIE)
+
+        assertTrue(popularRepository.rows(MediaType.MOVIE, Language.EN).isEmpty())
+        assertTrue(popularRepository.rows(MediaType.MOVIE, Language.RU).isEmpty())
+        assertTrue(popularRepository.rows(MediaType.TV, Language.EN).isNotEmpty())
+        assertNotNull(titleRepository.findTitle(MediaType.MOVIE, 11))
+        assertNotNull(titleRepository.findTitle(MediaType.MOVIE, 99))
     }
 
     @Test
     fun `a failed refresh keeps the stale list`() {
         val service = createService()
         runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
-        repository.save(
-            MediaType.MOVIE,
-            Language.EN,
-            repository.find(MediaType.MOVIE, Language.EN)!!.payload,
-            System.currentTimeMillis() - POPULAR_TTL_MILLIS - 1,
-        )
+        ageFirstRow(MediaType.MOVIE, Language.EN, System.currentTimeMillis() - POPULAR_TTL_MILLIS - 1)
         failure = IOException("offline")
 
         val titles = runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
 
         assertEquals(listOf("movie 1"), titles.map { it.title })
-        assertTrue(fetches >= 2)
+        assertEquals(2, fetches)
     }
 
     @Test
-    fun `a failed fetch without a cached list is reported, not returned empty`() {
+    fun `a failed fetch without a stored list is reported, not returned empty`() {
         val service = createService()
         failure = IOException("offline")
 
@@ -184,15 +266,18 @@ class PopularTmdbServiceTest {
     }
 
     @Test
-    fun `cancellation is not turned into a cached fallback`() {
-        val service = PopularTmdbService(
+    fun `cancellation is not turned into a stale fallback`() {
+        val service = createService()
+        runBlocking { service.popular(MediaType.MOVIE, Language.EN) }
+        ageFirstRow(MediaType.MOVIE, Language.EN, System.currentTimeMillis() - POPULAR_TTL_MILLIS - 1)
+        val cancelling = PopularTmdbService(
             fetchPopular = { _, _ -> throw CancellationException("cancelled") },
-            repository = repository,
-            json = json,
+            titleRepository = titleRepository,
+            popularRepository = popularRepository,
         )
 
         assertFailsWith<CancellationException> {
-            runBlocking { service.popular(MediaType.MOVIE, Language.RU) }
+            runBlocking { cancelling.popular(MediaType.MOVIE, Language.EN) }
         }
     }
 }

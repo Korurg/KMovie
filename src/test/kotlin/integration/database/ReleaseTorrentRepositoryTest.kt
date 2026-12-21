@@ -98,9 +98,11 @@ class ReleaseTorrentRepositoryTest {
         assertTrue("tmdb_title_company" in tables, "tables: $tables")
         assertTrue("tmdb_spoken_language" in tables, "tables: $tables")
         assertTrue("tmdb_title_spoken_language" in tables, "tables: $tables")
+        assertTrue("tmdb_popular" in tables, "tables: $tables")
         // The legacy TMDB release link was replaced by title_release and is gone; its
         // absence is part of the schema contract now.
         assertFalse("tmdb_release" in tables, "legacy tables must be gone: $tables")
+        assertFalse("tmdb_popular_cache" in tables, "the JSON popular cache must be gone: $tables")
     }
 
     @Test

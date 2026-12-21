@@ -1,0 +1,72 @@
+databaseChangeLog:
+  # The home popular rails are stored as normalized rows pointing at tmdb_title.
+  # A row belongs to one (media, language) list and carries its position and the
+  # fetch timestamp; refreshing a list replaces only that pair's rows.
+  - changeSet:
+      id: 2026-12-21-09-create-tmdb-popular
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: tmdb_popular
+      changes:
+        - createTable:
+            tableName: tmdb_popular
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_popular_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: media
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: language
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: position
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: fetched_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_popular
+            indexName: ux_tmdb_popular_key
+            unique: true
+            columns:
+              - column:
+                  name: media
+              - column:
+                  name: language
+              - column:
+                  name: tmdb_title_id
+        - createIndex:
+            tableName: tmdb_popular
+            indexName: ix_tmdb_popular_order
+            columns:
+              - column:
+                  name: media
+              - column:
+                  name: language
+              - column:
+                  name: position
