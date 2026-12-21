@@ -41,6 +41,7 @@ import com.github.korurg.feature.speedtest.SpeedTestService
 import com.github.korurg.feature.speedtest.di.speedTestModule
 import com.github.korurg.feature.title.di.titleModule
 import com.github.korurg.feature.title.ui.TitleStateHolder
+import com.github.korurg.feature.tmdb.TmdbCatalogService
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.di.tmdbModule
 import com.github.korurg.feature.tmdb.popular.PopularTmdbService
@@ -122,6 +123,7 @@ class DiGraphTest {
         val koin = KoinPlatform.getKoin()
 
         assertNotNull(koin.get<TmdbService>())
+        assertNotNull(koin.get<TmdbCatalogService>())
         assertNotNull(koin.get<ContinueWatchingService>())
         assertNotNull(koin.get<PopularTmdbService>())
         assertNotNull(koin.get<HomeStateHolder>())

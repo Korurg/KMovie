@@ -202,12 +202,12 @@ class TmdbTitleRepositoryTest {
         val saved = saveTitle()
         val relations = TmdbTitleRelations(
             cast = listOf(
-                TmdbCastRecord(1, "Timothée Chalamet", "/tim.jpg", "Paul"),
-                TmdbCastRecord(2, "Zendaya", "/zen.jpg", "Chani"),
+                TmdbCastRecord(101, "Timothée Chalamet", "/tim.jpg", "Paul"),
+                TmdbCastRecord(102, "Zendaya", "/zen.jpg", "Chani"),
             ),
             crew = listOf(
-                TmdbCrewRecord(3, "Denis Villeneuve", "Director", "Directing"),
-                TmdbCrewRecord(1, "Timothée Chalamet", "Crew", "Crew"),
+                TmdbCrewRecord(103, "Denis Villeneuve", "Director", "Directing"),
+                TmdbCrewRecord(101, "Timothée Chalamet", "Crew", "Crew"),
             ),
             countries = listOf(
                 TmdbCountryRecord("US", "United States"),
@@ -227,7 +227,7 @@ class TmdbTitleRepositoryTest {
         assertEquals(relations, repository.relations(saved.id))
 
         val replacement = relations.copy(
-            cast = listOf(TmdbCastRecord(2, "Zendaya", "/zen.jpg", "Chani")),
+            cast = listOf(TmdbCastRecord(102, "Zendaya", "/zen.jpg", "Chani")),
             countries = emptyList(),
         )
         repository.saveRelations(saved.id, replacement)

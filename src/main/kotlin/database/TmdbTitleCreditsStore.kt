@@ -30,9 +30,9 @@ internal class TmdbTitleCreditsStore(private val sql: KSqlClient) {
         }.execute()
         if (links.isEmpty()) return emptyList()
         val persons = sql.createQuery(TmdbPerson::class) {
-            where(table.tmdbPersonId valueIn links.map { it.person.id }.distinct())
+            where(table.id valueIn links.map { it.person.id }.distinct())
             select(table)
-        }.execute().associateBy { it.tmdbPersonId }
+        }.execute().associateBy { it.id }
         return links.mapNotNull { link ->
             persons[link.person.id]?.let { person ->
                 TmdbCastRecord(person.tmdbPersonId, person.name, person.profilePath, link.character)
@@ -48,9 +48,9 @@ internal class TmdbTitleCreditsStore(private val sql: KSqlClient) {
         }.execute()
         if (links.isEmpty()) return emptyList()
         val persons = sql.createQuery(TmdbPerson::class) {
-            where(table.tmdbPersonId valueIn links.map { it.person.id }.distinct())
+            where(table.id valueIn links.map { it.person.id }.distinct())
             select(table)
-        }.execute().associateBy { it.tmdbPersonId }
+        }.execute().associateBy { it.id }
         return links.mapNotNull { link ->
             persons[link.person.id]?.let { person ->
                 TmdbCrewRecord(person.tmdbPersonId, person.name, link.job, link.department)
