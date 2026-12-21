@@ -3,6 +3,12 @@ package com.github.korurg.integration.database
 import com.github.korurg.database.GenreRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.domain.GenreRow
+import com.github.korurg.database.domain.TmdbCastRecord
+import com.github.korurg.database.domain.TmdbCompanyRecord
+import com.github.korurg.database.domain.TmdbCountryRecord
+import com.github.korurg.database.domain.TmdbCrewRecord
+import com.github.korurg.database.domain.TmdbSpokenLanguageRecord
+import com.github.korurg.database.domain.TmdbTitleRelations
 import com.github.korurg.database.domain.TmdbTitleSaveRequest
 import com.github.korurg.database.domain.TmdbTitleTranslation
 import com.github.korurg.shared.language.Language
@@ -187,5 +193,54 @@ class TmdbTitleRepositoryTest {
         val stored = repository.genres(saved.id, Language.EN)
         assertEquals(listOf(999), stored.map { it.genreId })
         assertNull(stored.single().name)
+    }
+
+    @Test
+    fun `relations are saved and replaced without duplicates`() {
+        val saved = saveTitle()
+        val relations = TmdbTitleRelations(
+            cast = listOf(
+                TmdbCastRecord(1, "Timothée Chalamet", "/tim.jpg", "Paul"),
+                TmdbCastRecord(2, "Zendaya", "/zen.jpg", "Chani"),
+            ),
+            crew = listOf(
+                TmdbCrewRecord(3, "Denis Villeneuve", "Director", "Directing"),
+                TmdbCrewRecord(1, "Timothée Chalamet", "Crew", "Crew"),
+            ),
+            countries = listOf(
+                TmdbCountryRecord("US", "United States"),
+                TmdbCountryRecord("CA", "Canada"),
+            ),
+            companies = listOf(
+                TmdbCompanyRecord(10, "Legendary", "/logo.png", "US"),
+            ),
+            spokenLanguages = listOf(
+                TmdbSpokenLanguageRecord("en", "English"),
+                TmdbSpokenLanguageRecord("fr", "French"),
+            ),
+        )
+
+        repository.saveRelations(saved.id, relations)
+        repository.saveRelations(saved.id, relations)
+        assertEquals(relations, repository.relations(saved.id))
+
+        val replacement = relations.copy(
+            cast = listOf(TmdbCastRecord(2, "Zendaya", "/zen.jpg", "Chani")),
+            countries = emptyList(),
+        )
+        repository.saveRelations(saved.id, replacement)
+        assertEquals(replacement, repository.relations(saved.id))
+
+        // A person shared by cast and crew is stored once, and removing a relation
+        // does not delete the shared person row.
+        val people = dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT COUNT(*) FROM tmdb_person").use { rows ->
+                    rows.next()
+                    rows.getInt(1)
+                }
+            }
+        }
+        assertEquals(3, people)
     }
 }
