@@ -8,6 +8,7 @@ import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.jackett.domain.SortOption
 import com.github.korurg.shared.video.VideoQuality
+import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,6 +42,7 @@ class SearchSeasonFilterTest {
                 failedIndexers = emptyList(),
             )
         },
+        ioDispatcher = testUnconfinedDispatcher(),
     )
 
     @Test

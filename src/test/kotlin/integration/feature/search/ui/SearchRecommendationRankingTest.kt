@@ -154,6 +154,7 @@ class SearchRecommendationRankingTest : RecommendationDatabaseFixture() {
                 calls.incrementAndGet()
                 SearchResults(items = listOf(uhd, hd), failedIndexers = emptyList())
             },
+            ioDispatcher = testUnconfinedDispatcher(),
         )
         val progress = MutableStateFlow<Set<String>>(emptySet())
         return SearchScreenService(
@@ -184,6 +185,7 @@ class SearchRecommendationRankingTest : RecommendationDatabaseFixture() {
                     override val inProgress = progress
                 },
             ),
+            ioDispatcher = testUnconfinedDispatcher(),
         )
     }
 

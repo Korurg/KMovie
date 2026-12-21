@@ -7,6 +7,7 @@ import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.jackett.domain.SortOption
 import com.github.korurg.shared.video.VideoQuality
+import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -28,6 +29,7 @@ class SearchServiceTest {
             calls.incrementAndGet()
             SearchResults(items = listOf(result(query)), failedIndexers = emptyList())
         },
+        ioDispatcher = testUnconfinedDispatcher(),
     )
 
     private fun result(title: String) = SearchResult(
