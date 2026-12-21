@@ -11,7 +11,6 @@ import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.recommendation.ReleaseRecommenderService
 import com.github.korurg.feature.recommendation.domain.ReleaseGrade
 import com.github.korurg.feature.title.TitleScenarioSourcesService
-import com.github.korurg.feature.title.TitleScreenService
 import com.github.korurg.feature.title.domain.TitleAudioPort
 import com.github.korurg.feature.title.domain.TitlePlaybackPort
 import com.github.korurg.feature.title.domain.TitleRankingPort
@@ -36,7 +35,7 @@ import org.koin.dsl.module
 
 /** Wires the title card's scenario facade to the library, audio, playback and ranking features. */
 fun titleWiringModule() = module {
-    single<TitleScreenService> {
+    single {
         val audioService = get<AudioService>()
         val watchService = get<WatchReleaseService>()
         val addService = get<LibraryAddService>()

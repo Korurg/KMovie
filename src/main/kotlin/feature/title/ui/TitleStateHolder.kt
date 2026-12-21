@@ -1,14 +1,15 @@
 package com.github.korurg.feature.title.ui
 
-import com.github.korurg.feature.title.TitleScreenService
 import com.github.korurg.feature.title.domain.TitleCatalog
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
+import com.github.korurg.feature.title.domain.TitleLoadResult
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.title.domain.TitleRelease
 import com.github.korurg.feature.title.domain.TitleSearchOutcome
 import com.github.korurg.feature.title.domain.TitleSearchQuery
 import com.github.korurg.feature.title.domain.TitleWatchOutcome
 import com.github.korurg.feature.title.domain.releaseQuery
+import com.github.korurg.feature.title.screen.TitleScreenScenarioService
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.i18n.MessageKey
@@ -16,6 +17,7 @@ import com.github.korurg.shared.window.MonitorSize
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +28,7 @@ import kotlinx.coroutines.launch
 private val logger = KotlinLogging.logger {}
 
 /** State and actions of the title card; a single Koin bean so it survives navigation. */
-class TitleStateHolder(private val screen: TitleScreenService, private val scope: CoroutineScope) {
+class TitleStateHolder(private val screen: TitleScreenScenarioService, private val scope: CoroutineScope) {
     private val _state = MutableStateFlow(TitleUiState())
 
     /** Current title card state. */
@@ -34,10 +36,14 @@ class TitleStateHolder(private val screen: TitleScreenService, private val scope
 
     private var loadJob: Job? = null
     private var searchJob: Job? = null
+    private var updatesJob: Job? = null
+    private var refreshJob: Job? = null
     private var loadGeneration = 0
     private var searchGeneration = 0
     private var monitorSize: MonitorSize? = null
     private var catalog: TitleCatalog? = null
+    private var catalogKey: String? = null
+    private var latestCatalogUpdate: String? = null
     private var audioChoice: CompletableDeferred<AudioOption?>? = null
     private var audioReleaseKey: String? = null
 
@@ -111,6 +117,46 @@ class TitleStateHolder(private val screen: TitleScreenService, private val scope
         }
     }
 
+    private val applyLoaded: (TitleLoadResult) -> Unit = { result ->
+        catalog = result.catalog
+        catalogKey = result.catalogKey
+        _state.update { current ->
+            current.copy(
+                storedTitleId = result.storedTitleId,
+                card = result.card,
+                torrents = result.torrents,
+                detailsError = result.detailsError?.toMessageKey(),
+                detailsLoading = false,
+                releaseQuery = result.card?.releaseQuery() ?: current.releaseQuery,
+                resumeFileIndex = result.resumeFileIndex,
+            ).withEpisodes(result.episodes, result.card)
+        }
+    }
+
+    private val startCatalogUpdates: (TitleOpenTarget) -> Unit = { target ->
+        updatesJob?.cancel()
+        latestCatalogUpdate = null
+        updatesJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            screen.catalogUpdates.collect { update ->
+                latestCatalogUpdate = update.key
+                val key = catalogKey ?: return@collect
+                if (update.key == key) refreshFromCatalog(target, key)
+            }
+        }
+    }
+
+    private val refreshFromCatalog: (TitleOpenTarget, String) -> Unit = { target, key ->
+        val generation = loadGeneration
+        refreshJob?.cancel()
+        refreshJob = scope.launch {
+            val result = runCatchingCancellable { screen.load(target) }
+                .onFailure { logger.error(it) { "title: cannot reload the refreshed title" } }
+                .getOrNull() ?: return@launch
+            if (generation != loadGeneration || catalogKey != key) return@launch
+            applyLoaded(result)
+        }
+    }
+
     private val loadTitle: (TitleOpenTarget) -> Unit = { target ->
         loadJob?.cancel()
         val generation = loadGeneration
@@ -124,17 +170,10 @@ class TitleStateHolder(private val screen: TitleScreenService, private val scope
                 _state.update { it.copy(detailsLoading = false) }
                 return@launch
             }
-            catalog = result.catalog
-            _state.update { current ->
-                current.copy(
-                    storedTitleId = result.storedTitleId,
-                    card = result.card,
-                    torrents = result.torrents,
-                    detailsError = result.detailsError?.toMessageKey(),
-                    detailsLoading = false,
-                    releaseQuery = result.card?.releaseQuery() ?: current.releaseQuery,
-                    resumeFileIndex = result.resumeFileIndex,
-                ).withEpisodes(result.episodes, result.card)
+            applyLoaded(result)
+            val key = result.catalogKey
+            if (key != null && key == latestCatalogUpdate) {
+                refreshFromCatalog(target, key)
             }
             startSearch()
         }
@@ -163,20 +202,27 @@ class TitleStateHolder(private val screen: TitleScreenService, private val scope
         if (next == _state.value.target) return
         loadJob?.cancel()
         searchJob?.cancel()
+        updatesJob?.cancel()
+        refreshJob?.cancel()
         loadJob = null
         searchJob = null
+        updatesJob = null
+        refreshJob = null
         audioChoice?.complete(null)
         audioChoice = null
         audioReleaseKey = null
         loadGeneration++
         searchGeneration++
         catalog = null
+        catalogKey = null
+        latestCatalogUpdate = null
         val base = _state.value.resetPreservingFilters()
         if (next == null) {
             _state.value = base.copy(target = null)
             return
         }
         _state.value = base.copy(target = next, releaseQuery = next.releaseQuery())
+        startCatalogUpdates(next)
         loadTitle(next)
     }
 

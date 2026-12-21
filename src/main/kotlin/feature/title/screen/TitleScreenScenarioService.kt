@@ -9,11 +9,11 @@ import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.exception.JackettAllUnavailableException
 import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
 import com.github.korurg.feature.title.TitleScenarioSourcesService
-import com.github.korurg.feature.title.TitleScreenService
 import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.title.domain.TitleAudioPort
 import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleCatalog
+import com.github.korurg.feature.title.domain.TitleCatalogUpdate
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleEpisodesModel
 import com.github.korurg.feature.title.domain.TitleLoadError
@@ -38,6 +38,7 @@ import com.github.korurg.feature.title.mapper.toModel
 import com.github.korurg.feature.title.mapper.toTitleReleaseResponse
 import com.github.korurg.feature.title.mapper.toTmdbSeasons
 import com.github.korurg.feature.tmdb.TmdbCatalogService
+import com.github.korurg.feature.tmdb.domain.TmdbCatalogUpdate
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.feature.torrserver.TorrServerApiService
 import com.github.korurg.shared.audio.AudioOption
@@ -48,7 +49,9 @@ import com.github.korurg.shared.torrent.TorrentFile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -59,7 +62,7 @@ class TitleScreenScenarioService(
     private val sources: TitleScenarioSourcesService,
     private val ports: TitleScenarioPorts,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) : TitleScreenService {
+) {
 
     private val titleService: TitleService get() = sources.titleService
     private val episodes: EpisodeCatalogService get() = sources.episodes
@@ -73,13 +76,27 @@ class TitleScreenScenarioService(
 
     private val resultsByKey = ConcurrentHashMap<String, SearchResult>()
 
-    override val activePlayback: StateFlow<PlaybackRequest?> get() = playbackPort.active
+    /** The session currently playing, `null` when none. */
+    val activePlayback: StateFlow<PlaybackRequest?> get() = playbackPort.active
 
-    override val adding: StateFlow<Set<String>> get() = watchPort.inProgress
+    /** Keys of releases that are being added to the library right now. */
+    val adding: StateFlow<Set<String>> get() = watchPort.inProgress
 
-    override suspend fun load(target: TitleOpenTarget): TitleLoadResult {
+    /** Emits the refreshed title when stored TMDB details are updated in the background. */
+    val catalogUpdates: Flow<TitleCatalogUpdate>
+        get() = catalog.updates.map { update -> TitleCatalogUpdate(update.key) }
+
+    suspend fun load(target: TitleOpenTarget): TitleLoadResult {
         val episodeTarget = target.toEpisodeTarget()
-        val (details, detailsError) = loadDetails(episodeTarget)
+        val resolved = when (episodeTarget) {
+            is TitleTarget.Tmdb -> episodeTarget
+
+            is TitleTarget.Release, is TitleTarget.Resume ->
+                runCatchingCancellable { titleService.tmdbTargetOf(episodeTarget) }
+                    .onFailure { logger.error(it) { "tmdb: cannot resolve the TMDB target" } }
+                    .getOrNull()
+        }
+        val (details, detailsError) = loadDetails(resolved)
         val stored = titleService.ensureTitle(episodeTarget, details)
         val card = TitleCardBuilder.build(episodeTarget, details).toModel()
         if (stored != null && details != null && titleService.isReleaseBorn(stored)) {
@@ -105,23 +122,14 @@ class TitleScreenScenarioService(
             episodes = episodesModel,
             torrents = torrents,
             detailsError = detailsError,
+            catalogKey = resolved?.let { TmdbCatalogUpdate(it.type, it.id).key },
             catalog = catalog,
             resumeFileIndex = resumeFileIndex,
         )
     }
 
-    private suspend fun loadDetails(target: TitleTarget): Pair<TmdbTitleDetails?, TitleLoadError?> {
-        val resolved: TitleTarget.Tmdb = when (target) {
-            is TitleTarget.Tmdb -> target
-
-            is TitleTarget.Release, is TitleTarget.Resume -> {
-                val tmdbTarget = runCatchingCancellable { titleService.tmdbTargetOf(target) }
-                    .onFailure { logger.error(it) { "tmdb: cannot resolve the TMDB target" } }
-                    .getOrNull()
-                    ?: return null to null
-                tmdbTarget
-            }
-        }
+    private suspend fun loadDetails(resolved: TitleTarget.Tmdb?): Pair<TmdbTitleDetails?, TitleLoadError?> {
+        if (resolved == null) return null to null
         var details: TmdbTitleDetails? = null
         var error: TitleLoadError? = null
         runCatchingCancellable { catalog.details(resolved.type, resolved.id, titleService.language) }
@@ -150,7 +158,7 @@ class TitleScreenScenarioService(
         return details to error
     }
 
-    override suspend fun reload(
+    suspend fun reload(
         titleId: Long,
         catalog: TitleCatalog,
         resumeFile: TitleCardModel.ResumeFile?,
@@ -163,7 +171,7 @@ class TitleScreenScenarioService(
         return TitleReloadResult(episodes = block.toModel(), torrents = torrents)
     }
 
-    override suspend fun search(query: TitleSearchQuery): TitleSearchOutcome {
+    suspend fun search(query: TitleSearchQuery): TitleSearchOutcome {
         val sort = query.sort.toJackettSort()
         return runCatchingCancellable {
             val response = search.search(
@@ -210,7 +218,7 @@ class TitleScreenScenarioService(
         }
     }
 
-    override suspend fun watch(
+    suspend fun watch(
         releaseKey: String,
         titleId: Long?,
         continued: EpisodeRef?,
@@ -222,14 +230,14 @@ class TitleScreenScenarioService(
             .getOrDefault(TitleWatchOutcome.Failed("torrServerAddFailed"))
     }
 
-    override suspend fun audioOptions(releaseKey: String): List<AudioOption> = withContext(ioDispatcher) {
+    suspend fun audioOptions(releaseKey: String): List<AudioOption> = withContext(ioDispatcher) {
         val result = resultsByKey[releaseKey] ?: return@withContext emptyList()
         runCatchingCancellable { audioPort.optionsFor(result) }
             .onFailure { logger.error(it) { "audio: cannot read the audio options" } }
             .getOrDefault(emptyList())
     }
 
-    override suspend fun rateAudio(releaseKey: String, option: AudioOption, rating: Int): List<AudioOption> =
+    suspend fun rateAudio(releaseKey: String, option: AudioOption, rating: Int): List<AudioOption> =
         withContext(ioDispatcher) {
             val result = resultsByKey[releaseKey] ?: return@withContext emptyList()
             runCatchingCancellable { audioPort.rate(option, rating) }
@@ -239,7 +247,7 @@ class TitleScreenScenarioService(
                 .getOrDefault(emptyList())
         }
 
-    override suspend fun playEpisode(titleId: Long?, episode: TitleEpisodeRow) {
+    suspend fun playEpisode(titleId: Long?, episode: TitleEpisodeRow) {
         val hash = episode.torrentHash ?: return
         val path = episode.filePath ?: return
         // The mapping is the authority on the file; the index is only a hint, but it
@@ -269,7 +277,7 @@ class TitleScreenScenarioService(
         )
     }
 
-    override fun playResume(titleId: Long?, resume: TitleCardModel.ResumeFile?, resumeFileIndex: Int) {
+    fun playResume(titleId: Long?, resume: TitleCardModel.ResumeFile?, resumeFileIndex: Int) {
         val file = resume ?: return
         playbackPort.play(
             PlaybackRequest(

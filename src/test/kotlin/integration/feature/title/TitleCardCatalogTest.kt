@@ -218,6 +218,7 @@ class TitleCardCatalogTest {
         assertEquals(1, fetches)
         assertNull(result.detailsError)
         assertEquals("Дюна: Часть вторая", result.card?.title)
+        assertEquals("movie:693134", result.catalogKey)
         assertTrue(result.card?.hasMetadata == true)
         assertNotNull(result.storedTitleId)
         val saved = assertNotNull(KoinPlatform.getKoin().get<TmdbTitleRepository>().findTitle(MediaType.MOVIE, 693134))

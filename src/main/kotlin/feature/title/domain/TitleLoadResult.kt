@@ -12,6 +12,8 @@ data class TitleLoadResult(
     val torrents: List<TitleTorrent>,
     /** Details error, when TMDB answered with a failure. */
     val detailsError: TitleLoadError?,
+    /** Key of the resolved TMDB title, `null` when the target has no TMDB match. */
+    val catalogKey: String?,
     /** Catalog seasons for later reloads. */
     val catalog: TitleCatalog,
     /** File id of the resume note, once TorrServer answered; `0` when unknown. */
