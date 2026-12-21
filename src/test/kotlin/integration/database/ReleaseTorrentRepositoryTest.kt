@@ -81,11 +81,13 @@ class ReleaseTorrentRepositoryTest {
         assertTrue("release_torrent" in tables, "tables: $tables")
         assertTrue("watch_progress" in tables, "tables: $tables")
         assertTrue("tmdb_genre" in tables, "tables: $tables")
-        // The legacy TMDB tables were replaced by title/title_release/title_text and
-        // are dropped; their absence is part of the schema contract now.
-        assertFalse("tmdb_title" in tables, "legacy tables must be gone: $tables")
+        assertTrue("tmdb_genre_translation" in tables, "tables: $tables")
+        assertTrue("tmdb_title" in tables, "tables: $tables")
+        assertTrue("tmdb_title_translation" in tables, "tables: $tables")
+        assertTrue("tmdb_title_genre" in tables, "tables: $tables")
+        // The legacy TMDB release link was replaced by title_release and is gone; its
+        // absence is part of the schema contract now.
         assertFalse("tmdb_release" in tables, "legacy tables must be gone: $tables")
-        assertFalse("tmdb_title_translation" in tables, "legacy tables must be gone: $tables")
     }
 
     @Test

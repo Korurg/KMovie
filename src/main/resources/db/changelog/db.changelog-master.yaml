@@ -55,3 +55,11 @@ databaseChangeLog:
       file: db/changelog/changelogs/2026-12-11-02-drop-legacy-tmdb-release.yaml
   - include:
       file: db/changelog/changelogs/2026-12-11-03-drop-legacy-tmdb-title.yaml
+  - include:
+      file: db/changelog/changelogs/2026-12-21-01-create-tmdb-title.yaml
+  - include:
+      file: db/changelog/changelogs/2026-12-21-02-create-tmdb-title-translation.yaml
+  - include:
+      file: db/changelog/changelogs/2026-12-21-03-normalize-tmdb-genre.yaml
+  - include:
+      file: db/changelog/changelogs/2026-12-21-04-create-tmdb-title-genre.yaml

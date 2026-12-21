@@ -2,59 +2,96 @@ package com.github.korurg.database
 
 import com.github.korurg.database.domain.GenreRow
 import com.github.korurg.database.entity.TmdbGenre
+import com.github.korurg.database.entity.TmdbGenreTranslation
+import com.github.korurg.database.entity.genre
 import com.github.korurg.database.entity.genreId
+import com.github.korurg.database.entity.id
 import com.github.korurg.database.entity.language
 import com.github.korurg.database.entity.media
+import com.github.korurg.database.entity.name
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.asc
 import org.babyfish.jimmer.sql.kt.ast.expression.eq
+import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
 
 /**
- * TMDB's genre catalog: the full list per language, replaced wholesale.
+ * TMDB's genre catalog: one genre row per media type and localized names per language.
  *
- * Genres belong to the whole catalog rather than to one title, which is why they are
- * read and written apart from [TitleRepository].
+ * A language refresh replaces only its names, so genre rows referenced by
+ * [com.github.korurg.database.entity.TmdbTitleGenre] stay in place.
  */
 class GenreRepository(private val sql: KSqlClient) {
 
-    /** Replaces the stored genres of one language with [genres] as returned by TMDB. */
+    /** Replaces the stored genre names of one language with [genres] as returned by TMDB. */
     fun replaceGenres(language: Language, genres: List<GenreRow>) {
+        val rows = genres.distinctBy { it.media to it.genreId }
         // Delete and insert are one catalog update: a failure between them would leave
         // the language with no genres at all.
         sql.transaction {
-            sql.createDelete(TmdbGenre::class) {
+            sql.createDelete(TmdbGenreTranslation::class) {
                 where(table.language eq language)
             }.execute()
-            sql.saveEntities(
-                genres.map { row ->
+            val existing = sql.createQuery(TmdbGenre::class) {
+                select(table)
+            }.execute().associateBy { it.media to it.genreId }
+            rows.forEach { row ->
+                val current = existing[row.media to row.genreId]
+                val genre = sql.saveOrInsert(
+                    current,
                     TmdbGenre {
-                        this.language = language
+                        current?.let { id = it.id }
                         media = row.media
                         genreId = row.genreId
+                    },
+                )
+                sql.save(
+                    TmdbGenreTranslation {
+                        genre { id = genre.id }
+                        this.language = language
                         name = row.name
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
     }
 
     /** Genres of one language keyed by TMDB genre id, for naming a title's genres. */
-    fun genres(language: Language): Map<Int, String> = sql.createQuery(TmdbGenre::class) {
-        where(table.language eq language)
-        select(table)
-    }.execute().associate { it.genreId to it.name }
+    fun genres(language: Language): Map<Int, String> {
+        val translations = sql.createQuery(TmdbGenreTranslation::class) {
+            where(table.language eq language)
+            select(table)
+        }.execute()
+        if (translations.isEmpty()) return emptyMap()
+        val genres = sql.createQuery(TmdbGenre::class) {
+            where(table.id valueIn translations.map { it.genre.id }.distinct())
+            select(table)
+        }.execute().associateBy { it.id }
+        return translations.mapNotNull { translation ->
+            genres[translation.genre.id]?.let { genre -> genre.genreId to translation.name }
+        }.toMap()
+    }
 
-    fun genresByMedia(language: Language, media: MediaType): List<TmdbGenre> = sql.createQuery(TmdbGenre::class) {
-        where(table.language eq language)
-        where(table.media eq media)
-        orderBy(table.genreId.asc())
-        select(table)
-    }.execute()
+    fun genresByMedia(language: Language, media: MediaType): List<GenreRow> {
+        val genres = sql.createQuery(TmdbGenre::class) {
+            where(table.media eq media)
+            orderBy(table.genreId.asc())
+            select(table)
+        }.execute()
+        if (genres.isEmpty()) return emptyList()
+        val translations = sql.createQuery(TmdbGenreTranslation::class) {
+            where(table.language eq language)
+            where(table.genre.id valueIn genres.map { it.id })
+            select(table)
+        }.execute().associateBy { it.genre.id }
+        return genres.mapNotNull { genre ->
+            translations[genre.id]?.let { GenreRow(genreId = genre.genreId, name = it.name, media = genre.media) }
+        }
+    }
 
     /** How many genres are stored for [language]; used to tell "loaded" from "not". */
-    fun genreCount(language: Language): Int = sql.createQuery(TmdbGenre::class) {
+    fun genreCount(language: Language): Int = sql.createQuery(TmdbGenreTranslation::class) {
         where(table.language eq language)
         selectCount()
     }.fetchOne().toInt()

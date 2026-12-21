@@ -1,0 +1,53 @@
+databaseChangeLog:
+  # A title's genre_ids from a search/popular response are linked by TMDB genre id and
+  # media type, so the relation stays valid when the genre catalog is reloaded.
+  - changeSet:
+      id: 2026-12-21-04-create-tmdb-title-genre
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: tmdb_title_genre
+      changes:
+        - createTable:
+            tableName: tmdb_title_genre
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_genre_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: genre_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_genre_genre
+                    references: tmdb_genre(id)
+                    deleteCascade: true
+        - createIndex:
+            tableName: tmdb_title_genre
+            indexName: ux_tmdb_title_genre_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: genre_id
+        - createIndex:
+            tableName: tmdb_title_genre
+            indexName: ix_tmdb_title_genre_genre
+            columns:
+              - column:
+                  name: genre_id
