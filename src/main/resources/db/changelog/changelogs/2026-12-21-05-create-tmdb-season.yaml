@@ -1,0 +1,114 @@
+databaseChangeLog:
+  # Seasons and their localized text. A season belongs to a TMDB title and is keyed by
+  # its number inside that title, so refreshing a season updates the same row.
+  - changeSet:
+      id: 2026-12-21-05-create-tmdb-season
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: tmdb_season
+      changes:
+        - createTable:
+            tableName: tmdb_season
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_season_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: tmdb_season_id
+                  type: BIGINT
+              - column:
+                  name: season_number
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: episode_count
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    defaultValueNumeric: 0
+              - column:
+                  name: air_date
+                  type: TEXT
+              - column:
+                  name: poster_path
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_season
+            indexName: ux_tmdb_season_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: season_number
+        - createTable:
+            tableName: tmdb_season_translation
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: season_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_season_translation_season
+                    references: tmdb_season(id)
+                    deleteCascade: true
+              - column:
+                  name: language
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: overview
+                  type: TEXT
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_season_translation
+            indexName: ux_tmdb_season_translation_key
+            unique: true
+            columns:
+              - column:
+                  name: season_id
+              - column:
+                  name: language

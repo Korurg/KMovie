@@ -63,3 +63,7 @@ databaseChangeLog:
       file: db/changelog/changelogs/2026-12-21-03-normalize-tmdb-genre.yaml
   - include:
       file: db/changelog/changelogs/2026-12-21-04-create-tmdb-title-genre.yaml
+  - include:
+      file: db/changelog/changelogs/2026-12-21-05-create-tmdb-season.yaml
+  - include:
+      file: db/changelog/changelogs/2026-12-21-06-create-tmdb-episode.yaml
