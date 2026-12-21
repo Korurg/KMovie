@@ -21,9 +21,13 @@ detekt = "2.0.0-alpha.8"
 ktlint-tool = "2.0.0"
 ktlint-gradle = "15.0.1"
 archunit = "1.5.1"
+mockito = "5.25.0"
+mockito-kotlin = "6.4.0"
 
 [libraries]
 archunit = {module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit"}
+mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
+mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockito-kotlin" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
 compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "material-icons" }

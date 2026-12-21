@@ -55,6 +55,8 @@ dependencies {
     kspTest(libs.jimmer.ksp)
     testImplementation(kotlin("test"))
     testImplementation(libs.archunit)
+    testImplementation(libs.mockito.core)
+    testImplementation(libs.mockito.kotlin)
     // Table-driven parser tests: a failure names the row that broke.
     testImplementation("org.junit.jupiter:junit-jupiter-params:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
