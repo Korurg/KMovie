@@ -1,0 +1,13 @@
+databaseChangeLog:
+  # The old JSON-payload cache is replaced by tmdb_popular and is not migrated: it is
+  # only a cache and is refetched from TMDB on the first home visit.
+  - changeSet:
+      id: 2026-12-21-10-drop-tmdb-popular-cache
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: tmdb_popular_cache
+      changes:
+        - dropTable:
+            tableName: tmdb_popular_cache

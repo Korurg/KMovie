@@ -7,7 +7,8 @@ import com.github.korurg.configuration.model.TmdbConfig
 import com.github.korurg.database.GenreRepository
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleLinksRepository
-import com.github.korurg.database.TmdbPopularCacheRepository
+import com.github.korurg.database.TmdbPopularRepository
+import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.GenreRow
 import com.github.korurg.feature.home.ContinueWatchingService
@@ -146,8 +147,8 @@ class HomeControllerTest {
     private fun holder(): HomeStateHolder {
         val popular = PopularTmdbService(
             fetchPopular = { media, language -> fetch(media, language) },
-            repository = TmdbPopularCacheRepository(sql),
-            json = AppJson.cache,
+            titleRepository = TmdbTitleRepository(sql),
+            popularRepository = TmdbPopularRepository(sql),
         )
         val tmdbService = TmdbService(
             client = TmdbClient(httpClient, AppJson.network),
