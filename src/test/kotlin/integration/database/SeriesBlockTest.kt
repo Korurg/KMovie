@@ -1,9 +1,9 @@
 package com.github.korurg.integration.database
 
-import com.github.korurg.database.domain.EpisodeFileMappingRequest
-import com.github.korurg.database.domain.EpisodeKey
-import com.github.korurg.database.domain.TmdbEpisodeSaveRequest
-import com.github.korurg.database.domain.WatchPositionUpdate
+import com.github.korurg.database.domain.application.EpisodeFileMappingRequest
+import com.github.korurg.database.domain.application.EpisodeKey
+import com.github.korurg.database.domain.application.WatchPositionUpdate
+import com.github.korurg.database.domain.tmdb.TmdbEpisodeSaveRequest
 import com.github.korurg.feature.episodes.domain.TitleCard.ResumeFile
 import com.github.korurg.feature.tmdb.domain.TmdbSeason
 import com.github.korurg.shared.episode.EpisodeRef

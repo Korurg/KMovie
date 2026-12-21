@@ -1,8 +1,8 @@
 package com.github.korurg.integration.feature.episodes
 
-import com.github.korurg.database.domain.EpisodeKey
-import com.github.korurg.database.domain.TmdbEpisodeSaveRequest
-import com.github.korurg.database.domain.TmdbSeasonSaveRequest
+import com.github.korurg.database.domain.application.EpisodeKey
+import com.github.korurg.database.domain.tmdb.TmdbEpisodeSaveRequest
+import com.github.korurg.database.domain.tmdb.TmdbSeasonSaveRequest
 import com.github.korurg.feature.episodes.EpisodeCatalogRefreshService
 import com.github.korurg.feature.episodes.EpisodeCatalogService
 import com.github.korurg.feature.tmdb.TmdbCatalogRefreshService

@@ -1,8 +1,8 @@
 package com.github.korurg.feature.tmdb.popular
 
-import com.github.korurg.database.domain.TmdbPopularRecord
-import com.github.korurg.database.domain.TmdbTitleSaveRequest
-import com.github.korurg.database.domain.TmdbTitleTranslation
+import com.github.korurg.database.domain.tmdb.TmdbPopularRecord
+import com.github.korurg.database.domain.tmdb.TmdbTitleSaveRequest
+import com.github.korurg.database.domain.tmdb.TmdbTitleTranslation
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language

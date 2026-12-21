@@ -1,7 +1,9 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.domain.TitleSaveRequest
-import com.github.korurg.database.entity.TmdbTitle
+import com.github.korurg.database.domain.application.TitleSaveRequest
+import com.github.korurg.database.entity.tmdb.TmdbTitle
+import com.github.korurg.database.mapper.toTmdbSaveRequest
+import com.github.korurg.database.mapper.toTmdbTranslation
 import com.github.korurg.shared.media.MediaType
 import org.babyfish.jimmer.sql.kt.KSqlClient
 
@@ -12,7 +14,7 @@ import org.babyfish.jimmer.sql.kt.KSqlClient
  * move the TMDB details timestamp that the daily refresh policy reads.
  */
 internal class TitleTmdbWriter(sql: KSqlClient) {
-    private val tmdbTitles = TmdbTitleStore(sql)
+    private val tmdbTitles = TmdbTitleCoreRepository(sql)
 
     fun saveTitle(request: TitleSaveRequest, now: Long): Long {
         val existing = tmdbTitles.titleEntity(request.mediaType, request.tmdbId)

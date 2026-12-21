@@ -1,7 +1,7 @@
 package com.github.korurg.feature.playback
 
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.domain.WatchProgressRecord
+import com.github.korurg.database.domain.application.WatchProgressRecord
 import com.github.korurg.feature.playback.client.AudioApplyTarget
 import com.github.korurg.feature.playback.client.PlaybackHooks
 import com.github.korurg.feature.playback.client.VlcTrackSwitcher

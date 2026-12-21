@@ -4,8 +4,8 @@ import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.domain.WatchPositionUpdate
-import com.github.korurg.database.domain.WatchStartRequest
+import com.github.korurg.database.domain.application.WatchPositionUpdate
+import com.github.korurg.database.domain.application.WatchStartRequest
 import com.github.korurg.shared.media.MediaType
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource

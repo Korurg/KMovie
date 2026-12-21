@@ -1,9 +1,9 @@
 package com.github.korurg.feature.title
 
 import com.github.korurg.database.TitleRepository
-import com.github.korurg.database.domain.TitleRecord
-import com.github.korurg.database.domain.TitleSaveRequest
-import com.github.korurg.database.domain.TitleTranslation
+import com.github.korurg.database.domain.application.TitleRecord
+import com.github.korurg.database.domain.application.TitleSaveRequest
+import com.github.korurg.database.domain.application.TitleTranslation
 import com.github.korurg.feature.episodes.domain.TitleTarget
 import com.github.korurg.feature.title.domain.chooseTitleMatch
 import com.github.korurg.feature.tmdb.TmdbService

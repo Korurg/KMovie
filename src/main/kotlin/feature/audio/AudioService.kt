@@ -2,8 +2,8 @@ package com.github.korurg.feature.audio
 
 import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
-import com.github.korurg.database.domain.AudioStudioRecord
-import com.github.korurg.database.domain.DEFAULT_AUDIO_STUDIO_RATING
+import com.github.korurg.database.domain.application.AudioStudioRecord
+import com.github.korurg.database.domain.application.DEFAULT_AUDIO_STUDIO_RATING
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.audio.isGenericAudioName

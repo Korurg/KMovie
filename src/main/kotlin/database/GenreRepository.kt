@@ -1,14 +1,14 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.domain.GenreRow
-import com.github.korurg.database.entity.TmdbGenre
-import com.github.korurg.database.entity.TmdbGenreTranslation
-import com.github.korurg.database.entity.genre
-import com.github.korurg.database.entity.genreId
-import com.github.korurg.database.entity.id
-import com.github.korurg.database.entity.language
-import com.github.korurg.database.entity.media
-import com.github.korurg.database.entity.name
+import com.github.korurg.database.domain.tmdb.GenreRow
+import com.github.korurg.database.entity.tmdb.TmdbGenre
+import com.github.korurg.database.entity.tmdb.TmdbGenreTranslation
+import com.github.korurg.database.entity.tmdb.genre
+import com.github.korurg.database.entity.tmdb.genreId
+import com.github.korurg.database.entity.tmdb.id
+import com.github.korurg.database.entity.tmdb.language
+import com.github.korurg.database.entity.tmdb.media
+import com.github.korurg.database.entity.tmdb.name
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import org.babyfish.jimmer.sql.kt.KSqlClient
@@ -20,7 +20,7 @@ import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
  * TMDB's genre catalog: one genre row per media type and localized names per language.
  *
  * A language refresh replaces only its names, so genre rows referenced by
- * [com.github.korurg.database.entity.TmdbTitleGenre] stay in place.
+ * [com.github.korurg.database.entity.tmdb.TmdbTitleGenre] stay in place.
  */
 class GenreRepository(private val sql: KSqlClient) {
 

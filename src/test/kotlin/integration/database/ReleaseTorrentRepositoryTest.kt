@@ -1,8 +1,8 @@
 package com.github.korurg.integration.database
 
 import com.github.korurg.database.ReleaseTorrentRepository
-import com.github.korurg.database.domain.ReleaseSaveRequest
-import com.github.korurg.database.domain.TorrentSaveRequest
+import com.github.korurg.database.domain.application.ReleaseSaveRequest
+import com.github.korurg.database.domain.application.TorrentSaveRequest
 import com.github.korurg.shared.video.VideoQuality
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource

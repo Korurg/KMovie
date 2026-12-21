@@ -3,10 +3,10 @@ package com.github.korurg.integration.feature.title
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
-import com.github.korurg.database.domain.ReleaseSaveRequest
-import com.github.korurg.database.domain.TitleSaveRequest
-import com.github.korurg.database.domain.TitleTranslation
-import com.github.korurg.database.domain.TorrentSaveRequest
+import com.github.korurg.database.domain.application.ReleaseSaveRequest
+import com.github.korurg.database.domain.application.TitleSaveRequest
+import com.github.korurg.database.domain.application.TitleTranslation
+import com.github.korurg.database.domain.application.TorrentSaveRequest
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule

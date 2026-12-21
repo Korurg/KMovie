@@ -1,31 +1,34 @@
 package com.github.korurg.database
 
-import com.github.korurg.database.domain.EpisodeFileMappingRequest
-import com.github.korurg.database.domain.EpisodeFileRecord
-import com.github.korurg.database.domain.EpisodeKey
-import com.github.korurg.database.domain.EpisodeRecord
-import com.github.korurg.database.domain.EpisodeTextRecord
-import com.github.korurg.database.entity.Episode
-import com.github.korurg.database.entity.EpisodeFile
-import com.github.korurg.database.entity.TmdbEpisode
-import com.github.korurg.database.entity.TmdbEpisodeTranslation
-import com.github.korurg.database.entity.TmdbSeason
-import com.github.korurg.database.entity.episode
-import com.github.korurg.database.entity.episodeNumber
-import com.github.korurg.database.entity.fetchBy
-import com.github.korurg.database.entity.filePath
-import com.github.korurg.database.entity.id
-import com.github.korurg.database.entity.language
-import com.github.korurg.database.entity.season
-import com.github.korurg.database.entity.seasonNumber
-import com.github.korurg.database.entity.title
-import com.github.korurg.database.entity.tmdbEpisode
-import com.github.korurg.database.entity.tmdbTitle
-import com.github.korurg.database.entity.torrentHash
+import com.github.korurg.database.domain.application.EpisodeFileMappingRequest
+import com.github.korurg.database.domain.application.EpisodeFileRecord
+import com.github.korurg.database.domain.application.EpisodeKey
+import com.github.korurg.database.domain.application.EpisodeRecord
+import com.github.korurg.database.domain.application.EpisodeTextRecord
+import com.github.korurg.database.entity.application.Episode
+import com.github.korurg.database.entity.application.EpisodeFile
+import com.github.korurg.database.entity.application.episode
+import com.github.korurg.database.entity.application.episodeNumber
+import com.github.korurg.database.entity.application.fetchBy
+import com.github.korurg.database.entity.application.filePath
+import com.github.korurg.database.entity.application.id
+import com.github.korurg.database.entity.application.seasonNumber
+import com.github.korurg.database.entity.application.title
+import com.github.korurg.database.entity.application.torrentHash
+import com.github.korurg.database.entity.tmdb.TmdbEpisode
+import com.github.korurg.database.entity.tmdb.TmdbEpisodeTranslation
+import com.github.korurg.database.entity.tmdb.TmdbSeason
+import com.github.korurg.database.entity.tmdb.language
+import com.github.korurg.database.entity.tmdb.season
+import com.github.korurg.database.entity.tmdb.tmdbTitle
+import com.github.korurg.database.mapper.toRecord
 import com.github.korurg.shared.language.Language
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.eq
 import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
+import com.github.korurg.database.entity.tmdb.episode as translationEpisode
+import com.github.korurg.database.entity.tmdb.id as tmdbId
+import com.github.korurg.database.entity.tmdb.seasonNumber as tmdbSeasonNumber
 
 /**
  * Episodes of a title, and which torrent file plays each of them.
@@ -38,7 +41,7 @@ import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
  * else.
  */
 class EpisodeRepository(private val sql: KSqlClient) {
-    private val titles = TitleCoreStore(sql)
+    private val titles = TitleCoreRepository(sql)
 
     /**
      * Stores the episodes a title is known to have, keyed by season and number.
@@ -222,7 +225,7 @@ class EpisodeRepository(private val sql: KSqlClient) {
         val tmdbEpisodeIds = rows.mapNotNull { it.tmdbEpisode?.id }.distinct()
         if (tmdbEpisodeIds.isEmpty()) return emptyMap()
         val translations = sql.createQuery(TmdbEpisodeTranslation::class) {
-            where(table.episode.id valueIn tmdbEpisodeIds)
+            where(table.translationEpisode.tmdbId valueIn tmdbEpisodeIds)
             where(table.language eq language)
             select(table)
         }.execute().associateBy { it.episode.id }
@@ -243,14 +246,14 @@ class EpisodeRepository(private val sql: KSqlClient) {
         val tmdbTitleId = titles.titleEntity(titleId)?.tmdbTitle?.id ?: return emptyMap()
         val seasonNumbers = refs.map { it.season }.distinct()
         val seasons = sql.createQuery(TmdbSeason::class) {
-            where(table.tmdbTitle.id eq tmdbTitleId)
-            where(table.seasonNumber valueIn seasonNumbers)
+            where(table.tmdbTitle.tmdbId eq tmdbTitleId)
+            where(table.tmdbSeasonNumber valueIn seasonNumbers)
             select(table)
         }.execute().associateBy { it.seasonNumber }
         if (seasons.isEmpty()) return emptyMap()
         val seasonNumbersById = seasons.values.associate { it.id to it.seasonNumber }
         val episodes = sql.createQuery(TmdbEpisode::class) {
-            where(table.season.id valueIn seasons.values.map { it.id })
+            where(table.season.tmdbId valueIn seasons.values.map { it.id })
             select(table)
         }.execute()
         return episodes.mapNotNull { episode ->

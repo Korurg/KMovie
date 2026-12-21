@@ -4,8 +4,8 @@ import com.github.korurg.database.EpisodeRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.domain.TitleSaveRequest
-import com.github.korurg.database.domain.TitleTranslation
+import com.github.korurg.database.domain.application.TitleSaveRequest
+import com.github.korurg.database.domain.application.TitleTranslation
 import com.github.korurg.feature.episodes.EpisodeFileService
 import com.github.korurg.feature.episodes.SeriesBlockService
 import com.github.korurg.feature.episodes.TorrentEpisodeService

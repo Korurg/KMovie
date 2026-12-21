@@ -1,9 +1,9 @@
 package com.github.korurg.feature.playback
 
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.database.domain.WatchPositionUpdate
-import com.github.korurg.database.domain.WatchProgressRecord
-import com.github.korurg.database.domain.WatchStartRequest
+import com.github.korurg.database.domain.application.WatchPositionUpdate
+import com.github.korurg.database.domain.application.WatchProgressRecord
+import com.github.korurg.database.domain.application.WatchStartRequest
 import com.github.korurg.feature.playback.client.PlaybackHooks
 import com.github.korurg.feature.playback.domain.PlaybackEvent
 import com.github.korurg.feature.playback.domain.Playhead
