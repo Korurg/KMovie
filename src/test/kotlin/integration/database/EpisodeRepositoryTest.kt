@@ -2,11 +2,15 @@ package com.github.korurg.integration.database
 
 import com.github.korurg.database.domain.EpisodeFileMappingRequest
 import com.github.korurg.database.domain.EpisodeKey
+import com.github.korurg.database.domain.TmdbEpisodeSaveRequest
 import com.github.korurg.shared.episode.EpisodeNameParser
+import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.media.MediaType
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * Rows and file mappings: what [com.github.korurg.database.EpisodeRepository] and [EpisodeFileMapper] write and
@@ -53,5 +57,56 @@ class EpisodeRepositoryTest : EpisodeDatabaseFixture() {
         assertEquals(3, written, "a non-video file is not an episode")
         assertEquals(listOf(1, 2, 3), episodes.episodesOf(titleId).map { it.episodeNumber })
         assertEquals(files[1].path, assertNotNull(episodes.fileMapping(hash, "Show/S01E02.mkv")).filePath)
+    }
+
+    @Test
+    fun `an episode links to its TMDB episode and keeps its id`() {
+        val titleId = createSeries()
+        val tmdbTitle = assertNotNull(tmdbTitles.findTitle(MediaType.TV, 95396))
+        val first = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1))).single()
+
+        tmdbTitles.saveEpisodes(
+            tmdbTitle.id,
+            seasonNumber = 1,
+            episodes = listOf(
+                TmdbEpisodeSaveRequest(
+                    episodeNumber = 1,
+                    airDate = "2022-02-18",
+                    runtimeMinutes = 57,
+                    stillPath = "/e1.jpg",
+                    language = Language.RU,
+                    name = "Доброе утро, мисс Кобел",
+                ),
+            ),
+        )
+        val second = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1))).single()
+
+        assertEquals(first.id, second.id, "linking TMDB keeps the application episode")
+        val text = assertNotNull(episodes.texts(listOf(first.id), Language.RU)[first.id])
+        assertEquals("Доброе утро, мисс Кобел", text.name)
+        assertEquals("2022-02-18", text.airDate)
+        assertEquals(57, text.runtimeMinutes)
+        assertEquals("/e1.jpg", text.stillPath)
+    }
+
+    @Test
+    fun `refreshing TMDB episodes clears the link without losing the application episode`() {
+        val titleId = createSeries()
+        val tmdbTitle = assertNotNull(tmdbTitles.findTitle(MediaType.TV, 95396))
+        tmdbTitles.saveEpisodes(
+            tmdbTitle.id,
+            seasonNumber = 1,
+            episodes = listOf(TmdbEpisodeSaveRequest(episodeNumber = 1, language = Language.RU, name = "Серия 1")),
+        )
+        val episode = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1))).single()
+
+        tmdbTitles.saveEpisodes(
+            tmdbTitle.id,
+            seasonNumber = 1,
+            episodes = listOf(TmdbEpisodeSaveRequest(episodeNumber = 2, language = Language.RU, name = "Серия 2")),
+        )
+
+        assertEquals(episode.id, episodes.episodesOf(titleId).single().id)
+        assertTrue(episodes.texts(listOf(episode.id), Language.RU).isEmpty())
     }
 }

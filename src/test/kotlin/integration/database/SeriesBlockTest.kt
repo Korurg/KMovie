@@ -2,11 +2,13 @@ package com.github.korurg.integration.database
 
 import com.github.korurg.database.domain.EpisodeFileMappingRequest
 import com.github.korurg.database.domain.EpisodeKey
+import com.github.korurg.database.domain.TmdbEpisodeSaveRequest
 import com.github.korurg.database.domain.WatchPositionUpdate
 import com.github.korurg.feature.episodes.domain.TitleCard.ResumeFile
 import com.github.korurg.feature.tmdb.domain.TmdbSeason
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.media.MediaType
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -314,6 +316,42 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
         assertTrue(season.episodes.none { it.available }, "nothing is playable without a torrent")
         assertEquals(0, season.availableEpisodes)
         assertNull(block.continueWatching)
+    }
+
+    @Test
+    fun `a mapped episode takes its TMDB name and still`() = runBlocking {
+        val titleId = createSeries()
+        val tmdbTitle = assertNotNull(tmdbTitles.findTitle(MediaType.TV, 95396))
+        tmdbTitles.saveEpisodes(
+            tmdbTitle.id,
+            seasonNumber = 1,
+            episodes = listOf(
+                TmdbEpisodeSaveRequest(
+                    episodeNumber = 1,
+                    airDate = "2022-02-18",
+                    runtimeMinutes = 57,
+                    stillPath = "/e1.jpg",
+                    language = Language.RU,
+                    name = "Доброе утро, мисс Кобел",
+                ),
+            ),
+        )
+        val files = torrent("Show/S01E01.mkv")
+        service.mapFiles(titleId, hash, files)
+
+        val block = service.seriesBlock(
+            titleId = titleId,
+            catalog = listOf(TmdbSeason(1, "Сезон 1", 1, 2022, null)),
+            filesByHash = mapOf(hash to files),
+            language = Language.RU,
+        )
+
+        val episode = block.seasons.single().episodes.single()
+        assertEquals("Доброе утро, мисс Кобел", episode.name)
+        assertEquals("2022-02-18", episode.airDate)
+        assertEquals(57, episode.runtimeMinutes)
+        assertEquals("/e1.jpg", episode.stillPath)
+        assertTrue(episode.available)
     }
 
     @Test

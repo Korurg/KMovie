@@ -2,6 +2,7 @@ package com.github.korurg.integration.database
 
 import com.github.korurg.database.EpisodeRepository
 import com.github.korurg.database.TitleRepository
+import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.TitleSaveRequest
 import com.github.korurg.database.domain.TitleTranslation
@@ -47,6 +48,7 @@ open class EpisodeDatabaseFixture {
     )
 
     protected val titles: TitleRepository
+    protected val tmdbTitles: TmdbTitleRepository
     protected val episodes: EpisodeRepository
     protected val progress: WatchProgressRepository
     protected val service: TorrentEpisodeService
@@ -63,6 +65,7 @@ open class EpisodeDatabaseFixture {
             setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
         }
         titles = TitleRepository(sql)
+        tmdbTitles = TmdbTitleRepository(sql)
         episodes = EpisodeRepository(sql)
         progress = WatchProgressRepository(sql)
         service = TorrentEpisodeService(EpisodeFileService(episodes, progress), SeriesBlockService(episodes, progress))

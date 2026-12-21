@@ -1,0 +1,133 @@
+databaseChangeLog:
+  # Episodes of a TMDB title now point at the normalized TMDB episode. Existing
+  # episode names and descriptions are copied into the TMDB episode tables first; the
+  # legacy episode_translation table stays in place until the cleanup task.
+  - changeSet:
+      id: 2026-12-21-12-link-episode-to-tmdb
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: episode
+        - tableExists:
+            tableName: tmdb_episode
+        - not:
+            - columnExists:
+                tableName: episode
+                columnName: tmdb_episode_id
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE episode
+              ADD COLUMN tmdb_episode_id INTEGER REFERENCES tmdb_episode(id) ON DELETE SET NULL
+        - createIndex:
+            tableName: episode
+            indexName: ux_episode_tmdb_episode_id
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_episode_id
+        - sql:
+            sql: |
+              INSERT OR IGNORE INTO tmdb_season (tmdb_title_id, tmdb_season_id, season_number,
+                                                  episode_count, air_date, poster_path,
+                                                  created_at, updated_at)
+              SELECT t.tmdb_title_id,
+                     NULL,
+                     e.season_number,
+                     COUNT(DISTINCT e.episode_number),
+                     MIN(et.air_date),
+                     NULL,
+                     MIN(e.created_at),
+                     MAX(et.updated_at)
+              FROM episode e
+              JOIN title t ON t.id = e.title_id
+              JOIN episode_translation et ON et.episode_id = e.id
+              WHERE t.tmdb_title_id IS NOT NULL
+                AND e.episode_number IS NOT NULL
+              GROUP BY t.tmdb_title_id, e.season_number
+        - sql:
+            sql: |
+              INSERT OR IGNORE INTO tmdb_episode (season_id, tmdb_episode_id, episode_number,
+                                                   air_date, runtime_minutes, still_path,
+                                                   created_at, updated_at)
+              SELECT s.id,
+                     NULL,
+                     e.episode_number,
+                     (SELECT et.air_date
+                      FROM episode_translation et
+                      WHERE et.episode_id = e.id
+                      ORDER BY et.updated_at DESC, et.id DESC
+                      LIMIT 1),
+                     (SELECT et.runtime_minutes
+                      FROM episode_translation et
+                      WHERE et.episode_id = e.id
+                      ORDER BY et.updated_at DESC, et.id DESC
+                      LIMIT 1),
+                     (SELECT et.still_path
+                      FROM episode_translation et
+                      WHERE et.episode_id = e.id
+                      ORDER BY et.updated_at DESC, et.id DESC
+                      LIMIT 1),
+                     e.created_at,
+                     e.updated_at
+              FROM episode e
+              JOIN title t ON t.id = e.title_id
+              JOIN tmdb_season s
+                ON s.tmdb_title_id = t.tmdb_title_id
+               AND s.season_number = e.season_number
+              WHERE t.tmdb_title_id IS NOT NULL
+                AND e.episode_number IS NOT NULL
+                AND EXISTS (
+                  SELECT 1
+                  FROM episode_translation et
+                  WHERE et.episode_id = e.id
+                )
+        - sql:
+            sql: |
+              INSERT OR IGNORE INTO tmdb_episode_translation (episode_id, language, name,
+                                                               overview, updated_at)
+              SELECT te.id,
+                     et.language,
+                     et.name,
+                     et.overview,
+                     et.updated_at
+              FROM episode_translation et
+              JOIN episode e ON e.id = et.episode_id
+              JOIN title t ON t.id = e.title_id
+              JOIN tmdb_season s
+                ON s.tmdb_title_id = t.tmdb_title_id
+               AND s.season_number = e.season_number
+              JOIN tmdb_episode te
+                ON te.season_id = s.id
+               AND te.episode_number = e.episode_number
+              WHERE t.tmdb_title_id IS NOT NULL
+                AND e.episode_number IS NOT NULL
+        - sql:
+            sql: |
+              UPDATE episode
+              SET tmdb_episode_id = (
+                SELECT te.id
+                FROM title t
+                JOIN tmdb_season s
+                  ON s.tmdb_title_id = t.tmdb_title_id
+                 AND s.season_number = episode.season_number
+                JOIN tmdb_episode te
+                  ON te.season_id = s.id
+                 AND te.episode_number = episode.episode_number
+                WHERE t.id = episode.title_id
+                LIMIT 1
+              )
+              WHERE tmdb_episode_id IS NULL
+                AND episode_number IS NOT NULL
+                AND EXISTS (
+                  SELECT 1
+                  FROM title t
+                  JOIN tmdb_season s
+                    ON s.tmdb_title_id = t.tmdb_title_id
+                   AND s.season_number = episode.season_number
+                  JOIN tmdb_episode te
+                    ON te.season_id = s.id
+                   AND te.episode_number = episode.episode_number
+                  WHERE t.id = episode.title_id
+                )
