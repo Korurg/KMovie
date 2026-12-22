@@ -39,6 +39,7 @@ import com.github.korurg.feature.search.domain.SearchQueryRules
 import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.TmdbBadgeBackground
 import com.github.korurg.ui.theme.TmdbBadgeForeground
+import com.github.korurg.ui.widgets.AudioChoiceDialog
 
 /** Stateless home search block: the strip plus results of the available source. */
 @Composable
@@ -60,8 +61,8 @@ internal fun HomeSearchContent(state: SearchUiState, callbacks: HomeSearchCallba
         }
     }
     state.audioPicker?.let { picker ->
-        SearchAudioPickerDialog(
-            state = picker,
+        AudioChoiceDialog(
+            options = picker.options,
             onPick = callbacks.onAudioOptionPicked,
             onDismiss = callbacks.onAudioPickerDismissed,
             onRatingChange = callbacks.onAudioOptionRated,

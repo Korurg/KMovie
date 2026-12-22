@@ -17,7 +17,7 @@ sealed interface TorrentAddOutcome {
 
     /** Adding failed. */
     data class Failed(
-        /** Message key. */
-        val messageKey: String,
+        /** Failure reason. */
+        val reason: TorrentAddFailure,
     ) : TorrentAddOutcome
 }

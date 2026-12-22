@@ -2,10 +2,10 @@ package com.github.korurg.feature.tmdb
 
 import com.github.korurg.feature.tmdb.domain.TmdbCatalogUpdate
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
-import com.github.korurg.feature.tmdb.exception.TmdbApiException
-import com.github.korurg.feature.tmdb.exception.TmdbAuthException
-import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.TmdbApiException
+import com.github.korurg.shared.error.TmdbAuthException
+import com.github.korurg.shared.error.TmdbUnreachableException
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType

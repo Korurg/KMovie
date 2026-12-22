@@ -1,6 +1,7 @@
 package com.github.korurg.feature.playback.ui
 
 import com.github.korurg.feature.playback.VlcSettingsService
+import com.github.korurg.shared.i18n.MessageKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,8 +18,14 @@ class VlcSettingsStateHolder(private val service: VlcSettingsService, private va
 
     /** Saves a changed path and clears the previous detection message. */
     fun onPathChanged(path: String) {
-        service.saveExecutablePath(path)
-        _state.update { it.copy(path = path, messageKey = null, messageDetail = null) }
+        val result = service.saveExecutablePath(path)
+        _state.update {
+            it.copy(
+                path = path,
+                messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null,
+                messageDetail = result.exceptionOrNull()?.message,
+            )
+        }
     }
 
     /** Probes the platform for a VLC executable and saves it when found. */
@@ -29,10 +36,21 @@ class VlcSettingsStateHolder(private val service: VlcSettingsService, private va
             try {
                 val found = service.detect()
                 if (found != null) {
-                    service.saveExecutablePath(found)
-                    _state.update { it.copy(path = found, messageKey = "vlcPathDetected") }
+                    val saved = service.saveExecutablePath(found)
+                    if (saved.isSuccess) {
+                        _state.update {
+                            it.copy(path = found, messageKey = MessageKey.VLC_PATH_DETECTED, messageDetail = null)
+                        }
+                    } else {
+                        _state.update {
+                            it.copy(
+                                messageKey = MessageKey.CONFIG_SAVE_FAILED,
+                                messageDetail = saved.exceptionOrNull()?.message,
+                            )
+                        }
+                    }
                 } else {
-                    _state.update { it.copy(messageKey = "vlcPathNotFound") }
+                    _state.update { it.copy(messageKey = MessageKey.VLC_PATH_NOT_FOUND, messageDetail = null) }
                 }
             } finally {
                 _state.update { it.copy(detecting = false) }

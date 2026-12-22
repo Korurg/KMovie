@@ -5,7 +5,6 @@ import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.di.titleWiringModule
 import com.github.korurg.feature.title.TitleService
-import com.github.korurg.feature.title.TitleStatusService
 import com.github.korurg.feature.title.TmdbTitleMatcherService
 import com.github.korurg.feature.title.ui.TitleStateHolder
 import org.koin.dsl.module
@@ -24,12 +23,11 @@ fun titleModule() = module {
         TitleService(
             titles = get(),
             links = get(),
-            releases = get(),
+            playbackHistory = get(),
             matcher = get(),
             language = { get<ConfigurationService>().appConfig.generalConfig.language },
         )
     }
-    single { TitleStatusService(get()) }
     // Hoisted above the screen switcher, so the card survives navigation.
-    single { TitleStateHolder(get(), get(), get()) }
+    single { TitleStateHolder(get(), get()) }
 }

@@ -42,11 +42,12 @@ class UpdatesSettingsStateHolder(
 
     /** Saves the startup check preference for later launches. */
     fun onCheckOnStartupChanged(enabled: Boolean) {
-        val config = configurationService.appConfig
-        configurationService.save(
-            appConfig = config.copy(updateConfig = config.updateConfig.copy(checkOnStartup = enabled)),
-        )
-        _state.update { it.copy(checkOnStartup = enabled) }
+        val result = configurationService.updateSection { current ->
+            current.copy(updateConfig = current.updateConfig.copy(checkOnStartup = enabled))
+        }
+        if (result.isSuccess) {
+            _state.update { it.copy(checkOnStartup = enabled) }
+        }
     }
 
     private fun initialState(): UpdatesSettingsUiState {

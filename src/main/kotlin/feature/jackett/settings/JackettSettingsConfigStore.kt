@@ -15,13 +15,10 @@ internal class JackettSettingsConfigStore(private val configurationService: Conf
         )
     }
 
-    fun persist(next: List<JackettConnectionUi>) {
-        val current = configurationService.appConfig
-        configurationService.save(
-            appConfig = current.copy(
-                jackettConfig = current.jackettConfig.normalized().copy(
-                    connections = next.map { it.toConfig() },
-                ),
+    fun persist(next: List<JackettConnectionUi>): Result<Unit> = configurationService.updateSection { current ->
+        current.copy(
+            jackettConfig = current.jackettConfig.normalized().copy(
+                connections = next.map { it.toConfig() },
             ),
         )
     }

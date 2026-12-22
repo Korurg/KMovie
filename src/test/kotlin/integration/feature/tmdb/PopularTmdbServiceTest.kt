@@ -3,6 +3,8 @@ package com.github.korurg.integration.feature.tmdb
 import com.github.korurg.database.TmdbPopularRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.domain.tmdb.POPULAR_TTL_MILLIS
+import com.github.korurg.database.domain.tmdb.TmdbTitleSaveRequest
+import com.github.korurg.database.domain.tmdb.TmdbTitleTranslation
 import com.github.korurg.database.entity.tmdb.TmdbPopular
 import com.github.korurg.database.entity.tmdb.fetchedAt
 import com.github.korurg.database.entity.tmdb.id
@@ -37,6 +39,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -96,7 +99,6 @@ class PopularTmdbServiceTest {
             failure?.let { throw it }
             responder(media, language, fetches)
         },
-        titleRepository = titleRepository,
         popularRepository = popularRepository,
     )
 
@@ -272,12 +274,42 @@ class PopularTmdbServiceTest {
         ageFirstRow(MediaType.MOVIE, Language.EN, System.currentTimeMillis() - POPULAR_TTL_MILLIS - 1)
         val cancelling = PopularTmdbService(
             fetchPopular = { _, _ -> throw CancellationException("cancelled") },
-            titleRepository = titleRepository,
             popularRepository = popularRepository,
         )
 
         assertFailsWith<CancellationException> {
             runBlocking { cancelling.popular(MediaType.MOVIE, Language.EN) }
         }
+    }
+
+    @Test
+    fun `savePopular rolls back titles and rows when the popular insert fails`() {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    "CREATE TRIGGER fail_popular BEFORE INSERT ON tmdb_popular " +
+                        "BEGIN SELECT RAISE(ABORT, 'popular write failed'); END",
+                )
+            }
+        }
+        val tmdbId = 777002L
+
+        assertFailsWith<Exception> {
+            popularRepository.savePopular(
+                media = MediaType.MOVIE,
+                language = Language.EN,
+                requests = listOf(
+                    TmdbTitleSaveRequest(
+                        mediaType = MediaType.MOVIE,
+                        tmdbId = tmdbId,
+                        translation = TmdbTitleTranslation(Language.EN, "Broken popular"),
+                    ),
+                ),
+                now = 1_000,
+            )
+        }
+
+        assertTrue(popularRepository.rows(MediaType.MOVIE, Language.EN).isEmpty())
+        assertNull(titleRepository.findTitle(MediaType.MOVIE, tmdbId))
     }
 }

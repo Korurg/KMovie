@@ -1,5 +1,6 @@
 package com.github.korurg.feature.torrents.session
 
+import com.github.korurg.feature.torrents.domain.TorrentAddFailure
 import com.github.korurg.feature.torrents.domain.TorrentAddOutcome
 import com.github.korurg.feature.torrents.domain.TorrentFilter
 import com.github.korurg.feature.torrents.domain.TorrentsError
@@ -48,7 +49,16 @@ internal fun TorrentsError.toMessageKey(): MessageKey = when (this) {
 /** Maps an add-torrent outcome to its notice. */
 internal fun TorrentAddOutcome?.toNotice(): MessageKey? = when (this) {
     is TorrentAddOutcome.Ready -> MessageKey.TORRENT_ADDED
+
     TorrentAddOutcome.NoVideo -> MessageKey.TORRENT_ADDED_NO_VIDEO
-    is TorrentAddOutcome.Failed -> MessageKey.of(messageKey) ?: MessageKey.TORRENT_ADD_FAILED
+
+    is TorrentAddOutcome.Failed -> when (reason) {
+        TorrentAddFailure.NO_LINK -> MessageKey.TORRENT_NO_LINK
+        TorrentAddFailure.IN_PROGRESS -> MessageKey.TORRENT_ADD_IN_PROGRESS
+        TorrentAddFailure.SERVER_UNAVAILABLE -> MessageKey.TORRSERVER_UNAVAILABLE
+        TorrentAddFailure.REQUEST_REJECTED -> MessageKey.TORRENT_ADD_FAILED
+        TorrentAddFailure.UNEXPECTED -> MessageKey.TORRENT_ADD_FAILED
+    }
+
     null -> MessageKey.TORRENT_ADD_FAILED
 }

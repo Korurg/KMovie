@@ -1,59 +1,136 @@
 package com.github.korurg.feature.collection
 
-import com.github.korurg.feature.collection.domain.CollectionItem
+import com.github.korurg.database.domain.application.TitleStatusRecord
+import com.github.korurg.feature.collection.catalog.CollectionCatalogService
 import com.github.korurg.feature.collection.domain.CollectionPage
+import com.github.korurg.feature.collection.domain.CollectionPlayOutcome
+import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.collection.domain.CollectionQuery
-import com.github.korurg.feature.collection.domain.CollectionSection
-import com.github.korurg.feature.collection.domain.comparator
-import com.github.korurg.feature.collection.domain.matches
+import com.github.korurg.feature.collection.domain.CollectionStatusRules
+import com.github.korurg.feature.collection.domain.TitleStatusState
+import com.github.korurg.feature.collection.mapper.collectionItems
+import com.github.korurg.feature.collection.mapper.collectionPage
+import com.github.korurg.feature.collection.mapper.collectionPlaybackRequest
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.status.TitleStatus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 private val logger = KotlinLogging.logger {}
 
 /**
- * Reads the collection screen from the local database.
+ * The collection module: the screen scenario and title status transitions behind one interface.
  *
- * History ownership, status backfill and item assembly live in their own services;
- * this facade runs the scenario and selects the requested section slice. Reading needs
- * no network; a database failure yields `null` after logging once at this boundary.
+ * Page reads take one catalog snapshot, initialize missing legacy statuses and build items
+ * from that same data. Playback and history deletion resolve only the requested title's
+ * history. Initial statuses and playback settlement share one signal builder and one ended
+ * series classification.
  */
-internal class CollectionService(
-    private val historyService: CollectionHistoryService,
-    private val backfillService: CollectionBackfillService,
-    private val itemService: CollectionItemService,
+class CollectionService internal constructor(
+    private val catalog: CollectionCatalogService,
+    private val playbackPort: CollectionPlaybackPort,
+    language: () -> Language,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    private val languageProvider: () -> Language = language
+
+    /** Whether TorrServer is running and collection playback can start now. */
+    internal val playbackAvailable: StateFlow<Boolean> get() = playbackPort.available
 
     /** Loads one section slice; `null` when the database read or status backfill failed. */
-    suspend fun load(query: CollectionQuery): CollectionPage? = withContext(ioDispatcher) {
-        runCatchingCancellable { readPage(query) }
+    internal suspend fun load(query: CollectionQuery): CollectionPage? = withContext(ioDispatcher) {
+        runCatchingCancellable {
+            val snapshot = catalog.snapshot()
+            collectionPage(query, collectionItems(snapshot, languageProvider()))
+        }
             .onFailure { logger.error(it) { "collection: cannot load collection" } }
             .getOrNull()
     }
 
-    private suspend fun readPage(query: CollectionQuery): CollectionPage {
-        val history = historyService.loadByTitle()
-        val statuses = backfillService.initialize(history)
-        val items = itemService.load(history, statuses)
-        return pageOf(query, items)
+    /**
+     * Plays the latest watched file of [titleId].
+     *
+     * [restartFromBeginning] starts the file from zero instead of its saved position.
+     * The outcome is [CollectionPlayOutcome.STARTED] once the request is handed to the player.
+     */
+    internal suspend fun play(titleId: Long, restartFromBeginning: Boolean = false): CollectionPlayOutcome =
+        withContext(ioDispatcher) {
+            if (!playbackPort.available.value) {
+                logger.warn { "collection: cannot play title $titleId: TorrServer is unavailable" }
+                return@withContext CollectionPlayOutcome.UNAVAILABLE
+            }
+            val lookup = runCatchingCancellable { catalog.latestHistory(titleId) }
+                .onFailure { logger.error(it) { "collection: cannot read history of title $titleId for playback" } }
+            if (lookup.isFailure) return@withContext CollectionPlayOutcome.FAILED
+            val latest = lookup.getOrNull() ?: run {
+                logger.warn { "collection: cannot play title $titleId: history is empty" }
+                return@withContext CollectionPlayOutcome.NO_HISTORY
+            }
+            runCatching {
+                playbackPort.play(collectionPlaybackRequest(titleId, latest, restartFromBeginning))
+                CollectionPlayOutcome.STARTED
+            }.onFailure {
+                logger.error(it) { "collection: cannot start playback of title $titleId" }
+            }.getOrDefault(CollectionPlayOutcome.FAILED)
+        }
+
+    /** Deletes watch progress of [titleId], keeping its status and favourite mark. */
+    internal suspend fun deleteHistory(titleId: Long): Result<Unit> = withContext(ioDispatcher) {
+        runCatchingCancellable { catalog.deleteHistory(titleId) }
+            .map { }
+            .onFailure { logger.error(it) { "collection: cannot delete history of title $titleId" } }
     }
 
-    private fun pageOf(query: CollectionQuery, items: List<CollectionItem>): CollectionPage {
-        val counts = CollectionSection.entries.associateWith { section ->
-            items.count { section.contains(it) }
-        }
-        val matching = items.filter { query.matches(it) }.sortedWith(query.comparator())
-        val offset = query.offset.coerceAtLeast(0)
-        val slice = matching.drop(offset).take(query.limit.coerceAtLeast(0))
-        return CollectionPage(
-            items = slice,
-            total = matching.size,
-            counts = counts,
-            hasMore = offset + slice.size < matching.size,
-        )
+    /** Current status and favourite mark of [titleId]; empty when nothing is stored. */
+    suspend fun stateOf(titleId: Long): TitleStatusState = withContext(ioDispatcher) {
+        runCatchingCancellable { catalog.statusOf(titleId)?.toState() ?: TitleStatusState() }
+            .onFailure { logger.error(it) { "collection: cannot read status of title $titleId" } }
+            .getOrDefault(TitleStatusState())
     }
+
+    /** Sets [status] of [titleId], keeping its favourite mark; `null` when the write failed. */
+    suspend fun setStatus(titleId: Long, status: TitleStatus): TitleStatusState? = withContext(ioDispatcher) {
+        runCatchingCancellable { catalog.setStatus(titleId, status).toState() }
+            .onFailure { logger.error(it) { "collection: cannot save status of title $titleId" } }
+            .getOrNull()
+    }
+
+    /** Sets or clears the favourite mark of [titleId], keeping its status; `null` when the write failed. */
+    suspend fun setFavorite(titleId: Long, favorite: Boolean): TitleStatusState? = withContext(ioDispatcher) {
+        runCatchingCancellable { catalog.setFavorite(titleId, favorite)?.toState() ?: TitleStatusState() }
+            .onFailure { logger.error(it) { "collection: cannot save favorite of title $titleId" } }
+            .getOrNull()
+    }
+
+    /** Moves [titleId] to [TitleStatus.WATCHING] when a playback session starts. */
+    suspend fun onPlaybackStarted(titleId: Long) {
+        withContext(ioDispatcher) {
+            runCatchingCancellable { catalog.setStatus(titleId, TitleStatus.WATCHING) }
+                .onFailure { logger.error(it) { "collection: cannot mark title $titleId as watching" } }
+        }
+    }
+
+    /** Settles the status of [titleId] when a playback file finishes. */
+    suspend fun onPlaybackFinished(titleId: Long) {
+        withContext(ioDispatcher) {
+            runCatchingCancellable { settleAfterPlayback(titleId) }
+                .onFailure { logger.error(it) { "collection: cannot settle status of title $titleId after playback" } }
+        }
+    }
+
+    private fun settleAfterPlayback(titleId: Long) {
+        val title = catalog.titleById(titleId) ?: run {
+            logger.warn { "collection: title $titleId is not stored, finish status is not updated" }
+            return
+        }
+        val next = CollectionStatusRules.statusOf(catalog.settleSignal(titleId, title))
+            ?: TitleStatus.WATCHING
+        catalog.setStatus(titleId, next)
+    }
+
+    private fun TitleStatusRecord.toState(): TitleStatusState = TitleStatusState(status = status, favorite = favorite)
 }

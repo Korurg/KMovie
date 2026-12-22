@@ -102,7 +102,14 @@ internal class TmdbTitleCoreRepository(private val sql: KSqlClient) {
         return saved.toRecord()
     }
 
-    fun translation(titleId: Long, language: Language): TmdbTitleTranslation? = translationEntity(titleId, language)
+    fun translation(titleId: Long, language: Language): TmdbTitleTranslation? {
+        val rows = sql.createQuery(TmdbTitleTranslation::class) {
+            where(table.tmdbTitle.id eq titleId)
+            where(table.language valueIn listOf(language, Language.FALLBACK).distinct())
+            select(table)
+        }.execute()
+        return pickTranslation(rows.associateBy { it.language }, language)
+    }
 
     fun translations(titleId: Long): List<TmdbTitleTranslation> = sql.createQuery(TmdbTitleTranslation::class) {
         where(table.tmdbTitle.id eq titleId)
@@ -161,7 +168,7 @@ internal class TmdbTitleCoreRepository(private val sql: KSqlClient) {
             val byLanguage = names[genre.id].orEmpty()
             TmdbTitleGenreRecord(
                 genreId = genre.genreId,
-                name = byLanguage[language] ?: byLanguage[Language.FALLBACK],
+                name = pickTranslation(byLanguage, language),
             )
         }.distinctBy { it.genreId }.sortedBy { it.genreId }
     }

@@ -58,15 +58,16 @@ class TmdbSettingsStateHolder(private val service: TmdbSettingsService, private 
     /** Switches the integration and checks it right away when enabled. */
     fun onEnabledChanged(value: Boolean) {
         _state.update { it.copy(enabled = value) }
-        service.updateEnabled(value)
-        if (value) check()
+        val result = service.updateEnabled(value)
+        recordSave(result)
+        if (result.isSuccess && value) check()
     }
 
     /** Saves the typed API key immediately. */
     fun onApiKeyChanged(value: String) {
         val trimmed = value.trim()
         _state.update { it.copy(apiKey = trimmed) }
-        service.updateApiKey(trimmed)
+        recordSave(service.updateApiKey(trimmed))
     }
 
     /** Saves the cache limit while it stays valid. */
@@ -75,7 +76,9 @@ class TmdbSettingsStateHolder(private val service: TmdbSettingsService, private 
         val bytes = TmdbPosterCacheLimits.parseMib(text)
         val valid = bytes != null && TmdbPosterCacheLimits.isValid(bytes)
         _state.update { it.copy(cacheLimit = text, limitValid = valid) }
-        if (bytes != null && TmdbPosterCacheLimits.isValid(bytes)) service.updateCacheLimit(bytes)
+        if (bytes != null && TmdbPosterCacheLimits.isValid(bytes)) {
+            recordSave(service.updateCacheLimit(bytes))
+        }
     }
 
     /** Checks the connection and reloads the genres when the key works. */
@@ -147,6 +150,22 @@ class TmdbSettingsStateHolder(private val service: TmdbSettingsService, private 
                         messageKey = MessageKey.TMDB_POSTER_CACHE_CLEARED,
                         messageIsError = false,
                     )
+                }
+            }
+        }
+    }
+
+    private fun recordSave(result: Result<Unit>) {
+        if (result.isFailure) {
+            _state.update {
+                it.copy(messageKey = MessageKey.CONFIG_SAVE_FAILED, messageIsError = true)
+            }
+        } else {
+            _state.update { current ->
+                if (current.messageKey == MessageKey.CONFIG_SAVE_FAILED) {
+                    current.copy(messageKey = null, messageIsError = false)
+                } else {
+                    current
                 }
             }
         }

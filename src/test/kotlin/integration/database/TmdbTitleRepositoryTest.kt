@@ -13,6 +13,7 @@ import com.github.korurg.database.domain.tmdb.TmdbSpokenLanguageRecord
 import com.github.korurg.database.domain.tmdb.TmdbTitleRelations
 import com.github.korurg.database.domain.tmdb.TmdbTitleSaveRequest
 import com.github.korurg.database.domain.tmdb.TmdbTitleTranslation
+import com.github.korurg.database.translations
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.zaxxer.hikari.HikariConfig
@@ -31,6 +32,7 @@ import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -335,5 +337,34 @@ class TmdbTitleRepositoryTest {
         assertEquals(listOf(1), remaining.map { it.episodeNumber })
         assertEquals(11, remaining.single().tmdbEpisodeId)
         assertTrue(repository.episodes(saved.id, 99, Language.RU).isEmpty())
+    }
+
+    @Test
+    fun `saveGraph rolls back the whole graph when a later write fails`() {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute(
+                    "CREATE TRIGGER fail_season BEFORE INSERT ON tmdb_season " +
+                        "BEGIN SELECT RAISE(ABORT, 'season write failed'); END",
+                )
+            }
+        }
+        val tmdbId = 777001L
+
+        assertFailsWith<Exception> {
+            repository.saveGraph(
+                request = TmdbTitleSaveRequest(
+                    mediaType = MediaType.MOVIE,
+                    tmdbId = tmdbId,
+                    translation = TmdbTitleTranslation(Language.RU, "Сломанный граф"),
+                ),
+                relations = TmdbTitleRelations(),
+                seasons = listOf(TmdbSeasonSaveRequest(seasonNumber = 1, language = Language.RU, name = "Сезон 1")),
+                genres = listOf(GenreRow(28, "Боевик", MediaType.MOVIE)),
+                now = 1_000,
+            )
+        }
+
+        assertNull(repository.findTitle(MediaType.MOVIE, tmdbId))
     }
 }

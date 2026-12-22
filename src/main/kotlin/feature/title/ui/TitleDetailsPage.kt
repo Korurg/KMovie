@@ -34,11 +34,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleFact
-import com.github.korurg.feature.title.domain.TitleRelease
-import com.github.korurg.feature.title.domain.TitleReleaseEvaluation
 import com.github.korurg.feature.title.domain.TitleReleaseResponse
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.format.formatSize
+import com.github.korurg.shared.ranking.ReleaseEvaluation
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.CardColor
 
@@ -180,10 +180,10 @@ internal fun ReleaseFiltersRow(
 
 /** One release: its name on a full-width line, size and peers on the right. */
 internal fun pickBestRelease(
-    items: List<TitleRelease>,
+    items: List<SearchResult>,
     bestKey: String?,
-    evaluations: Map<String, TitleReleaseEvaluation>,
-): TitleRelease? {
+    evaluations: Map<String, ReleaseEvaluation>,
+): SearchResult? {
     if (items.isEmpty()) return null
     bestKey?.let { key -> items.firstOrNull { it.key == key }?.let { return it } }
     val scored = items.filter { it.key in evaluations }
@@ -195,10 +195,10 @@ internal fun pickBestRelease(
 
 @Composable
 internal fun ReleaseRow(
-    result: TitleRelease,
+    result: SearchResult,
     adding: Boolean,
     onWatch: () -> Unit,
-    evaluation: TitleReleaseEvaluation? = null,
+    evaluation: ReleaseEvaluation? = null,
     isBest: Boolean = false,
 ) {
     Surface(

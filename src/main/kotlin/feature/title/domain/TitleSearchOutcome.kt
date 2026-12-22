@@ -1,5 +1,7 @@
 package com.github.korurg.feature.title.domain
 
+import com.github.korurg.shared.ranking.ReleaseEvaluation
+
 /** Outcome of a release search. */
 sealed interface TitleSearchOutcome {
     /** Results were found and ranked. */
@@ -9,7 +11,7 @@ sealed interface TitleSearchOutcome {
         /** Season the search was made for. */
         val responseSeason: Int?,
         /** Evaluations keyed by release key. */
-        val evaluations: Map<String, TitleReleaseEvaluation>,
+        val evaluations: Map<String, ReleaseEvaluation>,
         /** Best key. */
         val bestKey: String?,
     ) : TitleSearchOutcome

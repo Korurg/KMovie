@@ -4,11 +4,11 @@ import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.database.domain.application.AudioStudioRecord
 import com.github.korurg.database.domain.application.DEFAULT_AUDIO_STUDIO_RATING
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.audio.isGenericAudioName
 import com.github.korurg.shared.audio.namesMatch
 import com.github.korurg.shared.audio.normalizeAudioName
+import com.github.korurg.shared.release.SearchResult
 import io.github.oshai.kotlinlogging.KotlinLogging
 
 private val logger = KotlinLogging.logger {}

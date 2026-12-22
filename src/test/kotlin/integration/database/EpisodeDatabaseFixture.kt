@@ -2,6 +2,7 @@ package com.github.korurg.integration.database
 
 import com.github.korurg.database.CollectionRepository
 import com.github.korurg.database.EpisodeRepository
+import com.github.korurg.database.PlaybackHistoryRepository
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
@@ -59,6 +60,7 @@ open class EpisodeDatabaseFixture {
     protected val links: TitleLinksRepository
     protected val releases: ReleaseTorrentRepository
     protected val statuses: TitleStatusRepository
+    protected val playbackHistory: PlaybackHistoryRepository
     protected val service: TorrentEpisodeService
 
     init {
@@ -80,6 +82,7 @@ open class EpisodeDatabaseFixture {
         links = TitleLinksRepository(sql)
         releases = ReleaseTorrentRepository(sql)
         statuses = TitleStatusRepository(sql)
+        playbackHistory = PlaybackHistoryRepository(sql)
         service = TorrentEpisodeService(EpisodeFileService(episodes, progress), SeriesBlockService(episodes, progress))
     }
 

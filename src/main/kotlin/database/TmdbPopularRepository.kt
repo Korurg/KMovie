@@ -1,6 +1,7 @@
 package com.github.korurg.database
 
 import com.github.korurg.database.domain.tmdb.TmdbPopularRecord
+import com.github.korurg.database.domain.tmdb.TmdbTitleSaveRequest
 import com.github.korurg.database.entity.tmdb.TmdbGenre
 import com.github.korurg.database.entity.tmdb.TmdbPopular
 import com.github.korurg.database.entity.tmdb.TmdbTitle
@@ -28,6 +29,7 @@ import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
  * stay in `tmdb_title`, and other languages or the other media type are untouched.
  */
 class TmdbPopularRepository(private val sql: KSqlClient) {
+    private val titles = TmdbTitleCoreRepository(sql)
 
     /** Rows of the list in [language] for [media], ordered by [TmdbPopular.position]. */
     fun rows(media: MediaType, language: Language): List<TmdbPopularRecord> {
@@ -62,22 +64,40 @@ class TmdbPopularRepository(private val sql: KSqlClient) {
 
     /** Replaces the rows of [media] in [language] with [titleIds], keeping their order. */
     fun replace(media: MediaType, language: Language, titleIds: List<Long>, fetchedAt: Long) {
+        sql.transaction { replaceInTransaction(media, language, titleIds, fetchedAt) }
+    }
+
+    internal fun replaceInTransaction(media: MediaType, language: Language, titleIds: List<Long>, fetchedAt: Long) {
+        sql.createDelete(TmdbPopular::class) {
+            where(table.media eq media)
+            where(table.language eq language)
+        }.execute()
+        titleIds.distinct().forEachIndexed { index, titleId ->
+            sql.save(
+                TmdbPopular {
+                    tmdbTitle { id = titleId }
+                    this.media = media
+                    this.language = language
+                    position = index
+                    this.fetchedAt = fetchedAt
+                },
+            )
+        }
+    }
+
+    /**
+     * Saves the popular list of [media] and [language] in one transaction: every summary
+     * title is upserted and the list rows are replaced together.
+     */
+    fun savePopular(
+        media: MediaType,
+        language: Language,
+        requests: List<TmdbTitleSaveRequest>,
+        now: Long = System.currentTimeMillis(),
+    ) {
         sql.transaction {
-            sql.createDelete(TmdbPopular::class) {
-                where(table.media eq media)
-                where(table.language eq language)
-            }.execute()
-            titleIds.distinct().forEachIndexed { index, titleId ->
-                sql.save(
-                    TmdbPopular {
-                        tmdbTitle { id = titleId }
-                        this.media = media
-                        this.language = language
-                        position = index
-                        this.fetchedAt = fetchedAt
-                    },
-                )
-            }
+            val saved = requests.map { request -> titles.saveTitle(request, now) }
+            replaceInTransaction(media, language, saved.map { it.id }, now)
         }
     }
 
@@ -97,7 +117,7 @@ class TmdbPopularRepository(private val sql: KSqlClient) {
         }.execute()
         return rows.groupBy { it.tmdbTitle.id }.mapNotNull { (titleId, translations) ->
             val byLanguage = translations.associateBy { it.language }
-            val text = byLanguage[language] ?: byLanguage[Language.FALLBACK] ?: return@mapNotNull null
+            val text = pickTranslation(byLanguage, language) ?: return@mapNotNull null
             titleId to text
         }.toMap()
     }

@@ -7,15 +7,17 @@ import com.github.korurg.feature.torrserver.client.TorrServerClient
 import com.github.korurg.feature.torrserver.domain.StorageInfo
 import com.github.korurg.feature.torrserver.domain.TorrServerContainer
 import com.github.korurg.feature.torrserver.domain.TorrServerState
+import com.github.korurg.feature.torrserver.domain.TorrServerTorrentsPort
 import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.feature.torrserver.domain.desiredServerSettings
-import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
-import com.github.korurg.feature.torrserver.mapper.toSnapshot
-import com.github.korurg.feature.torrserver.settings.toApiSettings
 import com.github.korurg.feature.torrserver.settings.toSettingsData
 import com.github.korurg.feature.torrserver.storage.directorySize
 import com.github.korurg.feature.torrserver.storage.nearestExisting
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.DockerCommandException
+import com.github.korurg.shared.error.DockerUnavailableException
+import com.github.korurg.shared.error.TorrServerUnavailableException
+import com.github.korurg.shared.error.findCause
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -49,7 +51,7 @@ class TorrServerService(
     internal val configuration: ConfigurationService,
     internal val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) {
+) : TorrServerTorrentsPort by client {
     private val stateFlow = MutableStateFlow<TorrServerState>(TorrServerState.Idle)
 
     /** Current state. */
@@ -121,19 +123,10 @@ class TorrServerService(
     suspend fun applyLiveSettings(): Result<Unit> = withContext(ioDispatcher) {
         runCatchingCancellable {
             if (!client.isAvailable()) throw TorrServerUnavailableException(baseUrl)
-            val desired = desiredServerSettings(config.toSettingsData()).toApiSettings()
-            if (client.settings().differsFrom(desired)) client.applySettings(desired)
+            val desired = desiredServerSettings(config.toSettingsData())
+            client.applySettings(desired)
         }
     }
-
-    /** All torrents known to the server. */
-    suspend fun list(): List<TorrentSnapshot> = client.list().map { it.toSnapshot() }
-
-    /** Deletes the torrent from the server library and its disk cache. */
-    suspend fun remove(hash: String) = client.remove(hash)
-
-    /** Unloads the torrent from memory, keeping it in the library and on disk. */
-    suspend fun drop(hash: String) = client.drop(hash)
 
     /**
      * Disk usage and limits. Cache size comes from server reports
@@ -164,15 +157,12 @@ class TorrServerService(
 
 private fun logStartupFailure(error: Throwable) {
     if (
-        error is TorrServerUnavailableException ||
-        error.hasTypeNamed("DockerUnavailableException") ||
-        error.hasTypeNamed("DockerCommandException")
+        error.findCause<TorrServerUnavailableException>() != null ||
+        error.findCause<DockerUnavailableException>() != null ||
+        error.findCause<DockerCommandException>() != null
     ) {
         logger.warn(error) { "torrserver: startup failed" }
     } else {
         logger.error(error) { "torrserver: startup failed" }
     }
 }
-
-private fun Throwable.hasTypeNamed(name: String): Boolean =
-    generateSequence(this) { it.cause }.any { it.javaClass.simpleName == name }

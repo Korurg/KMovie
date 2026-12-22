@@ -2,7 +2,6 @@ package com.github.korurg.feature.jackett.docker
 
 import com.github.korurg.configuration.model.DockerJackettConnection
 import com.github.korurg.configuration.model.FlareSolverrMode
-import com.github.korurg.feature.docker.DockerNetworkService
 import com.github.korurg.feature.docker.DockerService
 import com.github.korurg.feature.docker.domain.ContainerSnapshot
 import com.github.korurg.feature.jackett.client.ProxyHttpProbe
@@ -215,8 +214,8 @@ internal class JackettDockerContainerService(
             throw JackettDockerException(error.message ?: "docker operation failed", error)
         }
 
-    private suspend fun <T> networkCall(block: suspend DockerNetworkService.() -> T): T =
-        runCatchingCancellable { dependencies.network.block() }.getOrElse { error ->
+    private suspend fun <T> networkCall(block: suspend DockerService.() -> T): T =
+        runCatchingCancellable { dependencies.docker.block() }.getOrElse { error ->
             if (error is JackettDockerException) throw error
             throw JackettDockerException(error.message ?: "docker operation failed", error)
         }

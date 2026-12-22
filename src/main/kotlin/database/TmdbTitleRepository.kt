@@ -1,5 +1,6 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.tmdb.GenreRow
 import com.github.korurg.database.domain.tmdb.TmdbEpisodeRecord
 import com.github.korurg.database.domain.tmdb.TmdbEpisodeSaveRequest
 import com.github.korurg.database.domain.tmdb.TmdbSeasonRecord
@@ -16,11 +17,12 @@ import org.babyfish.jimmer.sql.kt.KSqlClient
 
 /** TMDB title, its localized text and genre links. */
 class TmdbTitleRepository(private val sql: KSqlClient) {
-    private val store = TmdbTitleCoreRepository(sql)
     private val credits = TmdbTitleCreditsRepository(sql)
     private val references = TmdbTitleReferencesRepository(sql)
     private val seasonStore = TmdbTitleSeasonRepository(sql)
     private val episodeStore = TmdbTitleEpisodeRepository(sql)
+    private val genreStore = GenreRepository(sql)
+    internal val store = TmdbTitleCoreRepository(sql)
 
     /**
      * Creates or updates the title by `(media_type, tmdb_id)`, saves one language of
@@ -37,11 +39,6 @@ class TmdbTitleRepository(private val sql: KSqlClient) {
     /** One language's text, falling back to [Language.FALLBACK] when the language is missing. */
     fun translation(titleId: Long, language: Language): TmdbTitleTranslationRecord? =
         store.translation(titleId, language)?.toRecord()
-            ?: store.translation(titleId, Language.FALLBACK)?.toRecord()
-
-    /** Every stored language of the title's text. */
-    fun translations(titleId: Long): Map<Language, TmdbTitleTranslationRecord> =
-        store.translations(titleId).associateBy({ it.language }, { it.toRecord() })
 
     /** Genre links of the title, ordered by TMDB genre id, with localized names when known. */
     fun genres(titleId: Long, language: Language): List<TmdbTitleGenreRecord> = store.genres(titleId, language)
@@ -90,4 +87,33 @@ class TmdbTitleRepository(private val sql: KSqlClient) {
     /** Episodes of one season ordered by episode number, with text in [language] or fallback. */
     fun episodes(titleId: Long, seasonNumber: Int, language: Language): List<TmdbEpisodeRecord> =
         episodeStore.episodes(titleId, seasonNumber, language)
+
+    /**
+     * Saves the whole TMDB title graph in one transaction: title and translation, genres,
+     * credits, references and seasons. A failure leaves no partially written graph.
+     */
+    fun saveGraph(
+        request: TmdbTitleSaveRequest,
+        relations: TmdbTitleRelations,
+        seasons: List<TmdbSeasonSaveRequest>,
+        genres: List<GenreRow>,
+        now: Long = System.currentTimeMillis(),
+    ): TmdbTitleRecord = sql.transaction {
+        val saved = store.saveTitle(request, now)
+        genreStore.saveGenreNamesInTransaction(request.translation.language, genres)
+        credits.saveCredits(saved.id, relations.cast, relations.crew, now)
+        references.saveReferences(
+            saved.id,
+            relations.countries,
+            relations.companies,
+            relations.spokenLanguages,
+            now,
+        )
+        seasonStore.saveSeasons(saved.id, seasons, now)
+        saved
+    }
 }
+
+/** Every stored language of a TMDB title's text, keyed by language. */
+fun TmdbTitleRepository.translations(titleId: Long): Map<Language, TmdbTitleTranslationRecord> =
+    store.translations(titleId).associateBy({ it.language }, { it.toRecord() })

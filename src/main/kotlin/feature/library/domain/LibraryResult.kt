@@ -3,7 +3,7 @@ package com.github.korurg.feature.library.domain
 /**
  * Outcome of adding a release to the library.
  *
- * [Failed.messageKey] is an i18n key, not text: the screen localizes it at its edge.
+ * The failure is typed; the screen maps it to its message key at the UI edge.
  */
 sealed interface LibraryResult {
     data class Added(
@@ -16,7 +16,7 @@ sealed interface LibraryResult {
     ) : LibraryResult
 
     data class Failed(
-        /** Message key. */
-        val messageKey: String,
+        /** Failure reason. */
+        val reason: LibraryFailure,
     ) : LibraryResult
 }

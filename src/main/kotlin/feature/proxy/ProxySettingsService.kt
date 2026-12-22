@@ -4,6 +4,7 @@ import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.ProxyConfig
 import com.github.korurg.configuration.model.ProxyMode
 import com.github.korurg.configuration.model.ProxyServer
+import com.github.korurg.feature.proxy.client.HttpClientFactory
 import com.github.korurg.feature.proxy.client.ProxyRouter
 import com.github.korurg.feature.proxy.domain.AddressHealth
 import com.github.korurg.feature.proxy.domain.HostPreference
@@ -24,7 +25,7 @@ class ProxySettingsService(
     private val configuration: ConfigurationService,
     private val router: ProxyRouter,
     private val health: ProxyHealthService,
-    private val client: ProxyClientService,
+    private val client: HttpClientFactory,
 ) {
     /** Initial settings values and learned routes. */
     fun initial(): ProxySettingsSnapshot {
@@ -37,43 +38,48 @@ class ProxySettingsService(
         )
     }
 
-    fun updateMode(mode: ProxyModeOption) {
-        val current = configuration.appConfig.proxyConfig
-        persist(configuration, client, current.copy(mode = mode.toConfig()))
+    fun updateMode(mode: ProxyModeOption): Result<Unit> =
+        updateProxy(configuration, client) { it.copy(mode = mode.toConfig()) }
+
+    fun updateServer(index: Int, updated: ProxyServerUi): Result<Unit> {
+        if (index !in configuration.appConfig.proxyConfig.servers.indices) return Result.success(Unit)
+        var toggled = false
+        val result = updateProxy(configuration, client) { current ->
+            val previous = current.servers.getOrNull(index) ?: return@updateProxy current
+            toggled = updated.enabled != previous.enabled
+            val servers = current.servers.toMutableList().also { it[index] = updated.toConfig() }
+            current.copy(servers = servers)
+        }
+        if (result.isSuccess && toggled) router.clearLearning()
+        return result
     }
 
-    fun updateServer(index: Int, updated: ProxyServerUi) {
-        val current = configuration.appConfig.proxyConfig
-        val previous = current.servers.getOrNull(index) ?: return
-        val servers = current.servers.toMutableList().also { it[index] = updated.toConfig() }
-        persist(configuration, client, current.copy(servers = servers))
-        if (updated.enabled != previous.enabled) router.clearLearning()
+    fun removeServer(index: Int): Result<Unit> {
+        if (index !in configuration.appConfig.proxyConfig.servers.indices) return Result.success(Unit)
+        val result = updateProxy(configuration, client) { current ->
+            if (index !in current.servers.indices) return@updateProxy current
+            current.copy(servers = current.servers.toMutableList().also { it.removeAt(index) })
+        }
+        if (result.isSuccess) router.clearLearning()
+        return result
     }
 
-    fun removeServer(index: Int) {
-        val current = configuration.appConfig.proxyConfig
-        if (index !in current.servers.indices) return
-        val servers = current.servers.toMutableList().also { it.removeAt(index) }
-        persist(configuration, client, current.copy(servers = servers))
-        router.clearLearning()
-    }
-
-    fun addServer(): ProxyServerUi {
+    fun addServer(): Result<ProxyServerUi> {
         val server = ProxyServerUi(
             id = UUID.randomUUID().toString(),
             host = "",
             port = ProxyServerUi.DEFAULT_PORT,
         )
-        val current = configuration.appConfig.proxyConfig
-        persist(configuration, client, current.copy(servers = current.servers + server.toConfig()))
-        router.clearLearning()
-        return server
+        val result = updateProxy(configuration, client) { current ->
+            current.copy(servers = current.servers + server.toConfig())
+        }
+        if (result.isSuccess) router.clearLearning()
+        return result.map { server }
     }
 
-    fun updateExclusions(text: String) {
+    fun updateExclusions(text: String): Result<Unit> {
         val patterns = text.lines().map { it.trim() }.filter { it.isNotBlank() }
-        val current = configuration.appConfig.proxyConfig
-        persist(configuration, client, current.copy(excludePatterns = patterns))
+        return updateProxy(configuration, client) { it.copy(excludePatterns = patterns) }
     }
 
     fun forgetLearned(): List<HostPreference> {
@@ -91,11 +97,20 @@ class ProxySettingsService(
     suspend fun speed(server: ProxyServerUi): SpeedResult = health.speed(Route(server.toSpec()))
 }
 
-private fun persist(configuration: ConfigurationService, client: ProxyClientService, next: ProxyConfig) {
-    configuration.save(appConfig = configuration.appConfig.copy(proxyConfig = next))
-    // A pinned client keeps the old credentials and type in its key: after an
-    // edit, the next manual check must build a client from the new settings.
-    client.invalidatePinned()
+private fun updateProxy(
+    configuration: ConfigurationService,
+    client: HttpClientFactory,
+    transform: (ProxyConfig) -> ProxyConfig,
+): Result<Unit> {
+    val result = configuration.updateSection { current ->
+        current.copy(proxyConfig = transform(current.proxyConfig))
+    }
+    if (result.isSuccess) {
+        // A pinned client keeps the old credentials and type in its key: after an
+        // edit, the next manual check must build a client from the new settings.
+        client.invalidatePinned()
+    }
+    return result
 }
 
 private fun ProxyMode.toOption(): ProxyModeOption = when (this) {

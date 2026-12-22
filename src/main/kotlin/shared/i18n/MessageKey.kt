@@ -68,11 +68,17 @@ enum class MessageKey(
     /** VLC start failed. */
     VLC_START_FAILED("vlcStartFailed"),
 
-    /** VLC path detected. */
+    /** VLC path is not executable. */
+    VLC_PATH_INVALID("vlcPathInvalid"),
+
+    /** VLC path found. */
     VLC_PATH_DETECTED("vlcPathDetected"),
 
     /** VLC path not found. */
     VLC_PATH_NOT_FOUND("vlcPathNotFound"),
+
+    /** Settings could not be saved. */
+    CONFIG_SAVE_FAILED("configSaveFailed"),
 
     // TorrServer lifecycle
 

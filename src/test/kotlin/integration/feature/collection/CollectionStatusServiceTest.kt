@@ -1,6 +1,10 @@
 package com.github.korurg.integration.feature.collection
 
+import com.github.korurg.database.CollectionRepository
 import com.github.korurg.database.EpisodeRepository
+import com.github.korurg.database.PlaybackHistoryRepository
+import com.github.korurg.database.ReleaseTorrentRepository
+import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.TitleStatusRepository
 import com.github.korurg.database.TmdbTitleRepository
@@ -10,13 +14,18 @@ import com.github.korurg.database.domain.application.TitleSaveRequest
 import com.github.korurg.database.domain.application.TitleTranslation
 import com.github.korurg.database.domain.application.WatchPositionUpdate
 import com.github.korurg.database.domain.application.WatchStartRequest
-import com.github.korurg.feature.collection.CollectionStatusService
+import com.github.korurg.feature.collection.CollectionService
+import com.github.korurg.feature.collection.catalog.CollectionCatalogService
+import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.collection.domain.TitleStatusState
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
+import com.github.korurg.shared.playback.PlaybackRequest
 import com.github.korurg.shared.status.TitleStatus
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import liquibase.Contexts
 import liquibase.LabelExpression
@@ -59,7 +68,16 @@ class CollectionStatusServiceTest {
     private val episodes: EpisodeRepository
     private val progress: WatchProgressRepository
     private val tmdbTitles: TmdbTitleRepository
-    private val service: CollectionStatusService
+    private val links: TitleLinksRepository
+    private val releases: ReleaseTorrentRepository
+    private val collection: CollectionRepository
+    private val playbackHistory: PlaybackHistoryRepository
+    private val playback = object : CollectionPlaybackPort {
+        override val available: StateFlow<Boolean> = MutableStateFlow(true)
+
+        override fun play(request: PlaybackRequest) = Unit
+    }
+    private val service: CollectionService
 
     init {
         dataSource.connection.use { connection ->
@@ -77,7 +95,22 @@ class CollectionStatusServiceTest {
         episodes = EpisodeRepository(client)
         progress = WatchProgressRepository(client)
         tmdbTitles = TmdbTitleRepository(client)
-        service = CollectionStatusService(statuses, titles, episodes, progress, tmdbTitles)
+        links = TitleLinksRepository(client)
+        releases = ReleaseTorrentRepository(client)
+        collection = CollectionRepository(client)
+        playbackHistory = PlaybackHistoryRepository(client)
+        service = CollectionService(
+            catalog = CollectionCatalogService(
+                statuses = statuses,
+                titles = titles,
+                links = links,
+                progress = progress,
+                collection = collection,
+                history = playbackHistory,
+            ),
+            playbackPort = playback,
+            language = { Language.RU },
+        )
     }
 
     @AfterTest

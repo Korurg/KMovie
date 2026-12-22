@@ -2,11 +2,8 @@ package com.github.korurg.integration.feature.collection
 
 import com.github.korurg.database.domain.application.EpisodeKey
 import com.github.korurg.database.domain.application.WatchStartRequest
-import com.github.korurg.feature.collection.CollectionActionService
-import com.github.korurg.feature.collection.CollectionBackfillService
-import com.github.korurg.feature.collection.CollectionHistoryService
-import com.github.korurg.feature.collection.CollectionItemService
 import com.github.korurg.feature.collection.CollectionService
+import com.github.korurg.feature.collection.catalog.CollectionCatalogService
 import com.github.korurg.feature.collection.domain.CollectionItem
 import com.github.korurg.feature.collection.domain.CollectionPage
 import com.github.korurg.feature.collection.domain.CollectionPlayOutcome
@@ -51,27 +48,21 @@ class CollectionStateHolderTest : EpisodeDatabaseFixture() {
 
     private val dispatcher = testUnconfinedDispatcher()
     private val playback = FakePlaybackPort()
-    private val history = CollectionHistoryService(titles, links, releases, progress, dispatcher)
     private val collectionService = CollectionService(
-        historyService = history,
-        backfillService = CollectionBackfillService(statuses, titles, collection, dispatcher),
-        itemService = CollectionItemService(
+        catalog = CollectionCatalogService(
+            statuses = statuses,
             titles = titles,
             links = links,
+            progress = progress,
             collection = collection,
-            language = { Language.RU },
-            ioDispatcher = dispatcher,
+            history = playbackHistory,
         ),
-        ioDispatcher = dispatcher,
-    )
-    private val actionService = CollectionActionService(
-        historyService = history,
-        progress = progress,
         playbackPort = playback,
+        language = { Language.RU },
         ioDispatcher = dispatcher,
     )
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
-    private val holder = CollectionStateHolder(collectionService, actionService, scope)
+    private val holder = CollectionStateHolder(collectionService, scope)
 
     @AfterTest
     fun stopScope() {
@@ -295,9 +286,10 @@ class CollectionStateHolderTest : EpisodeDatabaseFixture() {
         val second = CompletableDeferred<CollectionPage?>()
         val deferreds = mutableListOf(first, second)
         val mockService = mock<CollectionService> {
+            on { playbackAvailable } doReturn MutableStateFlow(true)
             on { load(any()) } doSuspendableAnswer { deferreds.removeAt(0).await() }
         }
-        val localHolder = CollectionStateHolder(mockService, actionService, scope)
+        val localHolder = CollectionStateHolder(mockService, scope)
         localHolder.onScreenEntered()
         assertTrue(localHolder.state.value.loading)
 
@@ -318,9 +310,10 @@ class CollectionStateHolderTest : EpisodeDatabaseFixture() {
         val second = CompletableDeferred<CollectionPage?>()
         val deferreds = mutableListOf(first, second)
         val mockService = mock<CollectionService> {
+            on { playbackAvailable } doReturn MutableStateFlow(true)
             on { load(any()) } doSuspendableAnswer { deferreds.removeAt(0).await() }
         }
-        val localHolder = CollectionStateHolder(mockService, actionService, scope)
+        val localHolder = CollectionStateHolder(mockService, scope)
         localHolder.onScreenEntered()
         localHolder.onSectionSelected(CollectionSection.PLANNED)
 
@@ -337,9 +330,10 @@ class CollectionStateHolderTest : EpisodeDatabaseFixture() {
         val second = CompletableDeferred<CollectionPage?>()
         val deferreds = mutableListOf(first, second)
         val mockService = mock<CollectionService> {
+            on { playbackAvailable } doReturn MutableStateFlow(true)
             on { load(any()) } doSuspendableAnswer { deferreds.removeAt(0).await() }
         }
-        val localHolder = CollectionStateHolder(mockService, actionService, scope)
+        val localHolder = CollectionStateHolder(mockService, scope)
         localHolder.onScreenEntered()
         first.complete(null)
         assertEquals(MessageKey.COLLECTION_LOAD_FAILED, localHolder.state.value.error)
@@ -358,14 +352,14 @@ class CollectionStateHolderTest : EpisodeDatabaseFixture() {
         val outcomes = mutableListOf(first, second, third)
         val restarts = mutableListOf<Boolean>()
         val availability = MutableStateFlow(true)
-        val mockAction = mock<CollectionActionService> {
+        val mockService = mock<CollectionService> {
             on { playbackAvailable } doReturn availability
             on { play(any(), any()) } doSuspendableAnswer { invocation ->
                 restarts += invocation.getArgument<Boolean>(1)
                 outcomes.removeAt(0).await()
             }
         }
-        val localHolder = CollectionStateHolder(collectionService, mockAction, scope)
+        val localHolder = CollectionStateHolder(mockService, scope)
         val item = uiItem()
 
         localHolder.onIntent(CollectionIntent.Continue(item))

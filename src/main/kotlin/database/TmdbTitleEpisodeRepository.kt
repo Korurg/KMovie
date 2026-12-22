@@ -57,7 +57,7 @@ internal class TmdbTitleEpisodeRepository(private val sql: KSqlClient) {
         return episodes.map { episode ->
             val byLanguage = translations[episode.id].orEmpty()
             val exact = byLanguage[language]
-            val text = exact ?: byLanguage[Language.FALLBACK]
+            val text = pickTranslation(byLanguage, language)
             TmdbEpisodeRecord(
                 seasonNumber = season.seasonNumber,
                 episodeNumber = episode.episodeNumber,

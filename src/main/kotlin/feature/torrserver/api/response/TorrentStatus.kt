@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 
 /** Torrent status from `POST /torrents` (`state.TorrentStatus` on the server). */
 @Serializable
-data class TorrentStatus(
+internal data class TorrentStatus(
     /** Title. */
     val title: String = "",
     /** Name. */

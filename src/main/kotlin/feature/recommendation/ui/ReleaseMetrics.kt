@@ -18,11 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
-import com.github.korurg.feature.recommendation.domain.ReleaseGrade
-import com.github.korurg.feature.recommendation.domain.SeedersAssessment
-import com.github.korurg.feature.recommendation.domain.SpeedAssessment
-import com.github.korurg.feature.recommendation.domain.VoiceAssessment
+import com.github.korurg.shared.ranking.ReleaseEvaluation
+import com.github.korurg.shared.ranking.ReleaseGrade
+import com.github.korurg.shared.ranking.SeedersAssessment
+import com.github.korurg.shared.ranking.SpeedAssessment
+import com.github.korurg.shared.ranking.VoiceAssessment
 import com.github.korurg.shared.speed.formatMegabitsPerSecond
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.ui.i18n.localizedText

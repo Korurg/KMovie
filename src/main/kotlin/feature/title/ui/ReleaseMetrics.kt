@@ -18,11 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.title.domain.TitleReleaseEvaluation
-import com.github.korurg.feature.title.domain.TitleReleaseGrade
-import com.github.korurg.feature.title.domain.TitleSeedersAssessment
-import com.github.korurg.feature.title.domain.TitleSpeedAssessment
-import com.github.korurg.feature.title.domain.TitleVoiceAssessment
+import com.github.korurg.shared.ranking.ReleaseEvaluation
+import com.github.korurg.shared.ranking.ReleaseGrade
+import com.github.korurg.shared.ranking.SeedersAssessment
+import com.github.korurg.shared.ranking.SpeedAssessment
+import com.github.korurg.shared.ranking.VoiceAssessment
 import com.github.korurg.shared.speed.formatMegabitsPerSecond
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.ui.i18n.localizedText
@@ -41,7 +41,7 @@ import com.github.korurg.ui.widgets.Tooltip
  * row is still readable without colour.
  */
 @Composable
-fun ReleaseMetrics(evaluation: TitleReleaseEvaluation, modifier: Modifier = Modifier) {
+fun ReleaseMetrics(evaluation: ReleaseEvaluation, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -66,7 +66,7 @@ fun ReleaseMetrics(evaluation: TitleReleaseEvaluation, modifier: Modifier = Modi
 }
 
 @Composable
-private fun MetricCircle(icon: ImageVector, grade: TitleReleaseGrade, tooltip: String) {
+private fun MetricCircle(icon: ImageVector, grade: ReleaseGrade, tooltip: String) {
     val color = gradeColor(grade)
     Tooltip(tooltip) {
         Box(
@@ -75,7 +75,7 @@ private fun MetricCircle(icon: ImageVector, grade: TitleReleaseGrade, tooltip: S
                 .background(color.copy(alpha = 0.18f), CircleShape)
                 .border(
                     1.dp,
-                    color.copy(alpha = if (grade == TitleReleaseGrade.UNKNOWN) 0.40f else 0.65f),
+                    color.copy(alpha = if (grade == ReleaseGrade.UNKNOWN) 0.40f else 0.65f),
                     CircleShape,
                 ),
             contentAlignment = Alignment.Center,
@@ -90,42 +90,42 @@ private fun MetricCircle(icon: ImageVector, grade: TitleReleaseGrade, tooltip: S
     }
 }
 
-private fun gradeColor(grade: TitleReleaseGrade): Color = when (grade) {
-    TitleReleaseGrade.GOOD -> SuccessColor
-    TitleReleaseGrade.WARNING -> WarningColor
-    TitleReleaseGrade.BAD -> DangerColor
-    TitleReleaseGrade.UNKNOWN -> MutedColor
+private fun gradeColor(grade: ReleaseGrade): Color = when (grade) {
+    ReleaseGrade.GOOD -> SuccessColor
+    ReleaseGrade.WARNING -> WarningColor
+    ReleaseGrade.BAD -> DangerColor
+    ReleaseGrade.UNKNOWN -> MutedColor
 }
 
 @Composable
-private fun speedTooltip(speed: TitleSpeedAssessment): String {
+private fun speedTooltip(speed: SpeedAssessment): String {
     val base = when (speed.grade) {
-        TitleReleaseGrade.GOOD -> localizedText(
+        ReleaseGrade.GOOD -> localizedText(
             "releaseSpeedFits",
             "speed" to formatMegabitsPerSecond(speed.requiredMbps ?: 0.0),
             "limit" to speed.limitMbps,
         )
 
-        TitleReleaseGrade.WARNING -> localizedText(
+        ReleaseGrade.WARNING -> localizedText(
             "releaseSpeedTight",
             "speed" to formatMegabitsPerSecond(speed.requiredMbps ?: 0.0),
             "limit" to speed.limitMbps,
         )
 
-        TitleReleaseGrade.BAD -> localizedText(
+        ReleaseGrade.BAD -> localizedText(
             "releaseSpeedExceeds",
             "speed" to formatMegabitsPerSecond(speed.requiredMbps ?: 0.0),
             "limit" to speed.limitMbps,
         )
 
-        TitleReleaseGrade.UNKNOWN -> localizedText("releaseSpeedUnknown")
+        ReleaseGrade.UNKNOWN -> localizedText("releaseSpeedUnknown")
     }
     val note = qualityNote(speed)
     return if (note != null) base + "\n" + note else base
 }
 
 @Composable
-private fun qualityNote(speed: TitleSpeedAssessment): String? {
+private fun qualityNote(speed: SpeedAssessment): String? {
     val preferred = speed.preferredQuality
     return when {
         preferred != null && speed.exceedsTarget -> localizedText(
@@ -150,7 +150,7 @@ private fun qualityNote(speed: TitleSpeedAssessment): String? {
 }
 
 @Composable
-private fun voiceTooltip(voice: TitleVoiceAssessment): String {
+private fun voiceTooltip(voice: VoiceAssessment): String {
     val studio = voice.studioName
     val rating = voice.rating
     return if (studio != null && rating != null) {
@@ -161,7 +161,7 @@ private fun voiceTooltip(voice: TitleVoiceAssessment): String {
 }
 
 @Composable
-private fun seedersTooltip(seeders: TitleSeedersAssessment): String = when (val count = seeders.seeders) {
+private fun seedersTooltip(seeders: SeedersAssessment): String = when (val count = seeders.seeders) {
     null -> localizedText("releaseSeedersUnknown")
     else -> localizedText("releaseSeedersKnown", "count" to count)
 }

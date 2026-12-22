@@ -3,7 +3,7 @@ package com.github.korurg.feature.home.di
 import com.github.korurg.feature.home.ContinueWatchingService
 import com.github.korurg.feature.home.HomeService
 import com.github.korurg.feature.home.ui.HomeStateHolder
-import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
+import com.github.korurg.shared.error.TmdbUnreachableException
 import org.koin.dsl.module
 
 /** The home rails read the watch history of all titles and the TMDB popular cache. */

@@ -2,9 +2,9 @@ package com.github.korurg.feature.torrserver
 
 import com.github.korurg.configuration.model.TorrServerConfig
 import com.github.korurg.feature.torrserver.client.TorrServerClient
-import com.github.korurg.feature.torrserver.exception.TorrServerRequestException
-import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.TorrServerRequestException
+import com.github.korurg.shared.error.TorrServerUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

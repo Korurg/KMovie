@@ -1,11 +1,11 @@
 package com.github.korurg.integration.feature.recommendation
 
-import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.jackett.domain.SortOption
 import com.github.korurg.feature.recommendation.ReleaseRecommenderService
 import com.github.korurg.feature.recommendation.domain.AudioRatingPort
-import com.github.korurg.feature.recommendation.domain.ReleaseGrade
-import com.github.korurg.feature.recommendation.domain.StudioPriority
+import com.github.korurg.shared.ranking.ReleaseGrade
+import com.github.korurg.shared.ranking.StudioPriority
+import com.github.korurg.shared.release.ReleaseSort
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -57,8 +57,8 @@ class ReleaseRecommenderServiceTest : RecommendationDatabaseFixture() {
         val fast = result("fast", bitrateMbps = 15, seeders = 50)
         val slow = result("slow", bitrateMbps = 90, seeders = 50)
 
-        val recommended = recommender.rank(listOf(slow, fast), SortOption.RECOMMENDED, true, profile)
-        val byPeers = recommender.rank(listOf(slow, fast), SortOption.PEERS, true, profile)
+        val recommended = recommender.rank(listOf(slow, fast), ReleaseSort.RECOMMENDED, true, profile)
+        val byPeers = recommender.rank(listOf(slow, fast), ReleaseSort.PEERS, true, profile)
 
         assertEquals(listOf(fast.key, slow.key), recommended.ordered.map { it.key })
         assertEquals(fast.key, recommended.bestKey)
@@ -76,13 +76,13 @@ class ReleaseRecommenderServiceTest : RecommendationDatabaseFixture() {
 
         val tight = recommender.rank(
             results,
-            SortOption.RECOMMENDED,
+            ReleaseSort.RECOMMENDED,
             true,
             recommender.profile(targetSeason = 2).copy(downloadSpeedMbps = 25),
         )
         val wide = recommender.rank(
             results,
-            SortOption.RECOMMENDED,
+            ReleaseSort.RECOMMENDED,
             true,
             recommender.profile(targetSeason = 2).copy(downloadSpeedMbps = 100),
         )

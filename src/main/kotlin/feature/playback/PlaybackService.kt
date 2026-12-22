@@ -10,7 +10,7 @@ import com.github.korurg.feature.playback.domain.PlaybackSessionOptions
 import com.github.korurg.feature.playback.domain.Playhead
 import com.github.korurg.feature.playback.domain.VlcLaunch
 import com.github.korurg.feature.playback.domain.startPosition
-import com.github.korurg.feature.torrserver.TorrServerApiService
+import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.playback.PlaybackRequest
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -48,7 +48,7 @@ private val logger = KotlinLogging.logger {}
  * the player, the same way it closes the TorrServer container.
  */
 class PlaybackService(
-    private val torrServer: TorrServerApiService,
+    private val torrServer: TorrServerService,
     progress: WatchProgressRepository,
     private val scope: CoroutineScope,
     private val hooks: PlaybackHooks,

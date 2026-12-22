@@ -3,8 +3,8 @@ package com.github.korurg.di
 import com.github.korurg.feature.audio.AudioService
 import com.github.korurg.feature.recommendation.domain.AudioRatingPort
 import com.github.korurg.feature.recommendation.domain.SpeedMeasurePort
-import com.github.korurg.feature.recommendation.domain.StudioPriority
 import com.github.korurg.feature.speedtest.SpeedTestService
+import com.github.korurg.shared.ranking.StudioPriority
 import com.github.korurg.shared.speed.SpeedResult
 import org.koin.dsl.module
 

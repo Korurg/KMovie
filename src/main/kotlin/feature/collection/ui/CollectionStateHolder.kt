@@ -1,6 +1,5 @@
 package com.github.korurg.feature.collection.ui
 
-import com.github.korurg.feature.collection.CollectionActionService
 import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.collection.domain.CollectionSection
 import com.github.korurg.feature.collection.domain.CollectionSort
@@ -29,14 +28,15 @@ private val logger = KotlinLogging.logger {}
  *
  * Screen-scoped page loads run in a child scope and are cancelled on leave, while
  * the selected section, search, sort and view modes survive navigation. Playback
- * availability follows the action service, and item actions map outcomes to notices.
+ * availability follows the collection service, and action outcomes map to notices.
  */
 internal class CollectionStateHolder(
     private val collectionService: CollectionService,
-    private val actionService: CollectionActionService,
     private val scope: CoroutineScope,
 ) {
-    private val _state = MutableStateFlow(CollectionUiState(playbackAvailable = actionService.playbackAvailable.value))
+    private val _state = MutableStateFlow(
+        CollectionUiState(playbackAvailable = collectionService.playbackAvailable.value),
+    )
 
     /** Current screen state. */
     val state: StateFlow<CollectionUiState> = _state.asStateFlow()
@@ -49,7 +49,7 @@ internal class CollectionStateHolder(
 
     init {
         scope.launch {
-            actionService.playbackAvailable.collect { available ->
+            collectionService.playbackAvailable.collect { available ->
                 _state.update { it.copy(playbackAvailable = available) }
             }
         }
@@ -159,7 +159,7 @@ internal class CollectionStateHolder(
                 playJob?.cancel()
                 val generation = actionGeneration.incrementAndGet()
                 scope.launch {
-                    val deleted = actionService.deleteHistory(item.titleId)
+                    val deleted = collectionService.deleteHistory(item.titleId)
                     if (deleted.isSuccess) {
                         _state.update { current ->
                             if (generation != actionGeneration.get()) {
@@ -194,7 +194,7 @@ internal class CollectionStateHolder(
         playJob?.cancel()
         val generation = actionGeneration.incrementAndGet()
         playJob = scope.launch {
-            val outcome = actionService.play(titleId, restartFromBeginning)
+            val outcome = collectionService.play(titleId, restartFromBeginning)
             _state.update { current ->
                 if (generation != actionGeneration.get()) {
                     current

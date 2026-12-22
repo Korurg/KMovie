@@ -3,7 +3,6 @@ package com.github.korurg.unit.feature.search.ui
 import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.feature.jackett.SearchService
 import com.github.korurg.feature.jackett.domain.PreparedJackett
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.search.SearchPortsService
 import com.github.korurg.feature.search.SearchScreenService
@@ -12,17 +11,15 @@ import com.github.korurg.feature.search.domain.SearchAudioPort
 import com.github.korurg.feature.search.domain.SearchFailure
 import com.github.korurg.feature.search.domain.SearchFailureClassifier
 import com.github.korurg.feature.search.domain.SearchLibraryPort
-import com.github.korurg.feature.search.domain.SearchRankingPort
-import com.github.korurg.feature.search.domain.SearchRankingProfile
-import com.github.korurg.feature.search.domain.SearchRelease
-import com.github.korurg.feature.search.domain.SearchReleaseRanking
-import com.github.korurg.feature.search.domain.SearchSortOption
 import com.github.korurg.feature.search.domain.SearchWatchOutcome
 import com.github.korurg.feature.search.domain.SearchWatchPort
-import com.github.korurg.feature.search.session.refreshSearch
-import com.github.korurg.feature.search.session.runSearch
 import com.github.korurg.feature.search.ui.SearchStateHolder
 import com.github.korurg.shared.audio.AudioOption
+import com.github.korurg.shared.ranking.RecommendationProfile
+import com.github.korurg.shared.ranking.ReleaseRanking
+import com.github.korurg.shared.ranking.ReleaseRankingPort
+import com.github.korurg.shared.release.ReleaseSort
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.shared.window.MonitorSize
 import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
@@ -31,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,28 +82,28 @@ class SearchFlowTest {
                 availabilityOverride = available,
             ),
             ports = SearchPortsService(
-                ranking = object : SearchRankingPort {
+                ranking = object : ReleaseRankingPort {
                     override suspend fun profile(
                         monitorSize: MonitorSize?,
                         targetSeason: Int?,
                         titleId: Long?,
-                    ): SearchRankingProfile = SearchRankingProfile(downloadSpeedMbps = 70)
+                    ): RecommendationProfile = RecommendationProfile(downloadSpeedMbps = 70)
 
                     override fun rank(
-                        results: List<SearchRelease>,
-                        sort: SearchSortOption,
+                        results: List<SearchResult>,
+                        sort: ReleaseSort,
                         descending: Boolean,
-                        profile: SearchRankingProfile,
-                    ): SearchReleaseRanking = SearchReleaseRanking(results, emptyMap(), null)
+                        profile: RecommendationProfile,
+                    ): ReleaseRanking = ReleaseRanking(results, emptyMap(), null)
                 },
                 watchPort = object : SearchWatchPort {
                     override suspend fun watch(
-                        result: SearchRelease,
+                        result: SearchResult,
                         pickAudio: suspend (List<AudioOption>) -> AudioOption?,
                     ): SearchWatchOutcome = SearchWatchOutcome.Watching
                 },
                 audioPort = object : SearchAudioPort {
-                    override suspend fun optionsFor(result: SearchRelease): List<AudioOption> = emptyList()
+                    override suspend fun optionsFor(result: SearchResult): List<AudioOption> = emptyList()
 
                     override suspend fun rate(option: AudioOption, rating: Int) = Unit
                 },
@@ -120,11 +118,22 @@ class SearchFlowTest {
     private fun holder(available: Boolean = false) =
         SearchStateHolder(service(available), CoroutineScope(SupervisorJob() + testUnconfinedDispatcher()))
 
+    private suspend fun SearchStateHolder.searchNow(query: String, monitorSize: MonitorSize? = null) {
+        onScreenExited()
+        onScreenEntered(monitorSize)
+        onQueryChanged(query)
+        if (!service.tmdbAvailable) {
+            withTimeout(3_000) {
+                state.first { it.appliedQuery == query.trim() && it.searched && !it.loading }
+            }
+        }
+    }
+
     @Test
     fun `a search fills the state and marks it searched`() = runBlocking {
         val holder = holder()
 
-        holder.runSearch("dune")
+        holder.searchNow("dune")
 
         val state = holder.state.value
         assertEquals("dune", state.appliedQuery)
@@ -137,8 +146,8 @@ class SearchFlowTest {
     fun `the same run key is not searched twice`() = runBlocking {
         val holder = holder()
 
-        holder.runSearch("dune")
-        holder.runSearch("dune")
+        holder.searchNow("dune")
+        holder.searchNow("dune")
 
         assertEquals(1, calls.get())
     }
@@ -146,13 +155,18 @@ class SearchFlowTest {
     @Test
     fun `a refresh generation searches again once`() = runBlocking {
         val holder = holder()
-        holder.runSearch("dune")
+        holder.searchNow("dune")
 
-        holder.refreshSearch("dune")
+        holder.onRefresh()
+        withTimeout(3_000) {
+            holder.state.first {
+                it.refreshGeneration == 1 && it.appliedQuery == "dune" && it.searched && !it.loading
+            }
+        }
         assertEquals(2, calls.get())
 
         // The same generation again is cached, not searched.
-        holder.runSearch("dune")
+        holder.searchNow("dune")
         assertEquals(2, calls.get())
     }
 
@@ -160,7 +174,7 @@ class SearchFlowTest {
     fun `no jackett query while TMDB is available`() = runBlocking {
         val holder = holder(available = true)
 
-        holder.runSearch("dune")
+        holder.searchNow("dune")
 
         assertEquals(0, calls.get())
     }
@@ -168,7 +182,7 @@ class SearchFlowTest {
     @Test
     fun `a shorter query clears the stale results`() = runBlocking {
         val holder = holder()
-        holder.runSearch("old")
+        holder.searchNow("old")
         assertTrue(holder.state.value.searched)
 
         holder.onQueryChanged("a")
@@ -182,7 +196,7 @@ class SearchFlowTest {
     @Test
     fun `changing a filter reruns the search with the new filter`() = runBlocking {
         val holder = holder()
-        holder.runSearch("dune")
+        holder.searchNow("dune")
         val initialRunKey = holder.state.value.lastRunKey
 
         holder.onFiltersChanged(holder.state.value.filterSelection().copy(quality = VideoQuality.P1080))
@@ -197,7 +211,7 @@ class SearchFlowTest {
     @Test
     fun `resetting filters reruns the search without filters`() = runBlocking {
         val holder = holder()
-        holder.runSearch("dune")
+        holder.searchNow("dune")
         holder.onFiltersChanged(holder.state.value.filterSelection().copy(quality = VideoQuality.P1080))
         val filteredRunKey = holder.state.first {
             it.lastRunKey?.quality == VideoQuality.P1080 && !it.loading

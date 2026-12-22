@@ -3,8 +3,8 @@ package com.github.korurg.feature.jackett.mapper
 import com.github.korurg.feature.jackett.api.native.NativeInfo
 import com.github.korurg.feature.jackett.api.native.NativeProbeStream
 import com.github.korurg.feature.jackett.api.native.NativeRelease
-import com.github.korurg.feature.jackett.domain.MediaTrack
-import com.github.korurg.feature.jackett.domain.SearchResult
+import com.github.korurg.shared.release.MediaTrack
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 
 private const val MIN_RELEASE_YEAR = 1900

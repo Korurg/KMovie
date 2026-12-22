@@ -1,15 +1,16 @@
 package com.github.korurg.feature.tmdb.popular
 
 import com.github.korurg.database.TmdbPopularRepository
-import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.domain.tmdb.POPULAR_TTL_MILLIS
 import com.github.korurg.database.domain.tmdb.TmdbPopularRecord
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
-import com.github.korurg.feature.tmdb.exception.TmdbApiException
-import com.github.korurg.feature.tmdb.exception.TmdbAuthException
-import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
+import com.github.korurg.feature.tmdb.mapper.toTitleSaveRequest
+import com.github.korurg.feature.tmdb.mapper.toTmdbTitle
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.TmdbApiException
+import com.github.korurg.shared.error.TmdbAuthException
+import com.github.korurg.shared.error.TmdbUnreachableException
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -38,7 +39,6 @@ private val logger = KotlinLogging.logger {}
 class PopularTmdbService(
     /** The uncached source; a lambda keeps this class testable without a network. */
     private val fetchPopular: suspend (MediaType, Language) -> List<TmdbTitle>,
-    private val titleRepository: TmdbTitleRepository,
     private val popularRepository: TmdbPopularRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -82,8 +82,12 @@ class PopularTmdbService(
     private fun persist(media: MediaType, language: Language, titles: List<TmdbTitle>): List<TmdbTitle> {
         val now = System.currentTimeMillis()
         runCatching {
-            val titleIds = titles.map { title -> titleRepository.saveTitle(title.toSaveRequest(language), now).id }
-            popularRepository.replace(media, language, titleIds, now)
+            popularRepository.savePopular(
+                media = media,
+                language = language,
+                requests = titles.map { title -> title.toTitleSaveRequest(language) },
+                now = now,
+            )
         }.onFailure { error ->
             logger.error(error) { "database: cannot save the ${media.apiValue} popular list" }
         }

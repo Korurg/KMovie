@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.shared.window.MonitorSize
+import com.github.korurg.ui.widgets.AudioChoiceDialog
 import org.koin.compose.koinInject
 
 /**
@@ -52,7 +53,7 @@ fun TitlePageHost(target: TitleOpenTarget?, monitorSize: MonitorSize? = null, on
         adding = state.adding,
     )
     state.pendingAudio?.let { options ->
-        TitleAudioDialog(
+        AudioChoiceDialog(
             options = options,
             onPick = holder::onAudioPicked,
             onDismiss = { holder.onAudioPicked(null) },

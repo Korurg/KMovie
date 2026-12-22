@@ -7,8 +7,11 @@ import com.github.korurg.feature.docker.domain.ContainerSnapshot
 import com.github.korurg.feature.torrserver.client.TorrServerClient
 import com.github.korurg.feature.torrserver.domain.TorrServerContainer
 import com.github.korurg.feature.torrserver.domain.TorrServerState
-import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.DockerCommandException
+import com.github.korurg.shared.error.DockerUnavailableException
+import com.github.korurg.shared.error.TorrServerUnavailableException
+import com.github.korurg.shared.error.findCause
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,17 +73,17 @@ class TorrServerContainerService(
     }
 
     private fun handleStartFailure(error: Throwable): TorrServerState = when {
-        error is TorrServerUnavailableException -> {
+        error.findCause<TorrServerUnavailableException>() != null -> {
             logger.warn(error) { "torrserver: cannot start the server" }
             failed("torrServerStartFailed", error.message)
         }
 
-        error.hasTypeNamed("DockerUnavailableException") -> {
+        error.findCause<DockerUnavailableException>() != null -> {
             logger.warn(error) { "torrserver: docker is unavailable" }
             failed("dockerUnavailable", error.message)
         }
 
-        error.hasTypeNamed("DockerCommandException") -> {
+        error.findCause<DockerCommandException>() != null -> {
             logger.warn(error) { "torrserver: container command failed" }
             failed("torrServerStartFailed", error.message)
         }
@@ -89,12 +92,12 @@ class TorrServerContainerService(
     }
 
     private fun handleRestartFailure(error: Throwable): TorrServerState = when {
-        error.hasTypeNamed("DockerUnavailableException") -> {
+        error.findCause<DockerUnavailableException>() != null -> {
             logger.warn(error) { "torrserver: docker is unavailable" }
             failed("dockerUnavailable", error.message)
         }
 
-        error.hasTypeNamed("DockerCommandException") -> {
+        error.findCause<DockerCommandException>() != null -> {
             logger.warn(error) { "torrserver: cannot remove container" }
             failed("torrServerStartFailed", error.message)
         }
@@ -204,6 +207,3 @@ class TorrServerContainerService(
     private fun failed(key: String, detail: String? = null): TorrServerState =
         TorrServerState.Failed(key, detail).also { stateFlow.value = it }
 }
-
-private fun Throwable.hasTypeNamed(name: String): Boolean =
-    generateSequence(this) { it.cause }.any { it.javaClass.simpleName == name }

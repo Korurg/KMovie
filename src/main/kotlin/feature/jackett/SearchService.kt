@@ -10,12 +10,12 @@ import com.github.korurg.feature.jackett.domain.FilterOption
 import com.github.korurg.feature.jackett.domain.PreparedJackett
 import com.github.korurg.feature.jackett.domain.SearchFilters
 import com.github.korurg.feature.jackett.domain.SearchResponse
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.jackett.domain.SortOption
-import com.github.korurg.feature.jackett.exception.JackettAllUnavailableException
-import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.JackettAllUnavailableException
+import com.github.korurg.shared.error.JackettNotConfiguredException
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CompletableDeferred

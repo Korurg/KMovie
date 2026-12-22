@@ -1,6 +1,7 @@
 package com.github.korurg.integration.feature.home
 
 import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.database.PlaybackHistoryRepository
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleKeys
 import com.github.korurg.database.TitleLinksRepository
@@ -93,7 +94,13 @@ class ContinueWatchingFeedTest {
                 generalConfig = configuration.appConfig.generalConfig.copy(language = Language.RU),
             ),
         )
-        feed = ContinueWatchingService(progress, releases, links, statuses, configuration)
+        feed = ContinueWatchingService(
+            history = PlaybackHistoryRepository(sql),
+            releases = releases,
+            links = links,
+            titleStatuses = statuses,
+            configurationService = configuration,
+        )
     }
 
     @AfterTest

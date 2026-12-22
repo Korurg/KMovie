@@ -21,7 +21,7 @@ sealed interface AddTorrentResult {
     ) : AddTorrentResult
 
     data class Failed(
-        /** Message key. */
-        val messageKey: String,
+        /** Typed failure reason. */
+        val reason: AddTorrentFailure,
     ) : AddTorrentResult
 }

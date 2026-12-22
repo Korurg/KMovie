@@ -5,12 +5,11 @@ import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
 import com.github.korurg.configuration.model.TmdbConfig
 import com.github.korurg.database.GenreRepository
+import com.github.korurg.database.PlaybackHistoryRepository
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleStatusRepository
 import com.github.korurg.database.TmdbPopularRepository
-import com.github.korurg.database.TmdbTitleRepository
-import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.tmdb.GenreRow
 import com.github.korurg.feature.home.ContinueWatchingService
 import com.github.korurg.feature.home.HomeService
@@ -19,8 +18,8 @@ import com.github.korurg.feature.tmdb.TmdbGenreService
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.client.TmdbClient
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
-import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
 import com.github.korurg.feature.tmdb.popular.PopularTmdbService
+import com.github.korurg.shared.error.TmdbUnreachableException
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
@@ -148,7 +147,6 @@ class HomeControllerTest {
     private fun holder(): HomeStateHolder {
         val popular = PopularTmdbService(
             fetchPopular = { media, language -> fetch(media, language) },
-            titleRepository = TmdbTitleRepository(sql),
             popularRepository = TmdbPopularRepository(sql),
         )
         val tmdbService = TmdbService(
@@ -158,7 +156,7 @@ class HomeControllerTest {
         )
         val genreService = TmdbGenreService(tmdbService, GenreRepository(sql), scope)
         val continueWatching = ContinueWatchingService(
-            WatchProgressRepository(sql),
+            PlaybackHistoryRepository(sql),
             ReleaseTorrentRepository(sql),
             TitleLinksRepository(sql),
             TitleStatusRepository(sql),

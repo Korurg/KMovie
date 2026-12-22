@@ -1,6 +1,5 @@
 package com.github.korurg.feature.tmdb
 
-import com.github.korurg.database.GenreRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.feature.tmdb.domain.TmdbCatalogEntry
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
@@ -22,7 +21,7 @@ private val logger = KotlinLogging.logger {}
  * Database failures are logged here and turned into `null`/`false`, so the catalog
  * service can fall back to TMDB or keep serving stored details.
  */
-class TmdbCatalogStorageService(private val titles: TmdbTitleRepository, private val genres: GenreRepository) {
+class TmdbCatalogStorageService(private val titles: TmdbTitleRepository) {
     /** Stored details of the title in [language], or `null` when nothing is saved or the read fails. */
     fun read(type: MediaType, id: TmdbId, language: Language): TmdbCatalogEntry? = runCatching {
         val record = titles.findTitle(type, id.value) ?: return@runCatching null
@@ -41,10 +40,13 @@ class TmdbCatalogStorageService(private val titles: TmdbTitleRepository, private
 
     /** Saves the title graph in [language] at [now]; returns whether it was stored. */
     fun save(details: TmdbTitleDetails, language: Language, now: Long): Boolean = runCatching {
-        val saved = titles.saveTitle(details.toTitleSaveRequest(language, detailsFetchedAt = now), now)
-        titles.saveRelations(saved.id, details.toRelations(), now)
-        titles.saveSeasons(saved.id, details.toSeasonSaveRequests(language), now)
-        genres.saveGenreNames(language, details.genreRows())
+        titles.saveGraph(
+            request = details.toTitleSaveRequest(language, detailsFetchedAt = now),
+            relations = details.toRelations(),
+            seasons = details.toSeasonSaveRequests(language),
+            genres = details.genreRows(),
+            now = now,
+        )
     }.onFailure { error ->
         logger.error(error) { "database: cannot save TMDB details for ${details.type.apiValue}/${details.id.value}" }
     }.isSuccess

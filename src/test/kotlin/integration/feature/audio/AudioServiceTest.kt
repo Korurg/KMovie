@@ -4,9 +4,9 @@ import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.feature.audio.AudioService
-import com.github.korurg.feature.jackett.domain.MediaTrack
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.shared.media.MediaType
+import com.github.korurg.shared.release.MediaTrack
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource

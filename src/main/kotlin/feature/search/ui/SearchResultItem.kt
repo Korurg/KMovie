@@ -26,9 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.korurg.feature.search.domain.SearchRelease
 import com.github.korurg.shared.format.formatDuration
 import com.github.korurg.shared.format.formatSize
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.CardColor
@@ -37,7 +37,7 @@ import com.github.korurg.ui.theme.SuccessColor
 
 /** One result in the search list; a click opens the full detail screen. */
 @Composable
-fun SearchResultItem(result: SearchRelease, state: SearchResultItemUiState, onClick: () -> Unit, onWatch: () -> Unit) {
+fun SearchResultItem(result: SearchResult, state: SearchResultItemUiState, onClick: () -> Unit, onWatch: () -> Unit) {
     Surface(
         color = CardColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -114,7 +114,7 @@ private fun VoiceTags(audio: List<String>) {
 }
 
 @Composable
-private fun ResultMeta(result: SearchRelease) {
+private fun ResultMeta(result: SearchResult) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

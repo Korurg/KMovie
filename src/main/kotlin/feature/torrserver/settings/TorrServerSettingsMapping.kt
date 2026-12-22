@@ -35,14 +35,13 @@ fun TorrServerSettingsData.toConfig(fallback: TorrServerConfig): TorrServerConfi
 )
 
 /** Saves the TorrServer section of the config. */
-fun saveTorrServerConfig(configurationService: ConfigurationService, next: TorrServerConfig) {
-    configurationService.save(
-        appConfig = configurationService.appConfig.copy(torrServerConfig = next),
-    )
-}
+fun saveTorrServerConfig(configurationService: ConfigurationService, next: TorrServerSettingsData): Result<Unit> =
+    configurationService.updateSection { current ->
+        current.copy(torrServerConfig = next.toConfig(current.torrServerConfig))
+    }
 
-/** Maps desired server settings to the REST settings DTO. */
-fun TorrServerServerSettings.toApiSettings(): TorrServerSettings = TorrServerSettings(
+/** Maps desired server settings to the REST settings DTO, used only inside the client. */
+internal fun TorrServerServerSettings.toApiSettings(): TorrServerSettings = TorrServerSettings(
     cacheSize = cacheSize,
     preloadCache = preloadCache,
     readerReadAHead = readerReadAHead,

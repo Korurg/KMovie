@@ -1,9 +1,9 @@
 package com.github.korurg.feature.search.ui
 
-import com.github.korurg.feature.search.domain.SearchRelease
 import com.github.korurg.feature.search.domain.SearchSortOption
 import com.github.korurg.feature.search.domain.SearchSuggestion
 import com.github.korurg.shared.audio.AudioOption
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 
 /** User actions of the home search block, passed from the host to stateless content. */
@@ -29,9 +29,9 @@ data class HomeSearchCallbacks(
     /** Suggestion opened. */
     val onOpenSuggestion: (SearchSuggestion) -> Unit,
     /** Result opened. */
-    val onOpenResult: (SearchRelease) -> Unit,
+    val onOpenResult: (SearchResult) -> Unit,
     /** Watch pressed. */
-    val onWatch: (SearchRelease) -> Unit,
+    val onWatch: (SearchResult) -> Unit,
     /** Notice dismissed. */
     val onNoticeDismissed: () -> Unit,
     /** Dubbing option picked. */

@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.widgets.settings.SettingsDivider
 import com.github.korurg.ui.widgets.settings.SettingsItem
@@ -73,9 +74,9 @@ private fun VlcPathEditor(state: VlcSettingsUiState, onPathChange: (String) -> U
         onValueChange = onPathChange,
         placeholder = { Text("/usr/bin/vlc") },
         singleLine = true,
-        isError = state.messageKey == "vlcPathInvalid",
-        supportingText = if (state.messageKey == "vlcPathInvalid") {
-            { Text(localizedText("vlcPathInvalid")) }
+        isError = state.messageKey == MessageKey.VLC_PATH_INVALID,
+        supportingText = if (state.messageKey == MessageKey.VLC_PATH_INVALID) {
+            { Text(localizedText(MessageKey.VLC_PATH_INVALID)) }
         } else {
             null
         },
@@ -104,12 +105,12 @@ private fun VlcDetectButton(detecting: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun VlcMessage(key: String, detail: String?) {
+private fun VlcMessage(key: MessageKey, detail: String?) {
     Column {
         Text(
             text = localizedText(key),
             style = MaterialTheme.typography.bodySmall,
-            color = if (key == "vlcPathDetected") {
+            color = if (key == MessageKey.VLC_PATH_DETECTED) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.error

@@ -1,5 +1,7 @@
 package com.github.korurg.feature.jackett.domain
 
+import com.github.korurg.shared.release.SearchResult
+
 private const val CATEGORY_GROUP_DIVISOR = 1000
 private const val CATEGORY_MOVIE = 2
 private const val CATEGORY_TV = 5

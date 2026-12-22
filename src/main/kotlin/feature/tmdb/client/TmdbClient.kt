@@ -10,10 +10,10 @@ import com.github.korurg.feature.tmdb.api.response.RawGenreList
 import com.github.korurg.feature.tmdb.api.response.RawSeasonDetails
 import com.github.korurg.feature.tmdb.api.response.RawTitle
 import com.github.korurg.feature.tmdb.api.response.RawTitleDetails
-import com.github.korurg.feature.tmdb.exception.TmdbApiException
-import com.github.korurg.feature.tmdb.exception.TmdbAuthException
-import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.TmdbApiException
+import com.github.korurg.shared.error.TmdbAuthException
+import com.github.korurg.shared.error.TmdbUnreachableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.ConnectTimeoutException

@@ -1,11 +1,11 @@
 package com.github.korurg.unit.feature.recommendation
 
-import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.recommendation.domain.RecommendationProfile
-import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
-import com.github.korurg.feature.recommendation.domain.ReleaseGrade
-import com.github.korurg.feature.recommendation.domain.ReleaseScorer
-import com.github.korurg.feature.recommendation.domain.StudioPriority
+import com.github.korurg.shared.ranking.RecommendationProfile
+import com.github.korurg.shared.ranking.ReleaseEvaluation
+import com.github.korurg.shared.ranking.ReleaseGrade
+import com.github.korurg.shared.ranking.ReleaseScorer
+import com.github.korurg.shared.ranking.StudioPriority
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.shared.window.MonitorSize
 import kotlin.test.Test

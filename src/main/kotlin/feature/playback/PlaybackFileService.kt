@@ -9,8 +9,11 @@ import com.github.korurg.feature.playback.domain.PlaybackEvent
 import com.github.korurg.feature.playback.domain.Playhead
 import com.github.korurg.feature.playback.domain.PreferredAudio
 import com.github.korurg.feature.playback.domain.pickFile
-import com.github.korurg.feature.torrserver.TorrServerApiService
+import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.TorrServerRequestException
+import com.github.korurg.shared.error.TorrServerUnavailableException
+import com.github.korurg.shared.error.findCause
 import com.github.korurg.shared.playback.PlaybackRequest
 import com.github.korurg.shared.torrent.TorrentFile
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -21,7 +24,7 @@ private val logger = KotlinLogging.logger {}
 
 /** File resolution and watch-progress persistence for playback. */
 class PlaybackFileService(
-    private val torrServer: TorrServerApiService,
+    private val torrServer: TorrServerService,
     private val progress: WatchProgressRepository,
     private val hooks: PlaybackHooks,
     private val ioDispatcher: CoroutineDispatcher,
@@ -94,8 +97,8 @@ class PlaybackFileService(
     private suspend fun resolveFile(request: PlaybackRequest): TorrentFile? {
         val status = runCatchingCancellable { torrServer.status(request.torrentHash) }
             .onFailure { error ->
-                if (error.hasTypeNamed("TorrServerUnavailableException") ||
-                    error.hasTypeNamed("TorrServerRequestException")
+                if (error.findCause<TorrServerUnavailableException>() != null ||
+                    error.findCause<TorrServerRequestException>() != null
                 ) {
                     logger.debug(error) { "torrserver: cannot read the file list for playback" }
                 } else {
@@ -109,8 +112,8 @@ class PlaybackFileService(
     private suspend fun ensurePlayable(hash: String): Boolean {
         val status = runCatchingCancellable { torrServer.status(hash) }
             .onFailure { error ->
-                if (error.hasTypeNamed("TorrServerUnavailableException") ||
-                    error.hasTypeNamed("TorrServerRequestException")
+                if (error.findCause<TorrServerUnavailableException>() != null ||
+                    error.findCause<TorrServerRequestException>() != null
                 ) {
                     logger.debug(error) { "torrserver: cannot check the torrent before playback" }
                 } else {
@@ -126,8 +129,8 @@ class PlaybackFileService(
             torrServer.awaitFiles(woken.hash)
             true
         }.onFailure { error ->
-            if (error.hasTypeNamed("TorrServerUnavailableException") ||
-                error.hasTypeNamed("TorrServerRequestException")
+            if (error.findCause<TorrServerUnavailableException>() != null ||
+                error.findCause<TorrServerRequestException>() != null
             ) {
                 logger.warn(error) { "torrserver: cannot wake $hash for playback" }
             } else {
@@ -136,6 +139,3 @@ class PlaybackFileService(
         }.getOrDefault(false)
     }
 }
-
-private fun Throwable.hasTypeNamed(name: String): Boolean =
-    generateSequence(this) { it.cause }.any { it.javaClass.simpleName == name }

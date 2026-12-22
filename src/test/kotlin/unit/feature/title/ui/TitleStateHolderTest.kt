@@ -1,13 +1,11 @@
 package com.github.korurg.unit.feature.title.ui
 
-import com.github.korurg.feature.title.TitleStatusService
 import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleCatalog
 import com.github.korurg.feature.title.domain.TitleCatalogUpdate
 import com.github.korurg.feature.title.domain.TitleEpisodesModel
 import com.github.korurg.feature.title.domain.TitleLoadResult
 import com.github.korurg.feature.title.domain.TitleOpenTarget
-import com.github.korurg.feature.title.domain.TitleRelease
 import com.github.korurg.feature.title.domain.TitleReleaseResponse
 import com.github.korurg.feature.title.domain.TitleReloadResult
 import com.github.korurg.feature.title.domain.TitleSearchOutcome
@@ -18,6 +16,7 @@ import com.github.korurg.feature.title.ui.TitleStateHolder
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.playback.PlaybackRequest
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.status.TitleStatus
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
@@ -42,15 +41,20 @@ import kotlin.test.assertNull
  */
 class TitleStateHolderTest {
 
-    private val release = TitleRelease(
-        key = "release",
+    private val release = SearchResult(
         title = "Dune",
         size = 1_000,
         quality = VideoQuality.P1080,
-        tracker = "rutracker",
-        seeders = 10,
+        categories = emptyList(),
+        audio = emptyList(),
         seasons = emptyList(),
-        torrentLink = "magnet:?xt=urn:btih:${"a".repeat(40)}",
+        seeders = 10,
+        peers = null,
+        episodeCount = 0,
+        avgEpisodeSeconds = null,
+        totalSeconds = null,
+        link = "magnet:?xt=urn:btih:${"a".repeat(40)}",
+        tracker = "rutracker",
     )
 
     private fun target(name: String) = TitleOpenTarget.Release(
@@ -115,22 +119,16 @@ class TitleStateHolderTest {
                 TitleEpisodesModel.EMPTY,
                 emptyList(),
             )
-        }
-        val statuses = mock<TitleStatusService> {
             on { setStatus(any(), any()) } doReturn setStatusResult
             on { setFavorite(any(), any()) } doReturn setFavoriteResult
         }
-        return Fixture(service, statuses, updates)
+        return Fixture(service, updates)
     }
 
     private fun Fixture.holder(): TitleStateHolder =
-        TitleStateHolder(screen, statuses, CoroutineScope(testUnconfinedDispatcher()))
+        TitleStateHolder(screen, CoroutineScope(testUnconfinedDispatcher()))
 
-    private class Fixture(
-        val screen: TitleScreenScenarioService,
-        val statuses: TitleStatusService,
-        val updates: MutableSharedFlow<TitleCatalogUpdate>,
-    )
+    private class Fixture(val screen: TitleScreenScenarioService, val updates: MutableSharedFlow<TitleCatalogUpdate>)
 
     @Test
     fun `reset clears the stored id, the resume file and the notice`() {

@@ -3,12 +3,12 @@ package com.github.korurg.feature.title.ui
 import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleEpisodesModel
 import com.github.korurg.feature.title.domain.TitleFact
-import com.github.korurg.feature.title.domain.TitleReleaseEvaluation
 import com.github.korurg.feature.title.domain.TitleReleaseQuery
 import com.github.korurg.feature.title.domain.TitleReleaseResponse
 import com.github.korurg.feature.title.domain.TitleTorrent
 import com.github.korurg.feature.title.domain.facts
 import com.github.korurg.shared.i18n.MessageKey
+import com.github.korurg.shared.ranking.ReleaseEvaluation
 import com.github.korurg.shared.status.TitleStatus
 
 /** Everything the title card renders, as one object: one source, not a dozen parameters. */
@@ -30,7 +30,7 @@ data class TitleDetailsModel(
     /** Response season. */
     val responseSeason: Int? = null,
     /** Evaluations. */
-    val evaluations: Map<String, TitleReleaseEvaluation> = emptyMap(),
+    val evaluations: Map<String, ReleaseEvaluation> = emptyMap(),
     /** Best key. */
     val bestKey: String? = null,
     /** Whether loading. */

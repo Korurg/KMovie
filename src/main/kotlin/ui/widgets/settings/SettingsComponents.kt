@@ -15,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.github.korurg.shared.i18n.MessageKey
+import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.CardColor
 
 @Composable
@@ -71,5 +73,16 @@ fun SettingsDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(vertical = 12.dp),
         color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+@Composable
+fun SettingsErrorMessage(messageKey: MessageKey?) {
+    messageKey ?: return
+    Text(
+        text = localizedText(messageKey),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(top = 8.dp),
     )
 }

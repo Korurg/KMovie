@@ -1,6 +1,5 @@
 package com.github.korurg.integration.feature.title
 
-import com.github.korurg.database.GenreRepository
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.WatchProgressRepository
@@ -8,26 +7,23 @@ import com.github.korurg.di.configurationModule
 import com.github.korurg.di.coroutineModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
-import com.github.korurg.feature.collection.CollectionStatusService
+import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.collection.di.collectionModule
+import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
+import com.github.korurg.feature.docker.DockerService
 import com.github.korurg.feature.episodes.EpisodeCatalogService
 import com.github.korurg.feature.episodes.di.episodesModule
 import com.github.korurg.feature.jackett.SearchService
-import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.title.TitleScenarioSourcesService
 import com.github.korurg.feature.title.TitleService
-import com.github.korurg.feature.title.TitleStatusService
 import com.github.korurg.feature.title.di.titleModule
 import com.github.korurg.feature.title.domain.TitleAudioPort
+import com.github.korurg.feature.title.domain.TitleCollectionPort
 import com.github.korurg.feature.title.domain.TitleLoadError
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.title.domain.TitlePlaybackPort
-import com.github.korurg.feature.title.domain.TitleRankingPort
-import com.github.korurg.feature.title.domain.TitleRankingRequest
-import com.github.korurg.feature.title.domain.TitleReleaseRanking
-import com.github.korurg.feature.title.domain.TitleScenarioPorts
 import com.github.korurg.feature.title.domain.TitleWatchOutcome
 import com.github.korurg.feature.title.domain.TitleWatchPort
+import com.github.korurg.feature.title.screen.TitleCardCollaborators
 import com.github.korurg.feature.title.screen.TitleScreenScenarioService
 import com.github.korurg.feature.tmdb.TmdbCatalogRefreshService
 import com.github.korurg.feature.tmdb.TmdbCatalogService
@@ -40,15 +36,22 @@ import com.github.korurg.feature.tmdb.domain.TmdbCrewMember
 import com.github.korurg.feature.tmdb.domain.TmdbGenre
 import com.github.korurg.feature.tmdb.domain.TmdbSpokenLanguage
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
-import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
-import com.github.korurg.feature.torrserver.TorrServerApiService
+import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.client.TorrServerClient
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.episode.EpisodeRef
+import com.github.korurg.shared.error.TmdbUnreachableException
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.playback.PlaybackRequest
+import com.github.korurg.shared.ranking.RecommendationProfile
+import com.github.korurg.shared.ranking.ReleaseRanking
+import com.github.korurg.shared.ranking.ReleaseRankingPort
+import com.github.korurg.shared.release.ReleaseSort
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.serialization.AppJson
+import com.github.korurg.shared.status.TitleStatus
+import com.github.korurg.shared.window.MonitorSize
 import com.github.korurg.unit.shared.coroutines.testIoDispatcher
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CompletableDeferred
@@ -119,6 +122,13 @@ class TitleCardCatalogTest {
                 module {
                     single { ReleaseTorrentRepository(get()) }
                     single { WatchProgressRepository(get()) }
+                    single<CollectionPlaybackPort> {
+                        object : CollectionPlaybackPort {
+                            override val available: StateFlow<Boolean> = MutableStateFlow(false)
+
+                            override fun play(request: PlaybackRequest) = Unit
+                        }
+                    }
                 },
             )
         }
@@ -127,10 +137,7 @@ class TitleCardCatalogTest {
     private fun scenario(): TitleScreenScenarioService {
         val koin = KoinPlatform.getKoin()
         val catalog = TmdbCatalogService(
-            storage = TmdbCatalogStorageService(
-                koin.get<TmdbTitleRepository>(),
-                koin.get<GenreRepository>(),
-            ),
+            storage = TmdbCatalogStorageService(koin.get<TmdbTitleRepository>()),
             fetchDetails = { type, id, _ ->
                 fetches++
                 responder(type, id)
@@ -140,7 +147,7 @@ class TitleCardCatalogTest {
             scope = scope,
             ioDispatcher = ioDispatcher,
         )
-        val sources = TitleScenarioSourcesService(
+        return TitleScreenScenarioService(
             titleService = koin.get<TitleService>(),
             episodes = koin.get<EpisodeCatalogService>(),
             catalog = catalog,
@@ -149,17 +156,39 @@ class TitleCardCatalogTest {
                 prepare = { error("Jackett is not used") },
                 fetch = { _, _, _ -> error("Jackett is not used") },
             ),
-            torrServer = TorrServerApiService(
-                TorrServerClient(koin.get<HttpClient>(), AppJson.network) { "http://127.0.0.1:0" },
+            torrServer = TorrServerService(
+                docker = DockerService(AppJson.network),
+                client = TorrServerClient(koin.get<HttpClient>(), AppJson.network) { "http://127.0.0.1:0" },
+                configuration = koin.get(),
+                scope = koin.get(),
             ),
-            status = TitleStatusService(koin.get<CollectionStatusService>()),
+            collaborators = collaborators(koin.get<CollectionService>()),
         )
-        return TitleScreenScenarioService(sources = sources, ports = ports, ioDispatcher = ioDispatcher)
     }
 
-    private val ports = TitleScenarioPorts(
-        ranking = object : TitleRankingPort {
-            override suspend fun rank(request: TitleRankingRequest): TitleReleaseRanking = error("Ranking is not used")
+    private fun collaborators(collection: CollectionService) = TitleCardCollaborators(
+        collection = object : TitleCollectionPort {
+            override suspend fun stateOf(titleId: Long) = collection.stateOf(titleId)
+
+            override suspend fun setStatus(titleId: Long, status: TitleStatus) = collection.setStatus(titleId, status)
+
+            override suspend fun setFavorite(titleId: Long, favorite: Boolean) =
+                collection.setFavorite(titleId, favorite)
+        },
+        ioDispatcher = ioDispatcher,
+        ranking = object : ReleaseRankingPort {
+            override suspend fun profile(
+                monitorSize: MonitorSize?,
+                targetSeason: Int?,
+                titleId: Long?,
+            ): RecommendationProfile = error("Ranking is not used")
+
+            override fun rank(
+                results: List<SearchResult>,
+                sort: ReleaseSort,
+                descending: Boolean,
+                profile: RecommendationProfile,
+            ): ReleaseRanking = error("Ranking is not used")
         },
         watch = object : TitleWatchPort {
             override val inProgress: StateFlow<Set<String>> = MutableStateFlow(emptySet())

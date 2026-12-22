@@ -5,13 +5,17 @@ import com.github.korurg.database.domain.application.ReleaseRecord
 import com.github.korurg.database.domain.application.ReleaseSaveRequest
 import com.github.korurg.database.domain.application.TitleRecord
 import com.github.korurg.database.domain.application.TorrentSaveRequest
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.categoryKey
-import com.github.korurg.feature.torrserver.TorrServerApiService
+import com.github.korurg.feature.torrserver.TorrServerService
+import com.github.korurg.feature.torrserver.domain.AddTorrentFailure
 import com.github.korurg.feature.torrserver.domain.AddTorrentResult
 import com.github.korurg.feature.torrserver.domain.InProgress
 import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.TorrServerRequestException
+import com.github.korurg.shared.error.TorrServerUnavailableException
+import com.github.korurg.shared.error.findCause
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.pickVideo
 import com.github.korurg.shared.video.VideoQuality
@@ -35,7 +39,7 @@ private val logger = KotlinLogging.logger {}
  * sees it and its disk cache survives restarts.
  */
 class LibraryAddService(
-    private val torrServer: TorrServerApiService,
+    private val torrServer: TorrServerService,
     private val repository: ReleaseTorrentRepository,
     /** Links a just-added release to the title it was picked for. */
     private val linkTitle: suspend (TitleRecord, ReleaseRecord) -> Unit = { _, _ -> },
@@ -71,8 +75,8 @@ class LibraryAddService(
         },
     ): AddTorrentResult {
         val link = result.torrentLink
-            ?: return AddTorrentResult.Failed("noTorrentLink")
-        if (isAdding(link)) return AddTorrentResult.Failed("torrServerAddInProgress")
+            ?: return AddTorrentResult.Failed(AddTorrentFailure.NO_LINK)
+        if (isAdding(link)) return AddTorrentResult.Failed(AddTorrentFailure.IN_PROGRESS)
         pending.add(link)
         return try {
             // Written first: the release is what the user chose, and it survives a
@@ -114,7 +118,7 @@ class LibraryAddService(
             files.pickVideo()
         },
     ): AddTorrentResult {
-        if (isAdding(link)) return AddTorrentResult.Failed("torrServerAddInProgress")
+        if (isAdding(link)) return AddTorrentResult.Failed(AddTorrentFailure.IN_PROGRESS)
         pending.add(link)
         return try {
             val added = addTorrent(link, title, null).getOrElse { error ->
@@ -136,8 +140,8 @@ class LibraryAddService(
     ): AddTorrentResult {
         val files = runCatchingCancellable { torrServer.awaitFiles(added.hash) }
             .onFailure { error ->
-                if (error.hasTypeNamed("TorrServerUnavailableException") ||
-                    error.hasTypeNamed("TorrServerRequestException")
+                if (error.findCause<TorrServerUnavailableException>() != null ||
+                    error.findCause<TorrServerRequestException>() != null
                 ) {
                     logger.warn(error) { "torrserver: metadata wait failed" }
                 } else {
@@ -156,24 +160,21 @@ class LibraryAddService(
     }
 
     private fun failureFor(message: String, error: Throwable): AddTorrentResult = when {
-        error.hasTypeNamed("TorrServerUnavailableException") -> {
+        error.findCause<TorrServerUnavailableException>() != null -> {
             logger.warn(error) { "torrserver: unavailable while adding" }
-            AddTorrentResult.Failed("torrServerUnavailable")
+            AddTorrentResult.Failed(AddTorrentFailure.SERVER_UNAVAILABLE)
         }
 
-        error.hasTypeNamed("TorrServerRequestException") -> {
+        error.findCause<TorrServerRequestException>() != null -> {
             logger.warn(error) { message }
-            AddTorrentResult.Failed("torrServerAddFailed")
+            AddTorrentResult.Failed(AddTorrentFailure.REQUEST_REJECTED)
         }
 
         else -> {
             logger.error(error) { message }
-            AddTorrentResult.Failed("torrServerAddFailed")
+            AddTorrentResult.Failed(AddTorrentFailure.UNEXPECTED)
         }
     }
-
-    private fun Throwable.hasTypeNamed(name: String): Boolean =
-        generateSequence(this) { it.cause }.any { it.javaClass.simpleName == name }
 
     private suspend fun storeRelease(result: SearchResult, link: String): ReleaseRecord? = withContext(ioDispatcher) {
         runCatching {

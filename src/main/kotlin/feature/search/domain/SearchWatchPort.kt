@@ -1,12 +1,10 @@
 package com.github.korurg.feature.search.domain
 
 import com.github.korurg.shared.audio.AudioOption
+import com.github.korurg.shared.release.SearchResult
 
-/** Watch pipeline adapter; the search feature only knows its own models. */
+/** Runs the watch/audio pipeline for one search release. */
 interface SearchWatchPort {
-    /** Adds and plays [result], asking the screen for a dubbing choice through [pickAudio]. */
-    suspend fun watch(
-        result: SearchRelease,
-        pickAudio: suspend (List<AudioOption>) -> AudioOption?,
-    ): SearchWatchOutcome
+    /** Watches [result], asking for an audio choice through [pickAudio] when needed. */
+    suspend fun watch(result: SearchResult, pickAudio: suspend (List<AudioOption>) -> AudioOption?): SearchWatchOutcome
 }

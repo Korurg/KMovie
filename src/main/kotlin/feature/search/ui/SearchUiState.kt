@@ -1,13 +1,13 @@
 package com.github.korurg.feature.search.ui
 
 import com.github.korurg.feature.search.domain.SearchFilterSelection
-import com.github.korurg.feature.search.domain.SearchRankingProfile
-import com.github.korurg.feature.search.domain.SearchReleaseEvaluation
 import com.github.korurg.feature.search.domain.SearchResponse
 import com.github.korurg.feature.search.domain.SearchRunKey
 import com.github.korurg.feature.search.domain.SearchSortOption
 import com.github.korurg.feature.search.domain.SearchSuggestion
 import com.github.korurg.shared.i18n.MessageKey
+import com.github.korurg.shared.ranking.RecommendationProfile
+import com.github.korurg.shared.ranking.ReleaseEvaluation
 import com.github.korurg.shared.video.VideoQuality
 
 /**
@@ -36,11 +36,11 @@ data class SearchUiState(
     /** Current response. */
     val response: SearchResponse = SearchResponse(),
     /** Release evaluations keyed by release key. */
-    val evaluations: Map<String, SearchReleaseEvaluation> = emptyMap(),
+    val evaluations: Map<String, ReleaseEvaluation> = emptyMap(),
     /** Best release key. */
     val bestKey: String? = null,
     /** Ranking profile of the last executed search. */
-    val lastProfile: SearchRankingProfile? = null,
+    val lastProfile: RecommendationProfile? = null,
     /** Whether the current response was loaded. */
     val searched: Boolean = false,
     /** Whether a search is running. */

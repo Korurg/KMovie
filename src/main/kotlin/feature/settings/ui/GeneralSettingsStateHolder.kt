@@ -57,38 +57,37 @@ class GeneralSettingsStateHolder(
         val current = _state.value
         val trimmed = current.root.trim()
         if (!AppPaths.isAbsolute(trimmed) || trimmed == current.savedRoot) return
-        val config = configurationService.appConfig
-        configurationService.save(
-            appConfig = config.copy(paths = config.paths.copy(root = trimmed)),
-        )
-        _state.update {
-            it.copy(savedRoot = trimmed, rootPending = false)
+        val result = configurationService.updateSection { current ->
+            current.copy(paths = current.paths.copy(root = trimmed))
+        }
+        if (result.isSuccess) {
+            _state.update {
+                it.copy(savedRoot = trimmed, rootPending = false)
+            }
         }
     }
 
     /** Changes and applies the log level. */
     fun onLogLevelSelected(level: LogLevelOption) {
-        val config = configurationService.appConfig
         val next = level.toConfig()
-        configurationService.save(
-            appConfig = config.copy(
-                generalConfig = config.generalConfig.copy(logLevel = next),
-            ),
-        )
-        loggingService.setLevel(next)
-        logger.info { "logging: level changed to ${next.name}" }
-        _state.update { it.copy(logLevel = level) }
+        val result = configurationService.updateSection { current ->
+            current.copy(generalConfig = current.generalConfig.copy(logLevel = next))
+        }
+        if (result.isSuccess) {
+            loggingService.setLevel(next)
+            logger.info { "logging: level changed to ${next.name}" }
+            _state.update { it.copy(logLevel = level) }
+        }
     }
 
     /** Saves the UI language into the configuration. */
     fun onLanguageChanged(language: Language) {
-        val config = configurationService.appConfig
-        configurationService.save(
-            appConfig = config.copy(
-                generalConfig = config.generalConfig.copy(language = language),
-            ),
-        )
-        _state.update { it.copy(language = language) }
+        val result = configurationService.updateSection { current ->
+            current.copy(generalConfig = current.generalConfig.copy(language = language))
+        }
+        if (result.isSuccess) {
+            _state.update { it.copy(language = language) }
+        }
     }
 
     private fun LogLevel.toOption(): LogLevelOption = when (this) {

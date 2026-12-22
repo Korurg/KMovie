@@ -4,7 +4,7 @@ import com.github.korurg.feature.torrserver.api.response.TorrentStatus
 import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 
 /** Maps the wire torrent status to the integration's public domain model. */
-fun TorrentStatus.toSnapshot(): TorrentSnapshot = TorrentSnapshot(
+internal fun TorrentStatus.toSnapshot(): TorrentSnapshot = TorrentSnapshot(
     hash = hash,
     title = title,
     name = name,

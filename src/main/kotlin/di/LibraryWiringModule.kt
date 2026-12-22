@@ -2,7 +2,6 @@ package com.github.korurg.di
 
 import com.github.korurg.feature.audio.AudioService
 import com.github.korurg.feature.episodes.EpisodeCatalogService
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.library.WatchReleaseService
 import com.github.korurg.feature.library.domain.LibraryAudioPort
 import com.github.korurg.feature.library.domain.LibraryEpisodeFilePort
@@ -11,6 +10,7 @@ import com.github.korurg.feature.library.domain.WatchReleasePorts
 import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.playback.PlaybackRequest
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.torrent.TorrentFile
 import org.koin.dsl.module
 

@@ -5,6 +5,7 @@ import com.github.korurg.feature.proxy.domain.ProxyModeOption
 import com.github.korurg.feature.proxy.domain.ProxyServerUi
 import com.github.korurg.feature.proxy.domain.ProxySettingsSnapshot
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.i18n.MessageKey
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,48 +30,66 @@ class ProxySettingsStateHolder(private val service: ProxySettingsService, privat
 
     /** Selects and persists the routing mode. */
     fun onModeSelected(mode: ProxyModeOption) {
-        _state.update { it.copy(mode = mode) }
-        service.updateMode(mode)
+        val result = service.updateMode(mode)
+        _state.update { it.copy(mode = mode).withSaveResult(result) }
     }
 
     /** Saves an edited server entry; disabling or enabling it clears the learned routes. */
     fun onServerChanged(index: Int, server: ProxyServerUi) {
-        _state.update { current ->
-            if (index !in current.servers.indices) return@update current
-            val servers = current.servers.toMutableList().also { it[index] = server }
-            current.copy(servers = servers)
+        if (index !in _state.value.servers.indices) return
+        val result = service.updateServer(index, server)
+        if (result.isFailure) {
+            _state.update { it.copy(messageKey = MessageKey.CONFIG_SAVE_FAILED) }
+            return
         }
-        service.updateServer(index, server)
-        val learned = service.initial().learned
-        _state.update { it.copy(learned = learned) }
+        _state.update { current ->
+            current.copy(
+                servers = current.servers.toMutableList().also { it[index] = server },
+                learned = service.initial().learned,
+                messageKey = null,
+            )
+        }
     }
 
     /** Removes a server entry and forgets the routes learned against it. */
     fun onServerRemoved(index: Int) {
-        val removedId = _state.value.servers.getOrNull(index)?.id
+        if (index !in _state.value.servers.indices) return
+        val result = service.removeServer(index)
+        if (result.isFailure) {
+            _state.update { it.copy(messageKey = MessageKey.CONFIG_SAVE_FAILED) }
+            return
+        }
+        val removedId = _state.value.servers[index].id
         _state.update { current ->
-            if (index !in current.servers.indices) return@update current
             current.copy(
                 servers = current.servers.filterIndexed { position, _ -> position != index },
-                checks = if (removedId != null) current.checks - removedId else current.checks,
+                checks = current.checks - removedId,
+                learned = service.initial().learned,
+                messageKey = null,
             )
         }
-        service.removeServer(index)
-        val learned = service.initial().learned
-        _state.update { it.copy(learned = learned) }
     }
 
     /** Adds a new empty server entry and forgets the old learned routes. */
     fun onAddServer() {
-        val server = service.addServer()
-        val learned = service.initial().learned
-        _state.update { it.copy(servers = it.servers + server, learned = learned) }
+        val server = service.addServer().getOrNull()
+        if (server == null) {
+            _state.update { it.copy(messageKey = MessageKey.CONFIG_SAVE_FAILED) }
+            return
+        }
+        _state.update { current ->
+            current.copy(
+                servers = current.servers + server,
+                learned = service.initial().learned,
+                messageKey = null,
+            )
+        }
     }
 
     /** Saves the exclusion list draft. */
     fun onExclusionsChanged(value: String) {
-        _state.update { it.copy(exclusions = value) }
-        service.updateExclusions(value)
+        val result = service.updateExclusions(value)
+        _state.update { it.copy(exclusions = value).withSaveResult(result) }
     }
 
     /** Runs a ping check for the server entry. */
@@ -144,3 +163,6 @@ private fun ProxySettingsSnapshot.toUiState(): ProxySettingsUiState = ProxySetti
     exclusions = exclusions,
     learned = learned,
 )
+
+private fun ProxySettingsUiState.withSaveResult(result: Result<Unit>): ProxySettingsUiState =
+    copy(messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null)

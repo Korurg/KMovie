@@ -4,6 +4,7 @@ import com.github.korurg.feature.proxy.domain.AddressHealth
 import com.github.korurg.feature.proxy.domain.HostPreference
 import com.github.korurg.feature.proxy.domain.ProxyModeOption
 import com.github.korurg.feature.proxy.domain.ProxyServerUi
+import com.github.korurg.shared.i18n.MessageKey
 
 /** Immutable state of the proxy settings screen. */
 data class ProxySettingsUiState(
@@ -23,4 +24,6 @@ data class ProxySettingsUiState(
     val learned: List<HostPreference> = emptyList(),
     /** Pending and finished checks per server id. */
     val checks: Map<String, ProxyServerCheckUiState> = emptyMap(),
+    /** User-visible error of the last save, if any. */
+    val messageKey: MessageKey? = null,
 )

@@ -34,7 +34,6 @@ fun tmdbModule() = module {
     single {
         PopularTmdbService(
             fetchPopular = { media, language -> get<TmdbService>().popular(media, language = language) },
-            titleRepository = get(),
             popularRepository = get(),
         )
     }
@@ -48,7 +47,7 @@ fun tmdbModule() = module {
             scope = get(),
         )
     }
-    single { TmdbCatalogStorageService(get(), get()) }
+    single { TmdbCatalogStorageService(get()) }
     single { TmdbCatalogRefreshService() }
     single { TmdbGenreService(get(), get(), get()) }
     single { TmdbSettingsService(get(), get(), get(), get()) }

@@ -1,9 +1,9 @@
 package com.github.korurg.integration.feature.tmdb
 
-import com.github.korurg.database.GenreRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.domain.tmdb.TmdbTitleSaveRequest
 import com.github.korurg.database.domain.tmdb.TmdbTitleTranslation
+import com.github.korurg.database.translations
 import com.github.korurg.feature.tmdb.TmdbCatalogRefreshService
 import com.github.korurg.feature.tmdb.TmdbCatalogService
 import com.github.korurg.feature.tmdb.TmdbCatalogStorageService
@@ -15,7 +15,7 @@ import com.github.korurg.feature.tmdb.domain.TmdbGenre
 import com.github.korurg.feature.tmdb.domain.TmdbSeason
 import com.github.korurg.feature.tmdb.domain.TmdbSpokenLanguage
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
-import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
+import com.github.korurg.shared.error.TmdbUnreachableException
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
@@ -71,7 +71,6 @@ class TmdbCatalogServiceTest {
 
     private val sql: KSqlClient
     private val titleRepository: TmdbTitleRepository
-    private val genreRepository: GenreRepository
     private val ioDispatcher = testIoDispatcher()
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
@@ -95,7 +94,6 @@ class TmdbCatalogServiceTest {
             setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
         }
         titleRepository = TmdbTitleRepository(sql)
-        genreRepository = GenreRepository(sql)
     }
 
     @AfterTest
@@ -106,7 +104,7 @@ class TmdbCatalogServiceTest {
     }
 
     private fun createService(): TmdbCatalogService = TmdbCatalogService(
-        storage = TmdbCatalogStorageService(titleRepository, genreRepository),
+        storage = TmdbCatalogStorageService(titleRepository),
         fetchDetails = { type, id, language ->
             fetches++
             requestedLanguages += language

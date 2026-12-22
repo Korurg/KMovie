@@ -28,6 +28,7 @@ import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.widgets.settings.Choice
 import com.github.korurg.ui.widgets.settings.SettingChoice
 import com.github.korurg.ui.widgets.settings.SettingsDivider
+import com.github.korurg.ui.widgets.settings.SettingsErrorMessage
 import com.github.korurg.ui.widgets.settings.SettingsItem
 import com.github.korurg.ui.widgets.settings.SettingsPage
 import com.github.korurg.ui.widgets.settings.SettingsSection
@@ -55,6 +56,7 @@ fun ProxySettingsMenu() {
         title = localizedText("proxySettings"),
         description = localizedText("proxySettingsDescription"),
     ) {
+        SettingsErrorMessage(state.messageKey)
         ProxyModeSection(mode = state.mode, onModeSelect = stateHolder::onModeSelected)
         ProxyServersSection(
             state = state,
