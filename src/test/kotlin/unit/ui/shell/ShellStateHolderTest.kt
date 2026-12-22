@@ -10,8 +10,11 @@ import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.domain.TorrServerState
 import com.github.korurg.feature.update.UpdateService
 import com.github.korurg.feature.update.domain.AppVersion
+import com.github.korurg.feature.update.domain.DownloadProgress
+import com.github.korurg.feature.update.domain.UpdateError
 import com.github.korurg.feature.update.domain.UpdatePhase
 import com.github.korurg.feature.update.domain.UpdateState
+import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.ui.shell.COLLECTION_KEY
@@ -21,12 +24,18 @@ import com.github.korurg.ui.shell.ShellStateHolder
 import com.github.korurg.ui.shell.toTitleTarget
 import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -67,6 +76,105 @@ class ShellStateHolderTest {
 
         assertTrue(holder.state.value.restartPending)
         assertEquals("1.2.3", holder.state.value.currentVersion)
+    }
+
+    private fun version(text: String): AppVersion = checkNotNull(AppVersion.parse(text))
+
+    private fun noticeHolder(service: UpdateService, delayMillis: Long): ShellStateHolder = ShellStateHolder(
+        configuration,
+        torrServer,
+        playback,
+        service,
+        CoroutineScope(testUnconfinedDispatcher()),
+    ).also { it.updateNoticeAutoHideMillis = delayMillis }
+
+    @Test
+    fun `available update notice is hidden until a newer version appears`() {
+        val version2 = version("2.0.0")
+        val version3 = version("3.0.0")
+        updateState.value = UpdateState(phase = UpdatePhase.AVAILABLE, latestVersion = version2)
+        assertEquals("2.0.0", holder.state.value.updateNotice?.version)
+        holder.onUpdateNoticeDismissed()
+        assertNull(holder.state.value.updateNotice)
+        updateState.value = UpdateState(
+            phase = UpdatePhase.DOWNLOADING,
+            latestVersion = version2,
+            progress = DownloadProgress(10, 100),
+        )
+        assertNull(holder.state.value.updateNotice)
+        updateState.value = UpdateState(phase = UpdatePhase.AVAILABLE, latestVersion = version2)
+        assertNull(holder.state.value.updateNotice)
+        updateState.value = UpdateState(phase = UpdatePhase.AVAILABLE, latestVersion = version3)
+        assertEquals("3.0.0", holder.state.value.updateNotice?.version)
+        updateState.value = UpdateState(phase = UpdatePhase.RESTART_PENDING, latestVersion = version3)
+        assertNull(holder.state.value.updateNotice)
+    }
+
+    @Test
+    fun `auto hide pauses on hover and hides the version until launch`() {
+        val version2 = version("2.0.0")
+        val flow = MutableStateFlow(UpdateState())
+        val service = mock<UpdateService> { on { state } doReturn flow }
+        val noticeHolder = noticeHolder(service, delayMillis = 40)
+        flow.value = UpdateState(phase = UpdatePhase.AVAILABLE, latestVersion = version2)
+        assertEquals("2.0.0", noticeHolder.state.value.updateNotice?.version)
+        noticeHolder.onUpdateNoticeHoverChanged(true)
+        runBlocking { delay(100) }
+        assertEquals("2.0.0", noticeHolder.state.value.updateNotice?.version)
+        noticeHolder.onUpdateNoticeHoverChanged(false)
+        runBlocking { withTimeout(1000) { noticeHolder.state.first { it.updateNotice == null } } }
+        flow.value = UpdateState(phase = UpdatePhase.CHECKING)
+        flow.value = UpdateState(phase = UpdatePhase.AVAILABLE, latestVersion = version2)
+        assertNull(noticeHolder.state.value.updateNotice)
+        flow.value = UpdateState(phase = UpdatePhase.AVAILABLE, latestVersion = version("3.0.0"))
+        assertEquals("3.0.0", noticeHolder.state.value.updateNotice?.version)
+    }
+
+    @Test
+    fun `update card shows progress and retryable errors and disables auto hide`() {
+        val version2 = version("2.0.0")
+        val flow = MutableStateFlow(UpdateState())
+        var updateCalls = 0
+        var retryCalls = 0
+        val service = mock<UpdateService> {
+            on { state } doReturn flow
+            on { installAvailableUpdate() } doAnswer {
+                updateCalls += 1
+                Unit
+            }
+            on { retry() } doAnswer {
+                retryCalls += 1
+                Unit
+            }
+        }
+        val noticeHolder = noticeHolder(service, delayMillis = 30)
+        flow.value = UpdateState(phase = UpdatePhase.AVAILABLE, latestVersion = version2)
+        noticeHolder.onUpdateRequested()
+        assertEquals(1, updateCalls)
+        runBlocking { delay(70) }
+        assertEquals("2.0.0", noticeHolder.state.value.updateNotice?.version)
+
+        val progress = DownloadProgress(50, 100)
+        flow.value = UpdateState(phase = UpdatePhase.DOWNLOADING, latestVersion = version2, progress = progress)
+        val downloading = noticeHolder.state.value.updateNotice
+        assertNotNull(downloading)
+        assertTrue(downloading.downloading)
+        assertEquals(progress, downloading.progress)
+        runBlocking { delay(70) }
+        assertNotNull(noticeHolder.state.value.updateNotice)
+
+        flow.value = UpdateState(
+            phase = UpdatePhase.FAILED,
+            latestVersion = version2,
+            error = UpdateError.DOWNLOAD_FAILED,
+        )
+        assertEquals(MessageKey.UPDATE_DOWNLOAD_FAILED, noticeHolder.state.value.updateNotice?.errorMessageKey)
+        assertTrue(noticeHolder.state.value.updateNotice?.canRetry == true)
+        noticeHolder.onUpdateRetryRequested()
+        assertEquals(1, retryCalls)
+        flow.value = UpdateState(phase = UpdatePhase.FAILED, latestVersion = version2, error = UpdateError.NOT_WRITABLE)
+        assertEquals(MessageKey.UPDATE_NOT_WRITABLE, noticeHolder.state.value.updateNotice?.errorMessageKey)
+        assertFalse(noticeHolder.state.value.updateNotice?.canRetry ?: true)
     }
 
     @Test
