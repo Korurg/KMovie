@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 private val logger = KotlinLogging.logger {}
@@ -158,6 +159,7 @@ class PlaybackService(
         val titleId = files.resolveTitleId(request)
         val preferred = audio.preferredAudio(request, resumed, titleId)
         files.markWatched(hash, request, file, episodeId, preferred)
+        if (titleId != null) hooks.status.onStarted(titleId)
         val startSeconds = startPosition(resumed?.positionSeconds, request.restartFromBeginning)
         val launch = hooks.commandBuilder.build(
             executable,
@@ -168,11 +170,12 @@ class PlaybackService(
         logger.info { "vlc: starting ${launch.safeCommand().joinToString(" ")}" }
         val process = startProcess(launch, executable) ?: return
         val initial = Playhead(position = startSeconds, duration = resumed?.durationSeconds ?: 0, finished = false)
+        val finishNotified = AtomicBoolean(false)
         val running = PlaybackSession(
             launch = launch,
             process = process,
             initial = initial,
-            storage = { playhead -> files.store(hash, request.filePath, file.id, episodeId, playhead) },
+            storage = sessionStorage(request, file.id, episodeId, titleId, finishNotified),
             options = PlaybackSessionOptions(
                 initialAudioTrackIndex = preferred.trackIndex,
                 audioStorage = { stream ->
@@ -204,6 +207,19 @@ class PlaybackService(
             session.compareAndSet(running, null)
             running.stop()
             _active.compareAndSet(request, null)
+        }
+    }
+
+    private fun sessionStorage(
+        request: PlaybackRequest,
+        fileId: Int,
+        episodeId: Long?,
+        titleId: Long?,
+        finishNotified: AtomicBoolean,
+    ): suspend (Playhead) -> Unit = { playhead ->
+        files.store(request.torrentHash.lowercase(), request.filePath, fileId, episodeId, playhead)
+        if (playhead.finished && titleId != null && finishNotified.compareAndSet(false, true)) {
+            hooks.status.onFinished(titleId)
         }
     }
 

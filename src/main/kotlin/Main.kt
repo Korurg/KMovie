@@ -15,6 +15,7 @@ import com.github.korurg.di.posterStoreModule
 import com.github.korurg.di.shellModule
 import com.github.korurg.di.torrentsWiringModule
 import com.github.korurg.feature.audio.di.audioModule
+import com.github.korurg.feature.collection.di.collectionModule
 import com.github.korurg.feature.episodes.di.episodesModule
 import com.github.korurg.feature.home.di.homeModule
 import com.github.korurg.feature.jackett.JackettDockerService
@@ -90,6 +91,7 @@ private fun applicationModules(logging: LoggingService): List<Module> = listOf(
     tmdbModule(),
     titleModule(),
     episodesModule(),
+    collectionModule(),
     searchModule(),
     recommendationModule(),
     speedTestModule(),

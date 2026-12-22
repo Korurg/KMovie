@@ -27,4 +27,6 @@ class PlaybackHooks(
      * episode mapping is read back: the player never talks to the title model.
      */
     val titleResolver: suspend (PlaybackRequest) -> Long? = { null },
+    /** Collection status transitions driven by playback start and finish. */
+    val status: PlaybackStatusHooks = PlaybackStatusHooks(),
 )

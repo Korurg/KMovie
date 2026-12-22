@@ -2,6 +2,7 @@ package com.github.korurg.database
 
 import com.github.korurg.database.domain.application.TitleRecord
 import com.github.korurg.database.domain.application.TitleSaveRequest
+import com.github.korurg.database.entity.application.Episode
 import com.github.korurg.database.entity.application.Title
 import com.github.korurg.database.entity.application.TitleOrigin
 import com.github.korurg.database.entity.application.id
@@ -9,6 +10,7 @@ import com.github.korurg.database.entity.application.updatedAt
 import com.github.korurg.shared.media.MediaType
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.desc
+import org.babyfish.jimmer.sql.kt.ast.expression.eq
 
 /**
  * The title library: titles themselves and how they are called.
@@ -114,4 +116,13 @@ class TitleRepository(private val client: KSqlClient) {
             select(table)
         }.limit(limit).execute(),
     )
+
+    /** Title that owns the episode row, or `null` when the episode does not exist. */
+    fun titleIdOfEpisode(episodeId: Long): Long? {
+        val episode = client.createQuery(Episode::class) {
+            where(table.id eq episodeId)
+            select(table)
+        }.fetchOneOrNull() ?: return null
+        return episode.title.id
+    }
 }
