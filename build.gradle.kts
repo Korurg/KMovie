@@ -106,14 +106,24 @@ tasks.named<CyclonedxAggregateTask>("cyclonedxBom") {
 
 val verifyUniversalUberJar = tasks.register("verifyUniversalUberJar") {
     group = "verification"
-    description = "Checks that the uber JAR has the launcher and Skiko native runtimes for every desktop OS."
+    description = "Checks that the uber JAR has the launcher, version and Skiko native runtimes."
     dependsOn("packageUberJarForCurrentOS")
 }
 
 afterEvaluate {
-    val universalUberJar = tasks.named<Jar>("packageUberJarForCurrentOS").flatMap { it.archiveFile }
+    val universalUberJarTask = tasks.named<Jar>("packageUberJarForCurrentOS")
+    universalUberJarTask.configure {
+        manifest {
+            attributes(
+                Attributes.Name.MAIN_CLASS.toString() to "com.github.korurg.MainKt",
+                Attributes.Name.IMPLEMENTATION_VERSION.toString() to appVersion,
+            )
+        }
+    }
+    val universalUberJar = universalUberJarTask.flatMap { it.archiveFile }
     verifyUniversalUberJar.configure {
         inputs.file(universalUberJar)
+        inputs.property("implementationVersion", appVersion)
         doLast {
             val jarFile = universalUberJar.get().asFile
             val requiredNativeLibs = listOf(
@@ -128,6 +138,12 @@ afterEvaluate {
                 val mainClass = jar.manifest?.mainAttributes?.getValue(Attributes.Name.MAIN_CLASS)
                 check(mainClass == "com.github.korurg.MainKt") {
                     "Unexpected Main-Class in ${jarFile.name}: $mainClass"
+                }
+                val implementationVersion =
+                    jar.manifest?.mainAttributes?.getValue(Attributes.Name.IMPLEMENTATION_VERSION)
+                check(implementationVersion == appVersion) {
+                    "Unexpected Implementation-Version in ${jarFile.name}: " +
+                        "$implementationVersion (expected $appVersion)"
                 }
                 val missing = requiredNativeLibs.filter { jar.getEntry(it) == null }
                 check(missing.isEmpty()) {
