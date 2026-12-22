@@ -14,10 +14,11 @@ import com.github.korurg.feature.settings.ui.AboutSettingsMenu
 import com.github.korurg.feature.settings.ui.GeneralSettingsMenu
 import com.github.korurg.feature.tmdb.ui.TmdbSettingsMenu
 import com.github.korurg.feature.torrserver.ui.TorrServerSettingsMenu
+import com.github.korurg.feature.update.ui.UpdatesSettingsMenu
 
 /** Settings section of the shell: navigation between the settings pages. */
 @Composable
-fun SettingsMenu(active: ActiveSettingsMenu, onSelect: (ActiveSettingsMenu) -> Unit) {
+fun SettingsMenu(active: ActiveSettingsMenu, currentVersion: String, onSelect: (ActiveSettingsMenu) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxHeight()
@@ -39,8 +40,9 @@ fun SettingsMenu(active: ActiveSettingsMenu, onSelect: (ActiveSettingsMenu) -> U
                 ActiveSettingsMenu.TMDB -> TmdbSettingsMenu()
                 ActiveSettingsMenu.TORRSERVER -> TorrServerSettingsMenu()
                 ActiveSettingsMenu.VLC -> VlcSettingsMenu()
-                ActiveSettingsMenu.ABOUT -> AboutSettingsMenu()
+                ActiveSettingsMenu.ABOUT -> AboutSettingsMenu(currentVersion)
                 ActiveSettingsMenu.PROXY -> ProxySettingsMenu()
+                ActiveSettingsMenu.UPDATES -> UpdatesSettingsMenu()
             }
         }
     }

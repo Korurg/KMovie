@@ -150,6 +150,26 @@ enum class MessageKey(
 
     /** Collection history delete failed. */
     COLLECTION_HISTORY_DELETE_FAILED("collectionHistoryDeleteFailed"),
+
+    // Updates
+
+    /** Update check failed. */
+    UPDATE_CHECK_FAILED("updateCheckFailed"),
+
+    /** Update download failed. */
+    UPDATE_DOWNLOAD_FAILED("updateDownloadFailed"),
+
+    /** Downloaded JAR failed SHA-256 verification. */
+    UPDATE_CHECKSUM_MISMATCH("updateChecksumMismatch"),
+
+    /** Update installation failed. */
+    UPDATE_INSTALL_FAILED("updateInstallFailed"),
+
+    /** Installation is unavailable outside a release JAR. */
+    UPDATE_NOT_SUPPORTED("updateNotSupported"),
+
+    /** The JAR directory is not writable. */
+    UPDATE_NOT_WRITABLE("updateNotWritable"),
     ;
 
     /** i18n key of the message. */

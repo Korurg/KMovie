@@ -42,6 +42,7 @@ fun ShellContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellA
 
                     Screen.SETTINGS -> SettingsMenu(
                         active = state.activeSettingsMenu,
+                        currentVersion = state.currentVersion,
                         onSelect = actions.onSettingsMenuSelected,
                     )
                 }

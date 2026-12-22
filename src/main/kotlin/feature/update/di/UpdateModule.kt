@@ -5,6 +5,7 @@ import com.github.korurg.feature.update.UpdateService
 import com.github.korurg.feature.update.client.GitHubReleaseClient
 import com.github.korurg.feature.update.client.UpdateInstaller
 import com.github.korurg.feature.update.client.UpdatePackageDownloader
+import com.github.korurg.feature.update.ui.UpdatesSettingsStateHolder
 import com.github.korurg.shared.serialization.AppJson
 import io.ktor.client.HttpClient
 import org.koin.dsl.module
@@ -23,4 +24,5 @@ fun updateModule() = module {
             scope = get(),
         )
     }
+    single { UpdatesSettingsStateHolder(get(), get(), get()) }
 }

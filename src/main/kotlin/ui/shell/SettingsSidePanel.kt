@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocalMovies
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ private val navItems = listOf(
     SettingsNavItem(ActiveSettingsMenu.TORRSERVER, Icons.Default.CloudDownload, "torrServerSettings"),
     SettingsNavItem(ActiveSettingsMenu.VLC, Icons.Default.PlayCircle, "vlcSettings"),
     SettingsNavItem(ActiveSettingsMenu.PROXY, Icons.Default.Language, "proxySettings"),
+    SettingsNavItem(ActiveSettingsMenu.UPDATES, Icons.Default.Refresh, "updatesSettings"),
 )
 
 /**
