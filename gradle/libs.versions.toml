@@ -20,6 +20,7 @@ ktor = "3.6.1"
 detekt = "2.0.0-alpha.8"
 ktlint-tool = "2.0.0"
 ktlint-gradle = "15.0.1"
+cyclonedx = "3.6.1"
 archunit = "1.5.1"
 mockito = "5.25.0"
 mockito-kotlin = "6.4.0"
@@ -58,3 +59,4 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 compose = { id = "org.jetbrains.compose", version.ref = "compose" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx" }
