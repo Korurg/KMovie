@@ -1,8 +1,8 @@
 package com.github.korurg.feature.title.domain
 
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.episode.EpisodeRef
+import com.github.korurg.shared.release.SearchResult
 import kotlinx.coroutines.flow.StateFlow
 
 /** Watching a release and the library's in-progress keys, a port to the library feature. */

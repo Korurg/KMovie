@@ -4,12 +4,14 @@ import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.domain.application.TitleRecord
 import com.github.korurg.database.domain.application.TitleSaveRequest
 import com.github.korurg.database.domain.application.TitleTranslation
-import com.github.korurg.feature.jackett.domain.SearchResult
+import com.github.korurg.feature.library.domain.LibraryFailure
 import com.github.korurg.feature.library.domain.LibraryResult
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
+import com.github.korurg.feature.torrserver.domain.AddTorrentFailure
 import com.github.korurg.feature.torrserver.domain.AddTorrentResult
 import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.pickVideo
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -54,9 +56,17 @@ class LibraryService(
         }
         return when (val outcome = addService.addAndResolve(result, title = title, pick = pick)) {
             is AddTorrentResult.Ready -> LibraryResult.Added(outcome.status.hash, outcome.video.path, outcome.video.id)
-            is AddTorrentResult.NoVideo -> LibraryResult.Failed("torrentAddedNoVideo")
-            is AddTorrentResult.Failed -> LibraryResult.Failed(outcome.messageKey)
+            is AddTorrentResult.NoVideo -> LibraryResult.Failed(LibraryFailure.NO_VIDEO)
+            is AddTorrentResult.Failed -> LibraryResult.Failed(outcome.reason.toLibraryFailure())
         }
+    }
+
+    private fun AddTorrentFailure.toLibraryFailure(): LibraryFailure = when (this) {
+        AddTorrentFailure.NO_LINK -> LibraryFailure.NO_LINK
+        AddTorrentFailure.IN_PROGRESS -> LibraryFailure.IN_PROGRESS
+        AddTorrentFailure.SERVER_UNAVAILABLE -> LibraryFailure.SERVER_UNAVAILABLE
+        AddTorrentFailure.REQUEST_REJECTED -> LibraryFailure.REQUEST_REJECTED
+        AddTorrentFailure.UNEXPECTED -> LibraryFailure.UNEXPECTED
     }
 
     /**

@@ -5,9 +5,9 @@ sealed interface TitleWatchOutcome {
     /** Playback was started. */
     data object Watching : TitleWatchOutcome
 
-    /** The scenario failed; [messageKey] is an i18n key localized by the screen. */
+    /** The scenario failed; the screen maps the typed reason to its message. */
     data class Failed(
-        /** Message key. */
-        val messageKey: String,
+        /** Failure reason. */
+        val reason: TitleWatchFailure,
     ) : TitleWatchOutcome
 }

@@ -8,6 +8,7 @@ import com.github.korurg.feature.jackett.domain.mergeIndexerOrder
 import com.github.korurg.feature.jackett.domain.withIndexerPriority
 import com.github.korurg.feature.jackett.ui.JackettSettingsUiState
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.i18n.MessageKey
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,7 +73,8 @@ internal class JackettIndexerLoader(
         val merged = mergeIndexerOrder(current.indexerPriority.order, list.map { it.id })
         if (merged != current.indexerPriority.order) {
             val updated = withIndexerPriority(current, current.indexerPriority.copy(order = merged))
-            store.persist(state.value.connections.map { if (it.id == updated.id) updated else it })
+            val result = store.persist(state.value.connections.map { if (it.id == updated.id) updated else it })
+            state.update { it.copy(messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null) }
         }
     }
 

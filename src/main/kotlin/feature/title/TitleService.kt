@@ -1,6 +1,6 @@
 package com.github.korurg.feature.title
 
-import com.github.korurg.database.ReleaseTorrentRepository
+import com.github.korurg.database.PlaybackHistoryRepository
 import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.domain.application.TitleRecord
@@ -38,7 +38,7 @@ private val logger = KotlinLogging.logger {}
 class TitleService(
     private val titles: TitleRepository,
     private val links: TitleLinksRepository,
-    private val releases: ReleaseTorrentRepository,
+    private val playbackHistory: PlaybackHistoryRepository,
     private val matcher: TmdbTitleMatcherService,
     language: () -> Language,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -130,11 +130,8 @@ class TitleService(
 
     /** Torrent hashes behind a title, which is how its episode list is found. */
     suspend fun hashesOf(titleId: Long): List<String> = withContext(ioDispatcher) {
-        runCatchingCancellable {
-            val releaseIds = links.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
-            if (releaseIds.isEmpty()) return@runCatchingCancellable emptyList()
-            releases.hashesForReleases(releaseIds)
-        }.onFailure { logger.error(it) { "database: cannot read torrent hashes for title $titleId" } }
+        runCatchingCancellable { links.torrentHashesOf(titleId) }
+            .onFailure { logger.error(it) { "database: cannot read torrent hashes for title $titleId" } }
             .getOrDefault(emptyList())
     }
 
@@ -148,22 +145,16 @@ class TitleService(
      */
     suspend fun torrentsOf(titleId: Long): List<TitleTorrent> = withContext(ioDispatcher) {
         runCatchingCancellable {
-            val releaseIds = links.releaseIdsOf(listOf(titleId))[titleId].orEmpty()
-            if (releaseIds.isEmpty()) return@runCatchingCancellable emptyList()
-            val hashes = releases.hashesForReleases(releaseIds)
-            if (hashes.isEmpty()) return@runCatchingCancellable emptyList()
-            releases.linkedByHashes(hashes).values
-                .map { joined ->
-                    TitleTorrent(
-                        hash = joined.torrent.hash,
-                        title = joined.torrent.title,
-                        tracker = joined.release.tracker,
-                        quality = joined.release.quality?.label,
-                        sizeBytes = joined.torrent.sizeBytes ?: joined.release.sizeBytes,
-                        addedAt = joined.torrent.addedAt,
-                    )
-                }
-                .sortedByDescending { it.addedAt ?: 0L }
+            links.linkedTorrentsOf(titleId).map { joined ->
+                TitleTorrent(
+                    hash = joined.torrent.hash,
+                    title = joined.torrent.title,
+                    tracker = joined.release.tracker,
+                    quality = joined.release.quality?.label,
+                    sizeBytes = joined.torrent.sizeBytes ?: joined.release.sizeBytes,
+                    addedAt = joined.torrent.addedAt,
+                )
+            }.sortedByDescending { it.addedAt ?: 0L }
         }.onFailure { logger.error(it) { "database: cannot read the torrents of a title" } }
             .getOrDefault(emptyList())
     }
@@ -175,11 +166,8 @@ class TitleService(
      * to the same title, so a file path says nothing extra here.
      */
     suspend fun titleOfResume(torrentHash: String): TitleRecord? = withContext(ioDispatcher) {
-        runCatchingCancellable {
-            val releases = releases.releasesByHashes(listOf(torrentHash))[torrentHash.lowercase()].orEmpty()
-            if (releases.isEmpty()) return@runCatchingCancellable null
-            links.titlesByReleaseIds(releases.map { it.id }).values.firstOrNull()
-        }.onFailure { logger.error(it) { "database: cannot find the title of the torrent" } }
+        runCatchingCancellable { playbackHistory.titleOfHash(torrentHash) }
+            .onFailure { logger.error(it) { "database: cannot find the title of the torrent" } }
             .getOrNull()
     }
 

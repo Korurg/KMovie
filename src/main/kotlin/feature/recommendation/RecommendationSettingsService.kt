@@ -1,7 +1,6 @@
 package com.github.korurg.feature.recommendation
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.model.RecommendationConfig
 import com.github.korurg.feature.recommendation.domain.RecommendationSettingsSnapshot
 import com.github.korurg.feature.recommendation.domain.SpeedMeasurePort
 import com.github.korurg.shared.coroutines.runCatchingCancellable
@@ -27,18 +26,20 @@ class RecommendationSettingsService(
     }
 
     /** Saves the download speed budget. */
-    fun saveDownloadSpeedMbps(value: Int) {
-        save(currentConfig().copy(downloadSpeedMbps = value))
+    fun saveDownloadSpeedMbps(value: Int): Result<Unit> = configuration.updateSection { current ->
+        current.copy(
+            recommendationConfig = current.recommendationConfig.copy(downloadSpeedMbps = value),
+        )
     }
 
     /** Saves the speed test target URL. */
-    fun saveSpeedTestUrl(url: String) {
-        save(currentConfig().copy(speedTestUrl = url))
+    fun saveSpeedTestUrl(url: String): Result<Unit> = configuration.updateSection { current ->
+        current.copy(recommendationConfig = current.recommendationConfig.copy(speedTestUrl = url))
     }
 
     /** Saves the preferred quality; `null` means any quality. */
-    fun savePreferredQuality(quality: VideoQuality?) {
-        save(currentConfig().copy(preferredQuality = quality))
+    fun savePreferredQuality(quality: VideoQuality?): Result<Unit> = configuration.updateSection { current ->
+        current.copy(recommendationConfig = current.recommendationConfig.copy(preferredQuality = quality))
     }
 
     /** Runs one measurement, mapping an unexpected failure to [SpeedResult.Failed]. */
@@ -53,12 +54,5 @@ class RecommendationSettingsService(
             is SpeedResult.Failed -> logger.debug { "speedtest: measurement failed" }
         }
         return result
-    }
-
-    private fun currentConfig(): RecommendationConfig = configuration.appConfig.recommendationConfig
-
-    private fun save(next: RecommendationConfig) {
-        val appConfig = configuration.appConfig
-        configuration.save(appConfig = appConfig.copy(recommendationConfig = next))
     }
 }

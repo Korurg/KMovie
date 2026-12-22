@@ -4,9 +4,9 @@ import com.github.korurg.database.domain.application.ReleaseRecord
 import com.github.korurg.database.domain.application.TitleRecord
 import com.github.korurg.database.domain.application.WatchProgressRecord
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
-import com.github.korurg.feature.jackett.domain.ReleaseTitleParser
 import com.github.korurg.shared.episode.EpisodeNameParser
 import com.github.korurg.shared.media.MediaType
+import com.github.korurg.shared.release.ReleaseTitleParser
 
 /**
  * Maps database entities of the "continue watching" join to its card model.
@@ -58,12 +58,8 @@ internal object ContinueWatchingMapper {
      * the release is the fallback, compared letter-and-digit only so punctuation and case
      * do not split the very same film.
      */
-    fun ContinueWatchingItem.cardIdentity(
-        titlesByReleaseId: Map<Long, TitleRecord>,
-        releaseIdsByHash: Map<String, List<Long>>,
-    ): String {
-        val titleId = releaseIdsByHash[torrentHash.lowercase()].orEmpty()
-            .firstNotNullOfOrNull { titlesByReleaseId[it]?.id }
+    fun ContinueWatchingItem.cardIdentity(titlesByHash: Map<String, TitleRecord>): String {
+        val titleId = titlesByHash[torrentHash.lowercase()]?.id
         if (titleId != null) return "title:$titleId"
         return "name:" + ReleaseTitleParser.parse(title)
             .name

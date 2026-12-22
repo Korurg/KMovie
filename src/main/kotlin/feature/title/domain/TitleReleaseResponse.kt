@@ -1,11 +1,12 @@
 package com.github.korurg.feature.title.domain
 
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 
 /** Filtered and ranked releases with the options the filter rows offer. */
 data class TitleReleaseResponse(
     /** Items. */
-    val items: List<TitleRelease> = emptyList(),
+    val items: List<SearchResult> = emptyList(),
     /** Categories. */
     val categories: List<TitleFilterOption<String>> = emptyList(),
     /** Voices. */

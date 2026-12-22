@@ -1,7 +1,7 @@
 package com.github.korurg.feature.speedtest.di
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.feature.proxy.ProxyClientService
+import com.github.korurg.feature.proxy.client.HttpClientFactory
 import com.github.korurg.feature.speedtest.SpeedTestService
 import com.github.korurg.shared.speed.DownloadSpeedMeter
 import org.koin.dsl.module
@@ -10,11 +10,11 @@ import org.koin.dsl.module
 fun speedTestModule() = module {
     single {
         val configuration = get<ConfigurationService>()
-        val proxyClient = get<ProxyClientService>()
+        val factory = get<HttpClientFactory>()
         SpeedTestService(
             configuration = configuration,
             meter = get<DownloadSpeedMeter>(),
-            clientProvider = { proxyClient.direct(expectSuccess = false) },
+            clientProvider = { factory.direct(expectSuccess = false) },
         )
     }
 }

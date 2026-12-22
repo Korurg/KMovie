@@ -1,7 +1,7 @@
 package com.github.korurg.feature.title.domain
 
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.shared.audio.AudioOption
+import com.github.korurg.shared.release.SearchResult
 
 /** Dubbing options and ratings of a release, a port to the audio feature. */
 interface TitleAudioPort {

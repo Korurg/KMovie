@@ -1,6 +1,6 @@
 package com.github.korurg.unit.feature.jackett
 
-import com.github.korurg.feature.jackett.domain.ReleaseTitleParser
+import com.github.korurg.shared.release.ReleaseTitleParser
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import kotlin.test.Test

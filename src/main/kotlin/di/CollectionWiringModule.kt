@@ -1,6 +1,5 @@
 package com.github.korurg.di
 
-import com.github.korurg.feature.collection.CollectionActionService
 import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.torrserver.TorrServerService
@@ -27,5 +26,4 @@ fun collectionWiringModule() = module {
             override fun play(request: PlaybackRequest) = playback.play(request)
         }
     }
-    single { CollectionActionService(historyService = get(), progress = get(), playbackPort = get()) }
 }

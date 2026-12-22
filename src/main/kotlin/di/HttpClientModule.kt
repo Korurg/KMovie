@@ -1,7 +1,6 @@
 package com.github.korurg.di
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.feature.proxy.ProxyClientService
 import com.github.korurg.feature.proxy.ProxyHealthService
 import com.github.korurg.feature.proxy.client.HttpClientFactory
 import com.github.korurg.feature.proxy.client.ProxyRouter
@@ -18,7 +17,7 @@ import java.nio.file.Path
  * HTTP clients and the proxy layer that routes them.
  *
  * `HttpClient` is provided as one routed client whose route is decided per request; clients
- * that need a pinned route (settings checks, speed measurement) ask [ProxyClientService].
+ * that need a pinned route (settings checks, speed measurement) ask [HttpClientFactory].
  * Every engine carries its own selector, so a stray `-Dhttps.proxyHost` cannot route traffic
  * behind the app's back.
  */
@@ -35,7 +34,6 @@ fun httpClientModule() = module {
         ProxyRouter(configuration, learning)
     }
     single { HttpClientFactory(get()) } onClose { it?.close() }
-    single { ProxyClientService(get()) }
     single { DownloadSpeedMeter() }
     single { ProxyHealthService(get(), get(), get(), get()) }
 
@@ -47,6 +45,6 @@ fun httpClientModule() = module {
     single {
         // Every engine we create carries its own selector, so a JVM-wide -Dhttps.proxyHost
         // cannot route a request behind the app's back.
-        get<ProxyClientService>().routed()
+        get<HttpClientFactory>().routed()
     }
 }

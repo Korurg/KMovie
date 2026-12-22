@@ -2,9 +2,11 @@ package com.github.korurg.di
 
 import com.github.korurg.feature.library.LibraryAddService
 import com.github.korurg.feature.playback.PlaybackService
+import com.github.korurg.feature.torrents.domain.TorrentAddFailure
 import com.github.korurg.feature.torrents.domain.TorrentAddOutcome
 import com.github.korurg.feature.torrents.domain.TorrentAddPort
 import com.github.korurg.feature.torrents.domain.TorrentPlayPort
+import com.github.korurg.feature.torrserver.domain.AddTorrentFailure
 import com.github.korurg.feature.torrserver.domain.AddTorrentResult
 import com.github.korurg.shared.episode.pickStart
 import com.github.korurg.shared.playback.PlaybackRequest
@@ -20,7 +22,7 @@ fun torrentsWiringModule() = module {
                 when (val result = library.addManual(link, title, pick = { _, files -> files.pickStart() })) {
                     is AddTorrentResult.Ready -> TorrentAddOutcome.Ready(result.status.hash, result.video)
                     is AddTorrentResult.NoVideo -> TorrentAddOutcome.NoVideo
-                    is AddTorrentResult.Failed -> TorrentAddOutcome.Failed(result.messageKey)
+                    is AddTorrentResult.Failed -> TorrentAddOutcome.Failed(result.reason.toTorrentFailure())
                 }
         }
     }
@@ -39,4 +41,12 @@ fun torrentsWiringModule() = module {
             }
         }
     }
+}
+
+private fun AddTorrentFailure.toTorrentFailure(): TorrentAddFailure = when (this) {
+    AddTorrentFailure.NO_LINK -> TorrentAddFailure.NO_LINK
+    AddTorrentFailure.IN_PROGRESS -> TorrentAddFailure.IN_PROGRESS
+    AddTorrentFailure.SERVER_UNAVAILABLE -> TorrentAddFailure.SERVER_UNAVAILABLE
+    AddTorrentFailure.REQUEST_REJECTED -> TorrentAddFailure.REQUEST_REJECTED
+    AddTorrentFailure.UNEXPECTED -> TorrentAddFailure.UNEXPECTED
 }

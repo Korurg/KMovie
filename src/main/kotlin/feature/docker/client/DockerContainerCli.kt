@@ -1,7 +1,7 @@
 package com.github.korurg.feature.docker.client
 
 import com.github.korurg.feature.docker.domain.ContainerSpec
-import com.github.korurg.feature.docker.exception.DockerCommandException
+import com.github.korurg.shared.error.DockerCommandException
 
 suspend fun DockerCli.run(spec: ContainerSpec) {
     val args = runArguments(dockerBinary, spec)

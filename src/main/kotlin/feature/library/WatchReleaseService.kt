@@ -3,7 +3,6 @@ package com.github.korurg.feature.library
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.application.TitleRecord
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.library.domain.AudioStart
 import com.github.korurg.feature.library.domain.LibraryResult
 import com.github.korurg.feature.library.domain.WatchOutcome
@@ -13,6 +12,7 @@ import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.episode.pickStart
 import com.github.korurg.shared.playback.PlaybackRequest
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.pickVideo
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -73,7 +73,7 @@ class WatchReleaseService(
                 WatchOutcome.Watching
             }
 
-            is LibraryResult.Failed -> WatchOutcome.Failed(outcome.messageKey)
+            is LibraryResult.Failed -> WatchOutcome.Failed(outcome.reason)
         }
     }
 

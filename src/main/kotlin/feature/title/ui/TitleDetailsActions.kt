@@ -1,7 +1,7 @@
 package com.github.korurg.feature.title.ui
 
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
-import com.github.korurg.feature.title.domain.TitleRelease
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.status.TitleStatus
 
 /**
@@ -18,7 +18,7 @@ data class TitleDetailsActions(
     /** Callback invoked on filter change. */
     val onFilterChange: (ReleaseFilters) -> Unit,
     /** Callback invoked on watch. */
-    val onWatch: (TitleRelease) -> Unit,
+    val onWatch: (SearchResult) -> Unit,
     /** Continues the file the card was opened from, when it was opened from one. */
     val onResumeFile: () -> Unit,
     /** Callback invoked on back. */

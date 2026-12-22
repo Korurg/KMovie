@@ -1,5 +1,7 @@
 package com.github.korurg.feature.recommendation.domain
 
+import com.github.korurg.shared.ranking.StudioPriority
+
 /**
  * Audio ratings the recommender needs, as a port so the recommendation feature
  * does not depend on the audio feature directly.

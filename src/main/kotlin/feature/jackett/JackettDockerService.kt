@@ -5,7 +5,6 @@ import com.github.korurg.configuration.model.DockerJackettConnection
 import com.github.korurg.configuration.model.JackettConfig
 import com.github.korurg.configuration.model.JackettConnection
 import com.github.korurg.configuration.model.RemoteJackettInstance
-import com.github.korurg.feature.docker.DockerNetworkService
 import com.github.korurg.feature.docker.DockerService
 import com.github.korurg.feature.jackett.client.JackettDockerClients
 import com.github.korurg.feature.jackett.docker.JackettDockerConfigService
@@ -18,10 +17,12 @@ import com.github.korurg.feature.jackett.domain.JackettConnectionState
 import com.github.korurg.feature.jackett.domain.JackettContainers
 import com.github.korurg.feature.jackett.domain.JackettIndexerInfo
 import com.github.korurg.feature.jackett.domain.PreparedJackett
-import com.github.korurg.feature.jackett.exception.JackettAllUnavailableException
 import com.github.korurg.feature.jackett.exception.JackettDockerException
-import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.DockerCommandException
+import com.github.korurg.shared.error.DockerUnavailableException
+import com.github.korurg.shared.error.JackettAllUnavailableException
+import com.github.korurg.shared.error.JackettNotConfiguredException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
@@ -52,7 +53,6 @@ private val logger = KotlinLogging.logger {}
  */
 class JackettDockerService(
     internal val docker: DockerService,
-    internal val network: DockerNetworkService,
     internal val configuration: ConfigurationService,
     internal val clients: JackettDockerClients,
     internal val scope: CoroutineScope,
@@ -61,7 +61,6 @@ class JackettDockerService(
     private val statesService = JackettDockerStatesService()
     private val dependencies = JackettDockerDependenciesService(
         docker = docker,
-        network = network,
         configuration = configuration,
         clients = clients,
         scope = scope,
@@ -237,7 +236,7 @@ class JackettDockerService(
                     statesService.logFailure(error, "jackett $connectionId: cannot stop FlareSolverr container")
                 }
                 runCatchingCancellable {
-                    network.removeNetwork(JackettContainers.networkName(connectionId))
+                    docker.removeNetwork(JackettContainers.networkName(connectionId))
                 }.onFailure { error ->
                     statesService.logFailure(error, "jackett $connectionId: cannot remove network")
                 }
@@ -265,7 +264,7 @@ class JackettDockerService(
             error is SocketTimeoutException ||
             error is ClientRequestException ||
             error is ServerResponseException ||
-            error.javaClass.simpleName == "DockerUnavailableException" ||
-            error.javaClass.simpleName == "DockerCommandException"
+            error is DockerUnavailableException ||
+            error is DockerCommandException
     }
 }

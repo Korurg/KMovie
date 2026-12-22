@@ -1,5 +1,7 @@
 package com.github.korurg.feature.search.domain
 
+import com.github.korurg.shared.ranking.RecommendationProfile
+
 /** One Jackett search request with the ranking profile of its run. */
 data class SearchRequest(
     /** Query text. */
@@ -13,5 +15,5 @@ data class SearchRequest(
     /** Refresh generation. */
     val generation: Int,
     /** Ranking profile, when the recommender is available. */
-    val profile: SearchRankingProfile? = null,
+    val profile: RecommendationProfile? = null,
 )

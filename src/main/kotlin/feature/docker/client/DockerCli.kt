@@ -2,10 +2,12 @@ package com.github.korurg.feature.docker.client
 
 import com.github.korurg.feature.docker.domain.ContainerSnapshot
 import com.github.korurg.feature.docker.domain.ContainerSpec
+import com.github.korurg.feature.docker.domain.DockerNetworkPort
 import com.github.korurg.feature.docker.domain.DockerProblem
 import com.github.korurg.feature.docker.domain.ExecResult
-import com.github.korurg.feature.docker.exception.DockerUnavailableException
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.DockerCommandException
+import com.github.korurg.shared.error.DockerUnavailableException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +40,7 @@ class DockerCli(
     json: Json,
     internal val dockerBinary: String = "docker",
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) {
+) : DockerNetworkPort {
     private val inspectParser = DockerInspectParser(json)
 
     /** Checks that the CLI exists and the daemon answers. */
@@ -73,12 +75,28 @@ class DockerCli(
     suspend fun imagePresent(image: String): Boolean =
         exec(listOf(dockerBinary, "image", "inspect", image)).exitCode == 0
 
-    suspend fun runOnce(image: String, entrypoint: List<String>, timeoutSeconds: Long = 60): ExecResult {
+    override suspend fun runOnce(image: String, entrypoint: List<String>, timeoutSeconds: Long): ExecResult {
         require(entrypoint.isNotEmpty()) { "entrypoint is required" }
         val args =
             listOf(dockerBinary, "run", "--rm", "--network", "none", "--entrypoint", entrypoint.first(), image) +
                 entrypoint.drop(1)
         return exec(args, timeoutSeconds)
+    }
+
+    override suspend fun ensureNetwork(name: String) {
+        val inspect = exec(listOf(dockerBinary, "network", "inspect", name))
+        if (inspect.exitCode == 0) return
+        val args = listOf(dockerBinary, "network", "create", name)
+        val result = exec(args)
+        if (result.exitCode != 0) throw DockerCommandException(args, result.exitCode, result.output)
+    }
+
+    override suspend fun removeNetwork(name: String) {
+        val args = listOf(dockerBinary, "network", "rm", name)
+        val result = exec(args)
+        if (result.exitCode != 0 && !result.output.contains("No such network", true)) {
+            throw DockerCommandException(args, result.exitCode, result.output)
+        }
     }
 
     /** `docker pull` with line-by-line progress. */

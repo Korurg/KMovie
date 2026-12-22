@@ -50,8 +50,7 @@ internal class TmdbTitleSeasonRepository(private val sql: KSqlClient) {
             rows.associateBy { it.language }
         }
         return seasons.map { season ->
-            val byLanguage = translations[season.id].orEmpty()
-            val text = byLanguage[language] ?: byLanguage[Language.FALLBACK]
+            val text = pickTranslation(translations[season.id].orEmpty(), language)
             TmdbSeasonRecord(
                 id = season.id,
                 seasonNumber = season.seasonNumber,

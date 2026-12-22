@@ -3,13 +3,13 @@ package com.github.korurg.feature.title.ui
 import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleEpisodesModel
 import com.github.korurg.feature.title.domain.TitleOpenTarget
-import com.github.korurg.feature.title.domain.TitleReleaseEvaluation
 import com.github.korurg.feature.title.domain.TitleReleaseQuery
 import com.github.korurg.feature.title.domain.TitleReleaseResponse
 import com.github.korurg.feature.title.domain.TitleSort
 import com.github.korurg.feature.title.domain.TitleTorrent
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.i18n.MessageKey
+import com.github.korurg.shared.ranking.ReleaseEvaluation
 import com.github.korurg.shared.status.TitleStatus
 import com.github.korurg.shared.video.VideoQuality
 
@@ -60,7 +60,7 @@ data class TitleUiState(
     /** True once the user picked a season in the episode list. */
     val seasonListPinned: Boolean = false,
     /** Release evaluations of the response, keyed by release key. */
-    val evaluations: Map<String, TitleReleaseEvaluation> = emptyMap(),
+    val evaluations: Map<String, ReleaseEvaluation> = emptyMap(),
     /** Best key. */
     val bestKey: String? = null,
     /** Bumped after a studio rating changes, so the page is ranked again. */

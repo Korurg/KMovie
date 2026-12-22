@@ -56,10 +56,7 @@ internal class TitleTextRepository(private val sql: KSqlClient) {
     fun translation(titleId: Long, language: Language): TitleTextRecord? {
         val title = titles.titleEntity(titleId) ?: return null
         val tmdbTitleId = title.tmdbTitle?.id
-        val translation = tmdbTitleId?.let { id ->
-            tmdbTitles.translation(id, language)
-                ?: if (language != Language.FALLBACK) tmdbTitles.translation(id, Language.FALLBACK) else null
-        }
+        val translation = tmdbTitleId?.let { id -> tmdbTitles.translation(id, language) }
         val fallbackName = title.fallbackName
         return when {
             translation != null -> translation.toTitleTextRecord()

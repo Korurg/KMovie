@@ -1,11 +1,12 @@
 package com.github.korurg.feature.search.domain
 
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 
 /** A filtered and sorted search together with the options the filter rows offer. */
 data class SearchResponse(
     /** Items. */
-    val items: List<SearchRelease> = emptyList(),
+    val items: List<SearchResult> = emptyList(),
     /** Categories. */
     val categories: List<SearchFilterOption<String>> = emptyList(),
     /** Voices. */

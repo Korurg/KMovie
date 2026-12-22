@@ -10,8 +10,8 @@ import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbEpisode
 import com.github.korurg.feature.tmdb.domain.TmdbSeason
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
-import com.github.korurg.feature.tmdb.exception.TmdbUnreachableException
 import com.github.korurg.integration.database.EpisodeDatabaseFixture
+import com.github.korurg.shared.error.TmdbUnreachableException
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType

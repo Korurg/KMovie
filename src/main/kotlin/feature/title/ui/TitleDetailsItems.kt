@@ -17,8 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleEpisodesModel
-import com.github.korurg.feature.title.domain.TitleRelease
 import com.github.korurg.shared.episode.EpisodeRef
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.ui.i18n.localizedText
 
 internal fun LazyListScope.heroItem(model: TitleDetailsModel, actions: TitleDetailsActions, adding: Set<String>) {
@@ -216,7 +216,7 @@ private fun findResumeRow(
         }
 }
 
-private fun bestHeroRelease(model: TitleDetailsModel, targetSeason: Int?): TitleRelease? {
+private fun bestHeroRelease(model: TitleDetailsModel, targetSeason: Int?): SearchResult? {
     val seasonFilterMatches = targetSeason == null ||
         model.filters.season == null ||
         model.filters.season == targetSeason

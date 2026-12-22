@@ -31,6 +31,7 @@ import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.widgets.settings.Choice
 import com.github.korurg.ui.widgets.settings.SettingPicker
 import com.github.korurg.ui.widgets.settings.SettingsDivider
+import com.github.korurg.ui.widgets.settings.SettingsErrorMessage
 import com.github.korurg.ui.widgets.settings.SettingsItem
 import com.github.korurg.ui.widgets.settings.SettingsPage
 import com.github.korurg.ui.widgets.settings.SettingsSection
@@ -76,6 +77,7 @@ private fun RecommendationSettingsContent(
         title = localizedText("recommendationSettings"),
         description = localizedText("recommendationSettingsDescription"),
     ) {
+        SettingsErrorMessage(state.messageKey)
         DownloadSpeedSection(state, actions)
         QualitySection(state, actions::onPreferredQualitySelected)
     }

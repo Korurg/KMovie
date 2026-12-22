@@ -8,6 +8,7 @@ import com.github.korurg.feature.docker.client.start
 import com.github.korurg.feature.docker.client.stop
 import com.github.korurg.feature.docker.domain.ContainerSnapshot
 import com.github.korurg.feature.docker.domain.ContainerSpec
+import com.github.korurg.feature.docker.domain.DockerNetworkPort
 import com.github.korurg.feature.docker.domain.DockerProblem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -15,8 +16,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 
 /** Public Docker scenario API over the CLI client. */
-class DockerService(json: Json, dockerBinary: String = "docker", ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
-    private val cli = DockerCli(json, dockerBinary, ioDispatcher)
+class DockerService(internal val cli: DockerCli) : DockerNetworkPort by cli {
+    constructor(
+        json: Json,
+        dockerBinary: String = "docker",
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ) : this(DockerCli(json, dockerBinary, ioDispatcher))
 
     /** Checks that the CLI exists and the daemon answers. */
     suspend fun available(): Boolean = cli.available()

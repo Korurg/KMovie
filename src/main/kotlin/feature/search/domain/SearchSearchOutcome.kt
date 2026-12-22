@@ -1,5 +1,7 @@
 package com.github.korurg.feature.search.domain
 
+import com.github.korurg.shared.ranking.ReleaseEvaluation
+
 /** Outcome of one Jackett search and ranking run. */
 sealed interface SearchSearchOutcome {
     /** Results were loaded and ranked. */
@@ -7,7 +9,7 @@ sealed interface SearchSearchOutcome {
         /** Response with ordered items and filter options. */
         val response: SearchResponse,
         /** Evaluations keyed by release key. */
-        val evaluations: Map<String, SearchReleaseEvaluation>,
+        val evaluations: Map<String, ReleaseEvaluation>,
         /** Best release key. */
         val bestKey: String?,
     ) : SearchSearchOutcome

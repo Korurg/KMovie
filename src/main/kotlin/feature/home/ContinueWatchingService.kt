@@ -1,10 +1,10 @@
 package com.github.korurg.feature.home
 
 import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.database.PlaybackHistoryRepository
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleStatusRepository
-import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.feature.home.mapper.ContinueWatchingMapper.cardIdentity
 import com.github.korurg.feature.home.mapper.ContinueWatchingMapper.toItem
@@ -26,7 +26,7 @@ private val logger = KotlinLogging.logger {}
  * resume point, because resuming is the useful part.
  */
 class ContinueWatchingService(
-    private val progress: WatchProgressRepository,
+    private val history: PlaybackHistoryRepository,
     private val releases: ReleaseTorrentRepository,
     private val links: TitleLinksRepository,
     private val titleStatuses: TitleStatusRepository,
@@ -34,12 +34,12 @@ class ContinueWatchingService(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun load(limit: Int = 8): List<ContinueWatchingItem> = withContext(ioDispatcher) {
-        val history = runCatching { progress.history(limit = limit * 3) }
+        val historyRows = runCatching { history.recentHistory(limit * 3) }
             .onFailure { logger.error(it) { "database: cannot read watch history" } }
             .getOrDefault(emptyList())
         // One row per torrent: a series' episodes share a poster, and eight episodes
         // of the same show would fill the whole rail.
-        val perTorrent = history.distinctBy { it.torrentHash.lowercase() }
+        val perTorrent = historyRows.distinctBy { it.torrentHash.lowercase() }
         if (perTorrent.isEmpty()) return@withContext emptyList()
 
         val hashes = perTorrent.map { it.torrentHash }
@@ -47,27 +47,21 @@ class ContinueWatchingService(
         val linked = runCatching { releases.linkedByHashes(hashes) }
             .onFailure { logger.error(it) { "database: cannot read linked releases" } }
             .getOrDefault(emptyMap())
-        // Posters are searched across every release behind a torrent, not only the
+        // Titles are resolved once for every release behind a torrent, not only the
         // one the torrent list happens to show: the TMDB link may sit on another.
-        val torrentReleases = runCatching { releases.releasesByHashes(hashes) }
-            .onFailure { logger.error(it) { "database: cannot read releases by torrent hash" } }
+        val titleByHash = runCatching { history.titlesByHashes(hashes) }
+            .onFailure { logger.error(it) { "database: cannot read titles by torrent hash" } }
             .getOrDefault(emptyMap())
-        val releaseIds = torrentReleases.mapValues { (_, list) -> list.map { it.id } }
-        // The link rows already carry the title's own columns (paths, year), which is
-        // what the poster needs; only the localized name comes from translations.
-        val titles = runCatching { links.titlesByReleaseIds(releaseIds.values.flatten()) }
-            .onFailure { logger.error(it) { "database: cannot read titles by release" } }
-            .getOrDefault(emptyMap())
+        val titles = titleByHash.values.associateBy { it.id }
         // Titles the user put aside (planned, dropped, postponed) stay in the
         // collection but are not something to "continue watching" on the home rail.
         val statuses = if (titles.isEmpty()) {
             emptyMap()
         } else {
-            runCatching { titleStatuses.findAll(titles.values.map { it.id }.distinct()) }
+            runCatching { titleStatuses.findAll(titles.keys) }
                 .onFailure { logger.error(it) { "database: cannot read title statuses" } }
                 .getOrDefault(emptyMap())
         }
-        val titleByHash = releaseIds.mapValues { (_, ids) -> ids.firstNotNullOfOrNull { titles[it] } }
         val visibleTorrents = perTorrent.filter { row ->
             val status = titleByHash[row.torrentHash.lowercase()]?.let { statuses[it.id]?.status }
             status !in HIDDEN_FROM_CONTINUE
@@ -78,7 +72,7 @@ class ContinueWatchingService(
         val translations = if (titles.isEmpty()) {
             emptyMap()
         } else {
-            runCatching { links.translations(titles.values.map { it.id }) }
+            runCatching { links.translations(titles.keys) }
                 .onFailure { logger.error(it) { "database: cannot read title translations" } }
                 .getOrDefault(emptyMap())
         }
@@ -98,7 +92,7 @@ class ContinueWatchingService(
         // two neighbouring slots. The stored title — else the name parsed out of the
         // release — is what collapses the copies. The history comes most recent
         // first, so the copy the user would resume is the one that stays.
-        cards.distinctBy { it.cardIdentity(titlesByReleaseId = titles, releaseIdsByHash = releaseIds) }
+        cards.distinctBy { it.cardIdentity(titleByHash) }
             .take(limit)
     }
 

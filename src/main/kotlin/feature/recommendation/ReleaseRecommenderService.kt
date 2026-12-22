@@ -1,13 +1,14 @@
 package com.github.korurg.feature.recommendation
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.feature.jackett.domain.SearchResult
-import com.github.korurg.feature.jackett.domain.SortOption
 import com.github.korurg.feature.recommendation.domain.AudioRatingPort
-import com.github.korurg.feature.recommendation.domain.RecommendationProfile
-import com.github.korurg.feature.recommendation.domain.ReleaseEvaluation
-import com.github.korurg.feature.recommendation.domain.ReleaseRanking
-import com.github.korurg.feature.recommendation.domain.ReleaseScorer
+import com.github.korurg.shared.ranking.RecommendationProfile
+import com.github.korurg.shared.ranking.ReleaseEvaluation
+import com.github.korurg.shared.ranking.ReleaseRanking
+import com.github.korurg.shared.ranking.ReleaseRankingPort
+import com.github.korurg.shared.ranking.ReleaseScorer
+import com.github.korurg.shared.release.ReleaseSort
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.shared.window.MonitorSize
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -30,12 +31,12 @@ class ReleaseRecommenderService(
     private val audioRatings: AudioRatingPort,
     private val scorer: ReleaseScorer = ReleaseScorer(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) {
+) : ReleaseRankingPort {
 
-    suspend fun profile(
-        monitorSize: MonitorSize? = null,
-        targetSeason: Int? = null,
-        titleId: Long? = null,
+    override suspend fun profile(
+        monitorSize: MonitorSize?,
+        targetSeason: Int?,
+        titleId: Long?,
     ): RecommendationProfile = withContext(ioDispatcher) {
         val studios = runCatching { audioRatings.studios() }
             .onFailure { logger.error(it) { "database: cannot read audio studios" } }
@@ -56,15 +57,15 @@ class ReleaseRecommenderService(
         )
     }
 
-    fun rank(
+    override fun rank(
         results: List<SearchResult>,
-        sort: SortOption,
+        sort: ReleaseSort,
         descending: Boolean,
         profile: RecommendationProfile,
     ): ReleaseRanking {
         val evaluations = LinkedHashMap<String, ReleaseEvaluation>(results.size)
         results.forEach { result -> evaluations[result.key] = scorer.evaluate(result, profile) }
-        val ordered = if (sort == SortOption.RECOMMENDED) {
+        val ordered = if (sort == ReleaseSort.RECOMMENDED) {
             val scoreOf: (SearchResult) -> Double = { evaluations[it.key]?.score ?: Double.NEGATIVE_INFINITY }
             results.sortedWith(
                 if (descending) compareByDescending(scoreOf) else compareBy(scoreOf),

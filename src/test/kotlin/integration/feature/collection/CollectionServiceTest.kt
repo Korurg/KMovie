@@ -10,20 +10,22 @@ import com.github.korurg.database.domain.application.WatchPositionUpdate
 import com.github.korurg.database.domain.application.WatchStartRequest
 import com.github.korurg.database.domain.tmdb.TmdbTitleSaveRequest
 import com.github.korurg.database.domain.tmdb.TmdbTitleTranslation
-import com.github.korurg.feature.collection.CollectionBackfillService
-import com.github.korurg.feature.collection.CollectionHistoryService
-import com.github.korurg.feature.collection.CollectionItemService
 import com.github.korurg.feature.collection.CollectionService
+import com.github.korurg.feature.collection.catalog.CollectionCatalogService
+import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.collection.domain.CollectionQuery
 import com.github.korurg.feature.collection.domain.CollectionSection
 import com.github.korurg.feature.collection.domain.CollectionSort
 import com.github.korurg.integration.database.EpisodeDatabaseFixture
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
+import com.github.korurg.shared.playback.PlaybackRequest
 import com.github.korurg.shared.status.TitleStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
@@ -41,10 +43,22 @@ import kotlin.test.assertTrue
 class CollectionServiceTest : EpisodeDatabaseFixture() {
 
     private var nextId = 900L
+    private val playback = object : CollectionPlaybackPort {
+        override val available: StateFlow<Boolean> = MutableStateFlow(true)
+
+        override fun play(request: PlaybackRequest) = Unit
+    }
     private val collectionService = CollectionService(
-        historyService = CollectionHistoryService(titles, links, releases, progress),
-        backfillService = CollectionBackfillService(statuses, titles, collection),
-        itemService = CollectionItemService(titles, links, collection, language = { Language.RU }),
+        catalog = CollectionCatalogService(
+            statuses = statuses,
+            titles = titles,
+            links = links,
+            progress = progress,
+            collection = collection,
+            history = playbackHistory,
+        ),
+        playbackPort = playback,
+        language = { Language.RU },
     )
 
     private fun saveMovie(name: String, year: Int? = 2024, posterPath: String? = "/poster.jpg"): Long {
@@ -330,9 +344,17 @@ class CollectionServiceTest : EpisodeDatabaseFixture() {
                 throw CancellationException("cancelled")
         }
         val service = CollectionService(
-            historyService = CollectionHistoryService(titles, links, releases, progress, cancellingDispatcher),
-            backfillService = CollectionBackfillService(statuses, titles, collection),
-            itemService = CollectionItemService(titles, links, collection, language = { Language.RU }),
+            catalog = CollectionCatalogService(
+                statuses = statuses,
+                titles = titles,
+                links = links,
+                progress = progress,
+                collection = collection,
+                history = playbackHistory,
+            ),
+            playbackPort = playback,
+            language = { Language.RU },
+            ioDispatcher = cancellingDispatcher,
         )
 
         assertFailsWith<CancellationException> {

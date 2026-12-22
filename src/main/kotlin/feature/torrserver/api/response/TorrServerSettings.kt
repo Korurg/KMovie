@@ -14,7 +14,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * «`POST /settings` — это полная замена, не merge» в docs/torrserver.md).
  */
 @Serializable
-data class TorrServerSettings(
+internal data class TorrServerSettings(
     /** Cache size. */
     @SerialName("CacheSize")
     val cacheSize: Long? = null,

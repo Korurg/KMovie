@@ -5,6 +5,7 @@ import com.github.korurg.database.domain.tmdb.TmdbCastRecord
 import com.github.korurg.database.domain.tmdb.TmdbCompanyRecord
 import com.github.korurg.database.domain.tmdb.TmdbCountryRecord
 import com.github.korurg.database.domain.tmdb.TmdbCrewRecord
+import com.github.korurg.database.domain.tmdb.TmdbPopularRecord
 import com.github.korurg.database.domain.tmdb.TmdbSeasonRecord
 import com.github.korurg.database.domain.tmdb.TmdbSeasonSaveRequest
 import com.github.korurg.database.domain.tmdb.TmdbSpokenLanguageRecord
@@ -21,6 +22,7 @@ import com.github.korurg.feature.tmdb.domain.TmdbCrewMember
 import com.github.korurg.feature.tmdb.domain.TmdbGenre
 import com.github.korurg.feature.tmdb.domain.TmdbSeason
 import com.github.korurg.feature.tmdb.domain.TmdbSpokenLanguage
+import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
@@ -66,6 +68,45 @@ internal fun TmdbTitleDetails.toTitleSaveRequest(
     voteCount = voteCount,
     detailsFetchedAt = detailsFetchedAt,
 )
+
+/** Maps a popular summary into the same normalized title save request; year-only dates keep summaries. */
+internal fun TmdbTitle.toTitleSaveRequest(language: Language): TmdbTitleSaveRequest {
+    val year = releaseYear?.toString()
+    return TmdbTitleSaveRequest(
+        mediaType = type,
+        tmdbId = id.value,
+        translation = TmdbTitleTranslation(
+            language = language,
+            title = title,
+            originalTitle = originalTitle,
+            overview = overview.takeIf { it.isNotBlank() },
+        ),
+        genreIds = genreIds,
+        posterPath = posterPath,
+        backdropPath = backdropPath,
+        releaseDate = year?.takeIf { type == MediaType.MOVIE },
+        firstAirDate = year?.takeIf { type == MediaType.TV },
+        voteAverage = voteAverage,
+        voteCount = voteCount,
+    )
+}
+
+internal fun TmdbPopularRecord.toTmdbTitle(): TmdbTitle {
+    val date = title.releaseDate ?: title.firstAirDate
+    return TmdbTitle(
+        id = TmdbId.of(title.tmdbId),
+        type = title.mediaType,
+        title = translation?.title.orEmpty(),
+        originalTitle = translation?.originalTitle,
+        overview = translation?.overview.orEmpty(),
+        posterPath = title.posterPath,
+        backdropPath = title.backdropPath,
+        releaseYear = date?.take(YEAR_LENGTH)?.toIntOrNull(),
+        voteAverage = title.voteAverage ?: 0.0,
+        voteCount = title.voteCount ?: 0,
+        genreIds = genreIds,
+    )
+}
 
 internal fun TmdbTitleDetails.toRelations(): TmdbTitleRelations = TmdbTitleRelations(
     cast = cast.map { member ->

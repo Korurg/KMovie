@@ -21,13 +21,8 @@ class VlcSettingsService(
     fun executablePath(): String = configuration.appConfig.vlcConfig.executablePath
 
     /** Saves a new executable path into the configuration. */
-    fun saveExecutablePath(path: String) {
-        val config = configuration.appConfig
-        runCatching {
-            configuration.save(
-                appConfig = config.copy(vlcConfig = config.vlcConfig.copy(executablePath = path)),
-            )
-        }.onFailure { logger.error(it) { "configuration: cannot save the VLC path" } }
+    fun saveExecutablePath(path: String): Result<Unit> = configuration.updateSection { current ->
+        current.copy(vlcConfig = current.vlcConfig.copy(executablePath = path))
     }
 
     /** Finds a working VLC executable, or `null` when none was found. */

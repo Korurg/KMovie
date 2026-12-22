@@ -1,19 +1,17 @@
 package com.github.korurg.feature.torrserver.ui
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.model.TorrServerConfig
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.domain.Draft
 import com.github.korurg.feature.torrserver.domain.ParsedDraft
 import com.github.korurg.feature.torrserver.domain.TorrServerSettingsData
 import com.github.korurg.feature.torrserver.domain.TorrServerState
 import com.github.korurg.feature.torrserver.domain.torrServerRequiresContainerRecreate
-import com.github.korurg.feature.torrserver.exception.TorrServerRequestException
-import com.github.korurg.feature.torrserver.exception.TorrServerUnavailableException
 import com.github.korurg.feature.torrserver.settings.saveTorrServerConfig
-import com.github.korurg.feature.torrserver.settings.toConfig
 import com.github.korurg.feature.torrserver.settings.toSettingsData
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.TorrServerRequestException
+import com.github.korurg.shared.error.TorrServerUnavailableException
 import com.github.korurg.shared.i18n.MessageKey
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
@@ -36,8 +34,8 @@ class TorrServerSettingsStateHolder(
     /** Current settings screen state. */
     val state: StateFlow<TorrServerSettingsUiState> = _state.asStateFlow()
 
-    private val savedConfig: TorrServerConfig get() = configurationService.appConfig.torrServerConfig
-    private val savedData: TorrServerSettingsData get() = savedConfig.toSettingsData()
+    private val savedData: TorrServerSettingsData
+        get() = configurationService.appConfig.torrServerConfig.toSettingsData()
 
     init {
         updateDraft(Draft.from(savedData))
@@ -50,7 +48,16 @@ class TorrServerSettingsStateHolder(
 
     /** Changes whether kmovie manages the container; applied immediately. */
     fun onManageContainerChanged(value: Boolean) {
-        saveTorrServerConfig(configurationService, savedConfig.copy(manageContainer = value))
+        val saved = saveTorrServerConfig(configurationService, savedData.copy(manageContainer = value))
+        if (saved.isFailure) {
+            _state.update {
+                it.copy(
+                    messageKey = MessageKey.CONFIG_SAVE_FAILED,
+                    messageDetail = saved.exceptionOrNull()?.message,
+                )
+            }
+            return
+        }
         updateDraft(_state.value.draft.copy(manageContainer = value))
         scope.launch {
             runCatchingCancellable { service.ensureRunning() }
@@ -66,7 +73,16 @@ class TorrServerSettingsStateHolder(
     /** Enables seeding immediately; disabling asks for confirmation first. */
     fun onSeedingChanged(value: Boolean) {
         if (value) {
-            saveTorrServerConfig(configurationService, savedConfig.copy(seedingEnabled = true))
+            val saved = saveTorrServerConfig(configurationService, savedData.copy(seedingEnabled = true))
+            if (saved.isFailure) {
+                _state.update {
+                    it.copy(
+                        messageKey = MessageKey.CONFIG_SAVE_FAILED,
+                        messageDetail = saved.exceptionOrNull()?.message,
+                    )
+                }
+                return
+            }
             updateDraft(_state.value.draft.copy(seeding = true))
             applyLive()
         } else {
@@ -77,7 +93,16 @@ class TorrServerSettingsStateHolder(
     /** Confirms disabling seeding. */
     fun onDisableSeeding() {
         _state.update { it.copy(warningOpen = false) }
-        saveTorrServerConfig(configurationService, savedConfig.copy(seedingEnabled = false))
+        val saved = saveTorrServerConfig(configurationService, savedData.copy(seedingEnabled = false))
+        if (saved.isFailure) {
+            _state.update {
+                it.copy(
+                    messageKey = MessageKey.CONFIG_SAVE_FAILED,
+                    messageDetail = saved.exceptionOrNull()?.message,
+                )
+            }
+            return
+        }
         updateDraft(_state.value.draft.copy(seeding = false))
         applyLive()
     }
@@ -93,7 +118,16 @@ class TorrServerSettingsStateHolder(
         if (!current.parsed.allValid) return
         val next = current.parsed.config.takeIf { it != savedData } ?: return
         val previous = savedData
-        saveTorrServerConfig(configurationService, next.toConfig(savedConfig))
+        val saved = saveTorrServerConfig(configurationService, next)
+        if (saved.isFailure) {
+            _state.update {
+                it.copy(
+                    messageKey = MessageKey.CONFIG_SAVE_FAILED,
+                    messageDetail = saved.exceptionOrNull()?.message,
+                )
+            }
+            return
+        }
         updateDraft(_state.value.draft)
         _state.update { it.copy(applying = true) }
         scope.launch {

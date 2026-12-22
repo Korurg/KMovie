@@ -1,6 +1,7 @@
 package com.github.korurg.feature.recommendation.ui
 
 import com.github.korurg.feature.recommendation.RecommendationSettingsService
+import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.speed.MAX_DOWNLOAD_SPEED_MBPS
 import com.github.korurg.shared.speed.MIN_DOWNLOAD_SPEED_MBPS
 import com.github.korurg.shared.speed.SpeedTestPresets
@@ -42,7 +43,7 @@ class RecommendationSettingsStateHolder(
         _state.update { it.copy(speedText = digits) }
         val value = digits.toIntOrNull() ?: return
         if (value in MIN_DOWNLOAD_SPEED_MBPS..MAX_DOWNLOAD_SPEED_MBPS) {
-            service.saveDownloadSpeedMbps(value)
+            recordSave(service.saveDownloadSpeedMbps(value))
         }
     }
 
@@ -55,14 +56,16 @@ class RecommendationSettingsStateHolder(
         } else {
             SpeedTestPresets.all.firstOrNull { it.id == id }?.url
         }
-        if (nextUrl != null) service.saveSpeedTestUrl(nextUrl)
+        if (nextUrl != null) recordSave(service.saveSpeedTestUrl(nextUrl))
     }
 
     /** Updates the custom URL draft and saves it when valid. */
     fun updateCustomUrl(text: String) {
         _state.update { it.copy(customUrl = text) }
         invalidateMeasurement()
-        if (RecommendationSettingsUiState.validUrl(text)) service.saveSpeedTestUrl(text.trim())
+        if (RecommendationSettingsUiState.validUrl(text)) {
+            recordSave(service.saveSpeedTestUrl(text.trim()))
+        }
     }
 
     /** Drops the current measurement and stops its download; a late result is ignored. */
@@ -80,7 +83,7 @@ class RecommendationSettingsStateHolder(
         measureJob?.cancel()
         measureJob = scope.launch {
             _state.update { it.copy(measuring = true, measured = null, limitApplied = false) }
-            service.saveSpeedTestUrl(url)
+            recordSave(service.saveSpeedTestUrl(url))
             val result = service.measure(url)
             if (generation == measureGeneration) {
                 _state.update { it.copy(measured = result, measuring = false) }
@@ -93,12 +96,16 @@ class RecommendationSettingsStateHolder(
     fun applyProposedLimit() {
         val limit = _state.value.proposedLimit ?: return
         _state.update { it.copy(speedText = limit.toString(), limitApplied = true) }
-        service.saveDownloadSpeedMbps(limit)
+        recordSave(service.saveDownloadSpeedMbps(limit))
     }
 
     /** Saves the preferred quality. */
     fun updatePreferredQuality(next: VideoQuality?) {
         _state.update { it.copy(preferredQuality = next) }
-        service.savePreferredQuality(next)
+        recordSave(service.savePreferredQuality(next))
+    }
+
+    private fun recordSave(result: Result<Unit>) {
+        _state.update { it.copy(messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null) }
     }
 }

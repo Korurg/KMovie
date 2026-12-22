@@ -276,9 +276,37 @@ class ConfigurationServiceTest {
         Files.delete(path)
         Files.createDirectory(path)
 
-        service.save(appConfig = before.copy())
+        val result = service.save(appConfig = before.copy())
 
+        assertTrue(result.isFailure)
         assertEquals(before, service.appConfig)
+    }
+
+    @Test
+    fun `concurrent section updates keep both changes`() {
+        val service = ConfigurationService(json, path)
+        val threads = listOf(
+            Thread {
+                repeat(30) { index ->
+                    service.updateSection { current ->
+                        current.copy(tmdbConfig = current.tmdbConfig.copy(enabled = index % 2 == 0))
+                    }
+                }
+            },
+            Thread {
+                repeat(30) { index ->
+                    service.updateSection { current ->
+                        current.copy(vlcConfig = current.vlcConfig.copy(executablePath = "/vlc/$index"))
+                    }
+                }
+            },
+        )
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+
+        val config = ConfigurationService(json, path).appConfig
+        assertTrue(config.vlcConfig.executablePath.startsWith("/vlc/"))
+        assertFalse(config.tmdbConfig.enabled, "the last TMDB toggle is even")
     }
 
     @Test

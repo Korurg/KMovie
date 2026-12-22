@@ -9,6 +9,8 @@ import com.github.korurg.feature.title.domain.chooseTitleMatch
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.TmdbUnreachableException
+import com.github.korurg.shared.error.findCause
 import com.github.korurg.shared.language.Language
 import io.github.oshai.kotlinlogging.KotlinLogging
 
@@ -39,7 +41,7 @@ class TmdbTitleMatcherService(
         if (!tmdb.available) return null
         val results = runCatchingCancellable { tmdb.search(name) }
             .onFailure { error ->
-                if (error.javaClass.simpleName == "TmdbUnreachableException") {
+                if (error.findCause<TmdbUnreachableException>() != null) {
                     logger.warn(error) { "tmdb: cannot search for a title match" }
                 } else {
                     logger.error(error) { "tmdb: title match search failed unexpectedly" }

@@ -2,18 +2,15 @@ package com.github.korurg.di
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.database.EpisodeRepository
-import com.github.korurg.database.ReleaseTorrentRepository
-import com.github.korurg.database.TitleLinksRepository
-import com.github.korurg.database.TitleRepository
+import com.github.korurg.database.PlaybackHistoryRepository
 import com.github.korurg.feature.audio.AudioService
-import com.github.korurg.feature.collection.CollectionStatusService
+import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.playback.client.PlaybackHooks
 import com.github.korurg.feature.playback.client.PlaybackStatusHooks
 import com.github.korurg.feature.playback.domain.AudioSelectionPort
-import com.github.korurg.feature.torrserver.TorrServerApiService
+import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.shared.coroutines.runCatchingCancellable
-import com.github.korurg.shared.playback.PlaybackRequest
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.dsl.module
 
@@ -24,11 +21,9 @@ fun playbackWiringModule() = module {
     single {
         val configuration = get<ConfigurationService>()
         val episodes = get<EpisodeRepository>()
-        val titles = get<TitleRepository>()
         val audio = get<AudioService>()
-        val statuses = get<CollectionStatusService>()
-        val releases = get<ReleaseTorrentRepository>()
-        val links = get<TitleLinksRepository>()
+        val statuses = lazy { get<CollectionService>() }
+        val history = get<PlaybackHistoryRepository>()
         PlaybackHooks(
             executableProvider = { configuration.appConfig.vlcConfig.executablePath },
             // The mapping is written by the title card before playback starts; the
@@ -53,39 +48,24 @@ fun playbackWiringModule() = module {
                     audio.rememberTitleChoice(titleId, studioId)
             },
             titleResolver = { request ->
-                runCatchingCancellable { resolvePlaybackTitleId(episodes, titles, releases, links, request) }
+                runCatchingCancellable { history.titleOfFile(request.torrentHash, request.filePath)?.id }
                     .onFailure {
                         wiringLogger.error(it) { "database: cannot resolve title mapping for playback" }
                     }
                     .getOrNull()
             },
             status = PlaybackStatusHooks(
-                onStarted = { titleId -> statuses.onPlaybackStarted(titleId) },
-                onFinished = { titleId -> statuses.onPlaybackFinished(titleId) },
+                onStarted = { titleId -> statuses.value.onPlaybackStarted(titleId) },
+                onFinished = { titleId -> statuses.value.onPlaybackFinished(titleId) },
             ),
         )
     }
     single {
         PlaybackService(
-            torrServer = get<TorrServerApiService>(),
+            torrServer = get<TorrServerService>(),
             progress = get(),
             scope = get(),
             hooks = get(),
         )
     }
-}
-
-private fun resolvePlaybackTitleId(
-    episodes: EpisodeRepository,
-    titles: TitleRepository,
-    releases: ReleaseTorrentRepository,
-    links: TitleLinksRepository,
-    request: PlaybackRequest,
-): Long? {
-    val hash = request.torrentHash.lowercase()
-    val mapped = episodes.fileMapping(hash, request.filePath)
-        ?.let { mapping -> titles.titleIdsOfEpisodes(listOf(mapping.episodeId))[mapping.episodeId] }
-    if (mapped != null) return mapped
-    val releaseIds = releases.releasesByHashes(listOf(hash))[hash].orEmpty().map { it.id }
-    return links.titlesByReleaseIds(releaseIds).values.firstOrNull()?.id
 }

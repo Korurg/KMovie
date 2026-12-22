@@ -14,9 +14,7 @@ import com.github.korurg.di.posterStoreModule
 import com.github.korurg.di.shellModule
 import com.github.korurg.di.torrentsWiringModule
 import com.github.korurg.feature.audio.di.audioModule
-import com.github.korurg.feature.collection.CollectionActionService
 import com.github.korurg.feature.collection.CollectionService
-import com.github.korurg.feature.collection.CollectionStatusService
 import com.github.korurg.feature.collection.di.collectionModule
 import com.github.korurg.feature.collection.ui.CollectionStateHolder
 import com.github.korurg.feature.episodes.di.episodesModule
@@ -31,7 +29,6 @@ import com.github.korurg.feature.library.WatchReleaseService
 import com.github.korurg.feature.library.di.libraryModule
 import com.github.korurg.feature.playback.di.playerModule
 import com.github.korurg.feature.playback.ui.VlcSettingsStateHolder
-import com.github.korurg.feature.proxy.ProxyClientService
 import com.github.korurg.feature.proxy.ProxyHealthService
 import com.github.korurg.feature.proxy.client.HttpClientFactory
 import com.github.korurg.feature.proxy.client.ProxyRouter
@@ -158,9 +155,7 @@ class DiGraphTest {
         assertNotNull(koin.get<LibraryAddService>())
         assertNotNull(koin.get<LibraryService>())
         assertNotNull(koin.get<WatchReleaseService>())
-        assertNotNull(koin.get<CollectionStatusService>())
         assertNotNull(koin.get<CollectionService>())
-        assertNotNull(koin.get<CollectionActionService>())
         assertNotNull(koin.get<CollectionStateHolder>())
     }
 
@@ -190,7 +185,6 @@ class DiGraphTest {
         // router first asks for it, which no test would reach otherwise.
         assertNotNull(koin.get<ProxyRouter>())
         assertNotNull(koin.get<HttpClientFactory>())
-        assertNotNull(koin.get<ProxyClientService>())
         assertNotNull(koin.get<ProxyHealthService>())
         assertNotNull(koin.get<SpeedTestService>())
         assertNotNull(koin.get<ReleaseRecommenderService>())

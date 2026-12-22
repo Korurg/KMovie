@@ -1,6 +1,7 @@
 package com.github.korurg.di
 
 import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.database.PlaybackHistoryRepository
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -62,4 +63,5 @@ fun databaseModule(
             setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
         }
     }
+    single { PlaybackHistoryRepository(get()) }
 }

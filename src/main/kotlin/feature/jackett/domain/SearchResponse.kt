@@ -1,5 +1,6 @@
 package com.github.korurg.feature.jackett.domain
 
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 
 /** A filtered and sorted search together with the options the filter rows offer. */

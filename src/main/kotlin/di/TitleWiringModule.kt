@@ -1,108 +1,57 @@
 package com.github.korurg.di
 
 import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.episodes.EpisodeCatalogService
 import com.github.korurg.feature.jackett.SearchService
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.library.LibraryAddService
 import com.github.korurg.feature.library.WatchReleaseService
+import com.github.korurg.feature.library.domain.LibraryFailure
 import com.github.korurg.feature.library.domain.WatchOutcome
 import com.github.korurg.feature.playback.PlaybackService
-import com.github.korurg.feature.recommendation.ReleaseRecommenderService
-import com.github.korurg.feature.recommendation.domain.ReleaseGrade
-import com.github.korurg.feature.title.TitleScenarioSourcesService
+import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.title.domain.TitleAudioPort
+import com.github.korurg.feature.title.domain.TitleCollectionPort
 import com.github.korurg.feature.title.domain.TitlePlaybackPort
-import com.github.korurg.feature.title.domain.TitleRankingPort
-import com.github.korurg.feature.title.domain.TitleRankingRequest
-import com.github.korurg.feature.title.domain.TitleReleaseEvaluation
-import com.github.korurg.feature.title.domain.TitleReleaseGrade
-import com.github.korurg.feature.title.domain.TitleReleaseRanking
-import com.github.korurg.feature.title.domain.TitleScenarioPorts
-import com.github.korurg.feature.title.domain.TitleSeedersAssessment
-import com.github.korurg.feature.title.domain.TitleSpeedAssessment
-import com.github.korurg.feature.title.domain.TitleVoiceAssessment
+import com.github.korurg.feature.title.domain.TitleWatchFailure
 import com.github.korurg.feature.title.domain.TitleWatchOutcome
 import com.github.korurg.feature.title.domain.TitleWatchPort
-import com.github.korurg.feature.title.mapper.toJackettSort
+import com.github.korurg.feature.title.screen.TitleCardCollaborators
 import com.github.korurg.feature.title.screen.TitleScreenScenarioService
 import com.github.korurg.feature.tmdb.TmdbCatalogService
-import com.github.korurg.feature.torrserver.TorrServerApiService
+import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.playback.PlaybackRequest
+import com.github.korurg.shared.release.SearchResult
+import com.github.korurg.shared.status.TitleStatus
 import org.koin.dsl.module
 
-/** Wires the title card's scenario facade to the library, audio, playback and ranking features. */
+/** Wires the title card's scenario to the library, audio, playback and ranking features. */
 fun titleWiringModule() = module {
     single {
         val audioService = get<AudioService>()
         val watchService = get<WatchReleaseService>()
         val addService = get<LibraryAddService>()
         val playbackService = get<PlaybackService>()
-        val recommender = get<ReleaseRecommenderService>()
+        val collectionService = get<CollectionService>()
         TitleScreenScenarioService(
-            sources = TitleScenarioSourcesService(
-                titleService = get(),
-                episodes = get<EpisodeCatalogService>(),
-                catalog = get<TmdbCatalogService>(),
-                search = get<SearchService>(),
-                torrServer = get<TorrServerApiService>(),
-                status = get(),
-            ),
-            ports = TitleScenarioPorts(
-                ranking = object : TitleRankingPort {
-                    override suspend fun rank(request: TitleRankingRequest): TitleReleaseRanking {
-                        fun ReleaseGrade.toOwn(): TitleReleaseGrade = when (this) {
-                            ReleaseGrade.GOOD -> TitleReleaseGrade.GOOD
-                            ReleaseGrade.WARNING -> TitleReleaseGrade.WARNING
-                            ReleaseGrade.BAD -> TitleReleaseGrade.BAD
-                            ReleaseGrade.UNKNOWN -> TitleReleaseGrade.UNKNOWN
-                        }
-                        val profile = recommender.profile(
-                            monitorSize = request.monitorSize,
-                            targetSeason = request.targetSeason,
-                            titleId = request.titleId,
-                        )
-                        val ranking = recommender.rank(
-                            request.results,
-                            request.sort.toJackettSort(),
-                            request.descending,
-                            profile,
-                        )
-                        return TitleReleaseRanking(
-                            ordered = ranking.ordered,
-                            evaluations = ranking.evaluations.mapValues { (_, evaluation) ->
-                                TitleReleaseEvaluation(
-                                    key = evaluation.key,
-                                    score = evaluation.score,
-                                    speed = TitleSpeedAssessment(
-                                        grade = evaluation.speed.grade.toOwn(),
-                                        requiredMbps = evaluation.speed.requiredMbps,
-                                        limitMbps = evaluation.speed.limitMbps,
-                                        quality = evaluation.speed.quality,
-                                        exceedsTarget = evaluation.speed.exceedsTarget,
-                                        matchesTarget = evaluation.speed.matchesTarget,
-                                        preferredQuality = evaluation.speed.preferredQuality,
-                                        belowPreferred = evaluation.speed.belowPreferred,
-                                    ),
-                                    voice = TitleVoiceAssessment(
-                                        grade = evaluation.voice.grade.toOwn(),
-                                        studioId = evaluation.voice.studioId,
-                                        studioName = evaluation.voice.studioName,
-                                        rating = evaluation.voice.rating,
-                                    ),
-                                    seeders = TitleSeedersAssessment(
-                                        grade = evaluation.seeders.grade.toOwn(),
-                                        seeders = evaluation.seeders.seeders,
-                                    ),
-                                    seasonMatches = evaluation.seasonMatches,
-                                )
-                            },
-                            bestKey = ranking.bestKey,
-                        )
-                    }
+            titleService = get<TitleService>(),
+            episodes = get<EpisodeCatalogService>(),
+            catalog = get<TmdbCatalogService>(),
+            search = get<SearchService>(),
+            torrServer = get<TorrServerService>(),
+            collaborators = TitleCardCollaborators(
+                collection = object : TitleCollectionPort {
+                    override suspend fun stateOf(titleId: Long) = collectionService.stateOf(titleId)
+
+                    override suspend fun setStatus(titleId: Long, status: TitleStatus) =
+                        collectionService.setStatus(titleId, status)
+
+                    override suspend fun setFavorite(titleId: Long, favorite: Boolean) =
+                        collectionService.setFavorite(titleId, favorite)
                 },
+                ranking = get(),
                 watch = object : TitleWatchPort {
                     override val inProgress = addService.inProgress
 
@@ -115,7 +64,7 @@ fun titleWiringModule() = module {
                         val outcome = watchService.watch(result, titleId, continued, pickAudio)
                     ) {
                         WatchOutcome.Watching -> TitleWatchOutcome.Watching
-                        is WatchOutcome.Failed -> TitleWatchOutcome.Failed(outcome.messageKey)
+                        is WatchOutcome.Failed -> TitleWatchOutcome.Failed(outcome.reason.toTitleFailure())
                     }
                 },
                 audio = object : TitleAudioPort {
@@ -134,4 +83,13 @@ fun titleWiringModule() = module {
             ),
         )
     }
+}
+
+private fun LibraryFailure.toTitleFailure(): TitleWatchFailure = when (this) {
+    LibraryFailure.NO_LINK -> TitleWatchFailure.NO_LINK
+    LibraryFailure.IN_PROGRESS -> TitleWatchFailure.IN_PROGRESS
+    LibraryFailure.SERVER_UNAVAILABLE -> TitleWatchFailure.SERVER_UNAVAILABLE
+    LibraryFailure.REQUEST_REJECTED -> TitleWatchFailure.REQUEST_REJECTED
+    LibraryFailure.UNEXPECTED -> TitleWatchFailure.UNEXPECTED
+    LibraryFailure.NO_VIDEO -> TitleWatchFailure.NO_VIDEO
 }

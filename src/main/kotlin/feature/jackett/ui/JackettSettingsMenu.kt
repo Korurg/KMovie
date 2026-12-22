@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.jackett.domain.JackettConnectionUi
 import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.widgets.settings.SettingsDivider
+import com.github.korurg.ui.widgets.settings.SettingsErrorMessage
 import com.github.korurg.ui.widgets.settings.SettingsPage
 import com.github.korurg.ui.widgets.settings.SettingsSection
 import org.koin.compose.koinInject
@@ -40,6 +41,7 @@ fun JackettSettingsMenu() {
         title = localizedText("jackettSettings"),
         description = localizedText("jackettSettingsDescription"),
     ) {
+        SettingsErrorMessage(state.messageKey)
         SettingsSection(title = localizedText("jackettConnections")) {
             Text(
                 text = localizedText("jackettPriorityHint"),

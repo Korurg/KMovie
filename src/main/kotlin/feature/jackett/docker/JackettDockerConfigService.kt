@@ -36,7 +36,7 @@ internal class JackettDockerConfigService(
             connection.id,
             JackettConnectionState.Preparing("jackettSeedingIndexers", null),
         )
-        val result = dependencies.network.runOnce(
+        val result = dependencies.docker.runOnce(
             connection.image,
             listOf("sh", "-c", JackettPublicIndexers.LIST_SCRIPT),
         )

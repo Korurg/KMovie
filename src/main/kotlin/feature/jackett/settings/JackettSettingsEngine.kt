@@ -6,6 +6,7 @@ import com.github.korurg.feature.jackett.domain.JackettConnectionUi
 import com.github.korurg.feature.jackett.domain.JackettConnections
 import com.github.korurg.feature.jackett.ui.JackettSettingsUiState
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.i18n.MessageKey
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,28 +61,34 @@ internal class JackettSettingsEngine(
 
     /** Adds a remote connection at the end of the priority list. */
     fun onAddRemote() {
-        store.persist(JackettConnections.addRemote(_state.value.connections))
+        val result = store.persist(JackettConnections.addRemote(_state.value.connections))
+        _state.update { it.copy(messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null) }
     }
 
     /** Adds a Docker connection at the end of the priority list. */
     fun onAddDocker() {
-        store.persist(JackettConnections.addDocker(_state.value.connections))
+        val result = store.persist(JackettConnections.addDocker(_state.value.connections))
+        _state.update { it.copy(messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null) }
     }
 
     /** Moves a connection one priority step up. */
     fun onMoveConnectionUp(connectionId: String) {
-        store.persist(JackettConnections.moveUp(_state.value.connections, connectionId))
+        val result = store.persist(JackettConnections.moveUp(_state.value.connections, connectionId))
+        _state.update { it.copy(messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null) }
     }
 
     /** Moves a connection one priority step down. */
     fun onMoveConnectionDown(connectionId: String) {
-        store.persist(JackettConnections.moveDown(_state.value.connections, connectionId))
+        val result = store.persist(JackettConnections.moveDown(_state.value.connections, connectionId))
+        _state.update { it.copy(messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null) }
     }
 
     /** Persists an edited connection and reacts to settings that affect the container. */
     fun onConnectionChanged(connection: JackettConnectionUi) {
         val previous = _state.value.connections.firstOrNull { it.id == connection.id }
-        store.persist(_state.value.connections.map { if (it.id == connection.id) connection else it })
+        val result = store.persist(_state.value.connections.map { if (it.id == connection.id) connection else it })
+        _state.update { it.copy(messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null) }
+        if (result.isFailure) return
         if (JackettConnections.requiresRestart(previous, connection)) {
             dockerService.scheduleRestart(connection.id)
         }
@@ -92,7 +99,8 @@ internal class JackettSettingsEngine(
     /** Stops the connection's container and removes it from the list. */
     fun onRemoveConnection(connectionId: String) {
         dockerService.stopConnectionInBackground(connectionId)
-        store.persist(JackettConnections.remove(_state.value.connections, connectionId))
+        val result = store.persist(JackettConnections.remove(_state.value.connections, connectionId))
+        _state.update { it.copy(messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null) }
     }
 
     /** Checks a connection and publishes the outcome in the shared states flow. */
@@ -127,7 +135,8 @@ internal class JackettSettingsEngine(
         if (targetIndex !in connections.indices) return
         val currentIndex = connections.indexOfFirst { it.id == id }
         if (currentIndex < 0 || currentIndex == targetIndex) return
-        store.persist(JackettConnections.moveTo(connections, id, targetIndex))
-        connectionDragCooldownUntil = System.currentTimeMillis() + DRAG_COOLDOWN_MS
+        val result = store.persist(JackettConnections.moveTo(connections, id, targetIndex))
+        _state.update { it.copy(messageKey = if (result.isFailure) MessageKey.CONFIG_SAVE_FAILED else null) }
+        if (result.isSuccess) connectionDragCooldownUntil = System.currentTimeMillis() + DRAG_COOLDOWN_MS
     }
 }

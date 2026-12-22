@@ -1,7 +1,6 @@
 package com.github.korurg.feature.torrserver.di
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.feature.torrserver.TorrServerApiService
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.TorrentCleanupService
 import com.github.korurg.feature.torrserver.client.TorrServerClient
@@ -35,6 +34,5 @@ fun torrServerModule() = module {
             scope = get(),
         )
     }
-    single { TorrServerApiService(get()) }
     single { TorrentCleanupService(get(), { get<ConfigurationService>().appConfig.torrServerConfig }, get()) }
 }

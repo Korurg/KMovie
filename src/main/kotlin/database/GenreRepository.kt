@@ -59,32 +59,35 @@ class GenreRepository(private val sql: KSqlClient) {
 
     /** Stores the names of [rows] in [language] without touching other genres. */
     fun saveGenreNames(language: Language, rows: List<GenreRow>) {
+        if (rows.isEmpty()) return
+        sql.transaction { saveGenreNamesInTransaction(language, rows) }
+    }
+
+    internal fun saveGenreNamesInTransaction(language: Language, rows: List<GenreRow>) {
         val distinct = rows.distinctBy { it.media to it.genreId }
         if (distinct.isEmpty()) return
-        sql.transaction {
-            distinct.forEach { row ->
-                val genre = genreEntity(row.media, row.genreId) ?: sql.saveOrInsert(
-                    null,
-                    TmdbGenre {
-                        media = row.media
-                        genreId = row.genreId
-                    },
-                )
-                val existing = sql.createQuery(TmdbGenreTranslation::class) {
-                    where(table.genre.id eq genre.id)
-                    where(table.language eq language)
-                    select(table)
-                }.fetchOneOrNull()
-                sql.saveOrInsert(
-                    existing,
-                    TmdbGenreTranslation {
-                        existing?.let { id = it.id }
-                        genre { id = genre.id }
-                        this.language = language
-                        name = row.name
-                    },
-                )
-            }
+        distinct.forEach { row ->
+            val genre = genreEntity(row.media, row.genreId) ?: sql.saveOrInsert(
+                null,
+                TmdbGenre {
+                    media = row.media
+                    genreId = row.genreId
+                },
+            )
+            val existing = sql.createQuery(TmdbGenreTranslation::class) {
+                where(table.genre.id eq genre.id)
+                where(table.language eq language)
+                select(table)
+            }.fetchOneOrNull()
+            sql.saveOrInsert(
+                existing,
+                TmdbGenreTranslation {
+                    existing?.let { id = it.id }
+                    genre { id = genre.id }
+                    this.language = language
+                    name = row.name
+                },
+            )
         }
     }
 

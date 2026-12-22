@@ -5,10 +5,10 @@ import com.github.korurg.configuration.model.IndexerPriorityConfig
 import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.feature.jackett.SearchService
 import com.github.korurg.feature.jackett.domain.PreparedJackett
-import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.jackett.domain.SearchResults
-import com.github.korurg.feature.jackett.exception.JackettAllUnavailableException
-import com.github.korurg.feature.jackett.exception.JackettNotConfiguredException
+import com.github.korurg.shared.error.JackettAllUnavailableException
+import com.github.korurg.shared.error.JackettNotConfiguredException
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.runBlocking

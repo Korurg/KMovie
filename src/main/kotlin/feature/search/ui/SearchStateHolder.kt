@@ -3,80 +3,94 @@ package com.github.korurg.feature.search.ui
 import com.github.korurg.feature.search.SearchScreenService
 import com.github.korurg.feature.search.domain.SearchAudioEvent
 import com.github.korurg.feature.search.domain.SearchFilterSelection
-import com.github.korurg.feature.search.domain.SearchRelease
-import com.github.korurg.feature.search.session.SearchPipeline
-import com.github.korurg.feature.search.session.SearchSuggestionsPipeline
-import com.github.korurg.feature.search.session.SearchWatchController
+import com.github.korurg.feature.search.session.changeSearchFilters
+import com.github.korurg.feature.search.session.changeSearchQuery
+import com.github.korurg.feature.search.session.handleAudioEvent
+import com.github.korurg.feature.search.session.refreshSearchSession
+import com.github.korurg.feature.search.session.resetSearchFilters
+import com.github.korurg.feature.search.session.startSearchSession
+import com.github.korurg.feature.search.session.stopSearchSession
+import com.github.korurg.feature.search.session.watchResult
+import com.github.korurg.shared.audio.AudioChoiceSession
+import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.window.MonitorSize
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * State holder of the home search block.
+ * State holder and single owner of the home search session.
  *
- * Owns the query, filters, results, TMDB suggestions and the pending audio picker;
- * the screen-scoped pipelines are cancelled on exit while the state and app-scoped
- * watch operations survive navigation.
+ * The query, filters, results, suggestions and audio picker all live in one private
+ * state flow. Screen-scoped search and suggestion jobs share one child scope and are
+ * cancelled together on leave; watch operations and persisted state survive navigation.
  */
-class SearchStateHolder(service: SearchScreenService, scope: CoroutineScope) {
-    private val _state = MutableStateFlow(SearchUiState(tmdbAvailable = service.tmdbAvailable))
+class SearchStateHolder(internal val service: SearchScreenService, internal val scope: CoroutineScope) {
+    internal val mutableState = MutableStateFlow(SearchUiState(tmdbAvailable = service.tmdbAvailable))
 
     /** Current state. */
-    val state: StateFlow<SearchUiState> = _state.asStateFlow()
+    val state: StateFlow<SearchUiState> = mutableState.asStateFlow()
 
-    internal val searchPipeline = SearchPipeline(_state, service, scope)
-    private val suggestionsPipeline = SearchSuggestionsPipeline(_state, service, scope)
-    private val watchController = SearchWatchController(_state, service, searchPipeline, scope)
+    internal var screenJob: Job? = null
+    internal var screenScope: CoroutineScope? = null
+    internal var queryJob: Job? = null
+    internal var searchJob: Job? = null
+    internal var suggestionJob: Job? = null
+    internal var debouncedQuery: String = ""
+    internal var currentMonitorSize: MonitorSize? = null
+    internal val searchGeneration = AtomicLong(0)
+    internal val suggestionGeneration = AtomicLong(0)
+    internal var currentAudioResult: SearchResult? = null
+    internal val audioChoice = AudioChoiceSession { options ->
+        mutableState.update { it.copy(audioPicker = options?.let(::SearchAudioPickerUiState)) }
+    }
 
     /** Starts the screen-scoped pipelines; repeated calls while active are ignored. */
     fun onScreenEntered(monitorSize: MonitorSize? = null) {
-        searchPipeline.start(monitorSize)
-        suggestionsPipeline.start()
+        startSearchSession(monitorSize)
     }
 
     /** Cancels screen-scoped pipelines; the state survives navigation. */
     fun onScreenExited() {
-        searchPipeline.stop()
-        suggestionsPipeline.stop()
+        stopSearchSession()
     }
 
     /** Updates the query and restarts the debounced search and suggestion pipelines. */
     fun onQueryChanged(query: String) {
-        if (_state.value.query == query) return
-        searchPipeline.onQueryChanged(query)
-        suggestionsPipeline.onQueryChanged()
+        changeSearchQuery(query)
     }
 
     /** Applies all filter changes and reruns the current search. */
     fun onFiltersChanged(selection: SearchFilterSelection) {
-        searchPipeline.onFiltersChanged(selection)
+        changeSearchFilters(selection)
     }
 
     /** Increments the refresh generation and runs the search again. */
     fun onRefresh() {
-        searchPipeline.onRefresh()
+        refreshSearchSession()
     }
 
     /** Clears every filter and reruns the current search. */
     fun onResetFilters() {
-        searchPipeline.onResetFilters()
+        resetSearchFilters()
     }
 
     /** Dismisses the current notice. */
     fun onNoticeDismissed() {
-        _state.update { it.copy(notice = null) }
+        mutableState.update { it.copy(notice = null) }
     }
 
     /** Watches [result], asking for a dubbing choice through the picker when needed. */
-    fun onWatch(result: SearchRelease) {
-        watchController.onWatch(result)
+    fun onWatch(result: SearchResult) {
+        watchResult(result)
     }
 
     /** Handles a dubbing picker action. */
     fun onAudioEvent(event: SearchAudioEvent) {
-        watchController.onAudioEvent(event)
+        handleAudioEvent(event)
     }
 }

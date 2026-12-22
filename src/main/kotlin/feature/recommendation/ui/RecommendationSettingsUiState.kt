@@ -1,5 +1,6 @@
 package com.github.korurg.feature.recommendation.ui
 
+import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.speed.MAX_DOWNLOAD_SPEED_MBPS
 import com.github.korurg.shared.speed.MIN_DOWNLOAD_SPEED_MBPS
 import com.github.korurg.shared.speed.SpeedResult
@@ -23,6 +24,8 @@ data class RecommendationSettingsUiState(
     val limitApplied: Boolean = false,
     /** Preferred quality; `null` means any quality. */
     val preferredQuality: VideoQuality? = null,
+    /** User-visible error of the last save, if any. */
+    val messageKey: MessageKey? = null,
 ) {
     /** URL that the current preset or custom field points to. */
     val activeUrl: String

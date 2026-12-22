@@ -1,7 +1,6 @@
 package com.github.korurg.feature.jackett.di
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.feature.docker.DockerNetworkService
 import com.github.korurg.feature.docker.DockerService
 import com.github.korurg.feature.jackett.JackettDockerService
 import com.github.korurg.feature.jackett.SearchService
@@ -20,7 +19,6 @@ fun jackettModule() = module {
     single {
         JackettDockerService(
             docker = get<DockerService>(),
-            network = get<DockerNetworkService>(),
             configuration = get<ConfigurationService>(),
             clients = JackettDockerClients(
                 nativeClient = get(),

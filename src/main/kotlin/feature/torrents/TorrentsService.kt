@@ -12,6 +12,9 @@ import com.github.korurg.feature.torrents.mapper.toTorrentStorage
 import com.github.korurg.feature.torrents.mapper.toTorrentsServerState
 import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.error.TorrServerRequestException
+import com.github.korurg.shared.error.TorrServerUnavailableException
+import com.github.korurg.shared.error.findCause
 import com.github.korurg.shared.torrent.TorrentFile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
@@ -115,14 +118,14 @@ class TorrentsService(
                 refreshLinked(list)
             }
             .onFailure { error ->
-                val unavailable = error.hasTypeNamed("TorrServerUnavailableException")
+                val unavailable = error.findCause<TorrServerUnavailableException>() != null
                 val repeated = lastUnavailable == unavailable
                 when {
                     repeated -> logger.debug(error) { "torrserver: torrent list is still failing" }
 
                     unavailable -> logger.warn(error) { "torrserver: unavailable while listing torrents" }
 
-                    error.hasTypeNamed("TorrServerRequestException") ->
+                    error.findCause<TorrServerRequestException>() != null ->
                         logger.warn(error) { "torrserver: list request was rejected" }
 
                     else -> logger.error(error) { "torrserver: list failed" }
@@ -189,8 +192,8 @@ class TorrentsService(
         }
 
     private fun logActionFailure(error: Throwable, message: String) {
-        if (error.hasTypeNamed("TorrServerUnavailableException") ||
-            error.hasTypeNamed("TorrServerRequestException")
+        if (error.findCause<TorrServerUnavailableException>() != null ||
+            error.findCause<TorrServerRequestException>() != null
         ) {
             logger.warn(error) { message }
         } else {
@@ -198,6 +201,3 @@ class TorrentsService(
         }
     }
 }
-
-private fun Throwable.hasTypeNamed(name: String): Boolean =
-    generateSequence(this) { it.cause }.any { it.javaClass.simpleName == name }

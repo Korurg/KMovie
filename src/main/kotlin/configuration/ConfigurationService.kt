@@ -119,9 +119,17 @@ class ConfigurationService(
     }
 
     @Synchronized
-    fun save(path: Path = this.configPath, appConfig: AppConfig) {
-        persist(path, appConfig)
-    }
+    fun save(path: Path = this.configPath, appConfig: AppConfig): Result<Unit> = adopt(path, appConfig)
+
+    /**
+     * Applies [transform] to the current config and persists the result atomically.
+     *
+     * The transform runs under the same lock as the write, so concurrent updates of
+     * different sections read the latest stored config instead of overwriting each
+     * other. A failed write leaves the previous config in memory and is reported.
+     */
+    @Synchronized
+    fun updateSection(transform: (AppConfig) -> AppConfig): Result<Unit> = adopt(configPath, transform(appConfig))
 
     /**
      * Writes through a sibling temporary file and an atomic move.
@@ -130,18 +138,32 @@ class ConfigurationService(
      * app supports, so a half-written file is never the one the next start reads. The
      * file carries the proxy password, so on POSIX it is made owner-only.
      */
+    private fun adopt(path: Path, appConfig: AppConfig): Result<Unit> {
+        val result = write(path, appConfig)
+        if (result.isSuccess) {
+            this.appConfig = appConfig
+            configState.value = appConfig
+        }
+        return result
+    }
+
     private fun persist(path: Path, appConfig: AppConfig): AppConfig {
+        val result = adopt(path, appConfig)
+        return if (result.isSuccess) appConfig else this.appConfig
+    }
+
+    private fun write(path: Path, appConfig: AppConfig): Result<Unit> {
         val encoded = runCatching {
             json.encodeToJsonElement(AppConfig.serializer(), appConfig).jsonObject
         }.getOrElse {
             logger.error(it) { "configuration: cannot encode the config" }
-            return this.appConfig
+            return Result.failure(it)
         }
         // Unknown top-level fields survive a normalization rewrite and every save.
         val merged = JsonObject(encoded + unknownFields)
-        path.parent?.let { Files.createDirectories(it) }
         val temp = path.resolveSibling("${path.fileName}.tmp")
         try {
+            path.parent?.let { Files.createDirectories(it) }
             Files.writeString(temp, json.encodeToString(JsonElement.serializer(), merged))
             restrictPermissions(temp)
             Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -149,11 +171,9 @@ class ConfigurationService(
             logger.error(e) { "configuration: cannot write $path" }
             runCatching { Files.deleteIfExists(temp) }
                 .onFailure { deleteError -> logger.error(deleteError) { "configuration: cannot delete $temp" } }
-            return this.appConfig
+            return Result.failure(e)
         }
-        this.appConfig = appConfig
-        configState.value = appConfig
-        return appConfig
+        return Result.success(Unit)
     }
 
     /**

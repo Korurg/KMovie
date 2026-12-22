@@ -8,9 +8,9 @@ import com.github.korurg.feature.tmdb.domain.TmdbGenre
 import com.github.korurg.feature.tmdb.domain.TmdbStatus
 import com.github.korurg.feature.tmdb.domain.TmdbTitle
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
-import com.github.korurg.feature.tmdb.exception.TmdbAuthException
 import com.github.korurg.feature.tmdb.mapper.toDetails
 import com.github.korurg.feature.tmdb.mapper.toTitle
+import com.github.korurg.shared.error.TmdbAuthException
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType

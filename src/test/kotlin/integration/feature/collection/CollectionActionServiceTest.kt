@@ -2,11 +2,8 @@ package com.github.korurg.integration.feature.collection
 
 import com.github.korurg.database.domain.application.EpisodeKey
 import com.github.korurg.database.domain.application.WatchStartRequest
-import com.github.korurg.feature.collection.CollectionActionService
-import com.github.korurg.feature.collection.CollectionBackfillService
-import com.github.korurg.feature.collection.CollectionHistoryService
-import com.github.korurg.feature.collection.CollectionItemService
 import com.github.korurg.feature.collection.CollectionService
+import com.github.korurg.feature.collection.catalog.CollectionCatalogService
 import com.github.korurg.feature.collection.domain.CollectionPlayOutcome
 import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.collection.domain.CollectionQuery
@@ -36,15 +33,17 @@ import kotlin.test.assertTrue
 class CollectionActionServiceTest : EpisodeDatabaseFixture() {
 
     private val playback = FakePlaybackPort()
-    private val actionService = CollectionActionService(
-        historyService = CollectionHistoryService(titles, links, releases, progress),
-        progress = progress,
-        playbackPort = playback,
-    )
     private val collectionService = CollectionService(
-        historyService = CollectionHistoryService(titles, links, releases, progress),
-        backfillService = CollectionBackfillService(statuses, titles, collection),
-        itemService = CollectionItemService(titles, links, collection, language = { Language.RU }),
+        catalog = CollectionCatalogService(
+            statuses = statuses,
+            titles = titles,
+            links = links,
+            progress = progress,
+            collection = collection,
+            history = playbackHistory,
+        ),
+        playbackPort = playback,
+        language = { Language.RU },
     )
 
     private fun saveSeries(name: String): Long = titles.saveReleaseTitle(MediaType.TV, name, 2020).id
@@ -64,8 +63,8 @@ class CollectionActionServiceTest : EpisodeDatabaseFixture() {
         delay(3)
         watch("hash-show", "Show/S01E02.mkv", 2, episodeIds[1])
 
-        assertEquals(CollectionPlayOutcome.STARTED, actionService.play(titleId))
-        assertEquals(CollectionPlayOutcome.STARTED, actionService.play(titleId, restartFromBeginning = true))
+        assertEquals(CollectionPlayOutcome.STARTED, collectionService.play(titleId))
+        assertEquals(CollectionPlayOutcome.STARTED, collectionService.play(titleId, restartFromBeginning = true))
 
         assertEquals(2, playback.requests.size)
         val resume = playback.requests[0]
@@ -84,7 +83,7 @@ class CollectionActionServiceTest : EpisodeDatabaseFixture() {
     fun `playing a title without history returns no history`() = runBlocking {
         val titleId = saveSeries("Шоу")
 
-        assertEquals(CollectionPlayOutcome.NO_HISTORY, actionService.play(titleId))
+        assertEquals(CollectionPlayOutcome.NO_HISTORY, collectionService.play(titleId))
         assertTrue(playback.requests.isEmpty())
     }
 
@@ -95,15 +94,15 @@ class CollectionActionServiceTest : EpisodeDatabaseFixture() {
         watch("hash-show", "Show/S01E01.mkv", 1, episodeIds[0])
         playback.failure = IllegalStateException("player failed")
 
-        assertEquals(CollectionPlayOutcome.FAILED, actionService.play(titleId))
+        assertEquals(CollectionPlayOutcome.FAILED, collectionService.play(titleId))
     }
 
     @Test
     fun `database failure during play and delete returns failed outcomes`() = runBlocking {
         closeDatabase()
 
-        assertEquals(CollectionPlayOutcome.FAILED, actionService.play(1L))
-        assertTrue(actionService.deleteHistory(1L).isFailure)
+        assertEquals(CollectionPlayOutcome.FAILED, collectionService.play(1L))
+        assertTrue(collectionService.deleteHistory(1L).isFailure)
         assertTrue(playback.requests.isEmpty())
     }
 
@@ -115,8 +114,8 @@ class CollectionActionServiceTest : EpisodeDatabaseFixture() {
         watch("hash-show", "Show/S01E01.mkv", 1, episodeIds[0])
         playback.availability.value = false
 
-        assertFalse(actionService.playbackAvailable.value)
-        assertEquals(CollectionPlayOutcome.UNAVAILABLE, actionService.play(titleId))
+        assertFalse(collectionService.playbackAvailable.value)
+        assertEquals(CollectionPlayOutcome.UNAVAILABLE, collectionService.play(titleId))
         assertTrue(playback.requests.isEmpty())
 
         val page = collectionService.load(CollectionQuery(section = CollectionSection.WATCHING))!!
@@ -135,7 +134,7 @@ class CollectionActionServiceTest : EpisodeDatabaseFixture() {
         val otherEpisodes = addEpisodes(otherId, count = 1)
         watch("hash-other", "Other/S01E01.mkv", 1, otherEpisodes[0])
 
-        assertTrue(actionService.deleteHistory(titleId).isSuccess)
+        assertTrue(collectionService.deleteHistory(titleId).isSuccess)
 
         assertEquals(listOf("hash-other"), progress.history().map { it.torrentHash })
         assertEquals(TitleStatus.WATCHING, statuses.find(titleId)?.status)

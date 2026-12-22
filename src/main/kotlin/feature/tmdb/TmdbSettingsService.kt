@@ -1,7 +1,6 @@
 package com.github.korurg.feature.tmdb
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.configuration.model.TmdbConfig
 import com.github.korurg.feature.tmdb.domain.TmdbCheckResult
 import com.github.korurg.feature.tmdb.domain.TmdbPosterCacheLimits
 import com.github.korurg.feature.tmdb.domain.TmdbSettingsValues
@@ -44,17 +43,19 @@ class TmdbSettingsService(
 
     suspend fun loadedLanguages(): Set<Language> = withContext(ioDispatcher) { genreService.loadedLanguages() }
 
-    fun updateEnabled(enabled: Boolean) {
-        configuration.persistTmdb(configuration.currentTmdb().copy(enabled = enabled))
+    fun updateEnabled(enabled: Boolean): Result<Unit> = configuration.updateSection { current ->
+        current.copy(tmdbConfig = current.tmdbConfig.copy(enabled = enabled))
     }
 
-    fun updateApiKey(apiKey: String) {
-        configuration.persistTmdb(configuration.currentTmdb().copy(apiKey = apiKey.trim()))
+    fun updateApiKey(apiKey: String): Result<Unit> = configuration.updateSection { current ->
+        current.copy(tmdbConfig = current.tmdbConfig.copy(apiKey = apiKey.trim()))
     }
 
-    fun updateCacheLimit(bytes: Long) {
-        if (!TmdbPosterCacheLimits.isValid(bytes)) return
-        configuration.persistTmdb(configuration.currentTmdb().copy(posterCacheLimitBytes = bytes))
+    fun updateCacheLimit(bytes: Long): Result<Unit> {
+        if (!TmdbPosterCacheLimits.isValid(bytes)) return Result.success(Unit)
+        return configuration.updateSection { current ->
+            current.copy(tmdbConfig = current.tmdbConfig.copy(posterCacheLimitBytes = bytes))
+        }
     }
 
     /** Checks the connection and, when the key works, loads the genres right away. */
@@ -66,10 +67,4 @@ class TmdbSettingsService(
 
     /** Forces a reload of both genre lists. */
     suspend fun reloadGenres(): Boolean = genreService.refresh(force = true)
-}
-
-private fun ConfigurationService.currentTmdb(): TmdbConfig = appConfig.tmdbConfig
-
-private fun ConfigurationService.persistTmdb(next: TmdbConfig) {
-    save(appConfig = appConfig.copy(tmdbConfig = next))
 }

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import com.github.korurg.feature.search.domain.SearchAudioEvent
 import com.github.korurg.feature.search.domain.SearchOpenTarget
 import com.github.korurg.feature.search.domain.toOpenTarget
+import com.github.korurg.feature.search.domain.withSort
 import org.koin.compose.koinInject
 
 /**
@@ -40,13 +41,7 @@ fun HomeSearchHost(onOpenTitle: (SearchOpenTarget) -> Unit, stateHolder: SearchS
             stateHolder.onFiltersChanged(state.filterSelection().copy(season = season))
         },
         onSortSelected = { option ->
-            val current = state.filterSelection()
-            val next = if (current.sort == option) {
-                current.copy(descending = !current.descending)
-            } else {
-                current.copy(sort = option, descending = option.defaultDescending)
-            }
-            stateHolder.onFiltersChanged(next)
+            stateHolder.onFiltersChanged(state.filterSelection().withSort(option))
         },
         onOpenSuggestion = { suggestion -> onOpenTitle(suggestion.toOpenTarget()) },
         onOpenResult = { result -> onOpenTitle(result.toOpenTarget()) },
