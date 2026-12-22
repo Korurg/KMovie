@@ -35,6 +35,8 @@ import com.github.korurg.feature.torrents.di.torrentsModule
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.TorrentCleanupService
 import com.github.korurg.feature.torrserver.di.torrServerModule
+import com.github.korurg.feature.update.UpdateService
+import com.github.korurg.feature.update.di.updateModule
 import com.github.korurg.logging.LoggingService
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.ui.shell.MainWindow
@@ -60,10 +62,12 @@ fun main(args: Array<String>) {
     val cleanup = getKoin().get<TorrentCleanupService>()
     val playback = getKoin().get<PlaybackService>()
     val genres = getKoin().get<TmdbGenreService>()
+    val updates = getKoin().get<UpdateService>()
     torrServer.startInBackground()
     jackettDocker.startInBackground()
     cleanup.start()
     genres.refreshInBackground()
+    updates.startInBackground()
     Runtime.getRuntime().addShutdownHook(
         Thread({ stopPlaybackAndTorrServer(playback, torrServer, jackettDocker) }, "kmovie-shutdown"),
     )
@@ -73,6 +77,7 @@ fun main(args: Array<String>) {
         }
     } finally {
         stopServices(playback, torrServer, jackettDocker, cleanup, logging)
+        updates.launchPendingRestart()
     }
 }
 
@@ -103,6 +108,7 @@ private fun applicationModules(logging: LoggingService): List<Module> = listOf(
     torrentsModule(),
     torrentsWiringModule(),
     settingsModule(),
+    updateModule(),
     shellModule(),
 )
 

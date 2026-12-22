@@ -8,6 +8,9 @@ import com.github.korurg.feature.playback.domain.PlaybackEvent
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.domain.TorrServerState
+import com.github.korurg.feature.update.UpdateService
+import com.github.korurg.feature.update.domain.UpdatePhase
+import com.github.korurg.feature.update.domain.UpdateState
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.ui.shell.COLLECTION_KEY
@@ -22,7 +25,9 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Shell navigation keeps the title origin so the card opens over the screen that requested it. */
 class ShellStateHolderTest {
@@ -37,12 +42,26 @@ class ShellStateHolderTest {
     private val playback = mock<PlaybackService> {
         on { events } doReturn MutableStateFlow<PlaybackEvent?>(null)
     }
+    private val updateState = MutableStateFlow(UpdateState())
+    private val updates = mock<UpdateService> {
+        on { state } doReturn updateState
+    }
     private val holder = ShellStateHolder(
         configurationService = configuration,
         torrServerService = torrServer,
         playbackService = playback,
+        updateService = updates,
         scope = CoroutineScope(testUnconfinedDispatcher()),
     )
+
+    @Test
+    fun `restart pending from update service is published to the shell`() {
+        assertFalse(holder.state.value.restartPending)
+
+        updateState.value = UpdateState(phase = UpdatePhase.RESTART_PENDING)
+
+        assertTrue(holder.state.value.restartPending)
+    }
 
     @Test
     fun `title request keeps the current screen as its origin and closing clears it`() {

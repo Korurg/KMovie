@@ -20,4 +20,6 @@ data class ShellUiState(
     val activeSettingsMenu: ActiveSettingsMenu = ActiveSettingsMenu.GENERAL,
     /** Pending user-facing notices. */
     val notices: List<UiMessage> = emptyList(),
+    /** Whether the app should close to restart into an installed JAR. */
+    val restartPending: Boolean = false,
 )
