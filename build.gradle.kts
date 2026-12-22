@@ -1,6 +1,10 @@
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.DetektCreateBaselineTask
+import org.cyclonedx.gradle.CyclonedxAggregateTask
+import org.cyclonedx.gradle.CyclonedxDirectTask
+import org.cyclonedx.model.Component
 import org.gradle.api.GradleException
+import org.gradle.api.file.RegularFile
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.jvm.tasks.Jar
 import java.util.jar.Attributes
@@ -14,6 +18,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.cyclonedx)
 }
 
 val appVersionProperty = providers.gradleProperty("appVersion")
@@ -85,6 +90,18 @@ compose.desktop {
     application {
         mainClass = "com.github.korurg.MainKt"
     }
+}
+
+// The SBOM describes the shipped application, not tests or build-script dependencies.
+tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
+    includeConfigs = listOf("runtimeClasspath")
+    projectType = Component.Type.APPLICATION
+    xmlOutput.convention(null as RegularFile?)
+}
+
+tasks.named<CyclonedxAggregateTask>("cyclonedxBom") {
+    projectType = Component.Type.APPLICATION
+    xmlOutput.convention(null as RegularFile?)
 }
 
 val verifyUniversalUberJar = tasks.register("verifyUniversalUberJar") {
