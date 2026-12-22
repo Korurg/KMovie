@@ -37,6 +37,7 @@ class UpdateInstallerTest {
         val installer = installer(jar)
 
         assertTrue(installer.isSupported())
+        assertEquals(directory, installer.targetDirectory())
         assertTrue(installer.isWritable())
         val entries = Files.list(directory).use { stream -> stream.map { it.fileName.toString() }.toList() }
         assertEquals(listOf(jar.fileName.toString()), entries)

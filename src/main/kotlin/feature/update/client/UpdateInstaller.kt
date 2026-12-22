@@ -26,9 +26,12 @@ class UpdateInstaller(
     /** Whether the app runs from a JAR and can install a new one next to it. */
     fun isSupported(): Boolean = currentJar != null
 
+    /** Directory containing the running JAR, or `null` outside a JAR. */
+    fun targetDirectory(): Path? = currentJar?.toAbsolutePath()?.parent
+
     /** Checks that the directory of the running JAR accepts new files. */
     fun isWritable(): Boolean {
-        val directory = currentJar?.toAbsolutePath()?.parent ?: return false
+        val directory = targetDirectory() ?: return false
         return try {
             val probe = Files.createTempFile(directory, ".kmovie-update-", ".tmp")
             try {
@@ -46,7 +49,7 @@ class UpdateInstaller(
 
     /** Moves the verified `.part` file next to the running JAR as `kmovie-[version].jar`. */
     fun install(downloadedPart: Path, version: AppVersion): Path {
-        val directory = currentJar?.toAbsolutePath()?.parent ?: failUnsupported()
+        val directory = targetDirectory() ?: failUnsupported()
         val target = directory.resolve("kmovie-$version.jar")
         return try {
             Files.move(
