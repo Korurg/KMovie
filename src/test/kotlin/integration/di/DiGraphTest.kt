@@ -13,6 +13,7 @@ import com.github.korurg.di.posterStoreModule
 import com.github.korurg.di.shellModule
 import com.github.korurg.di.torrentsWiringModule
 import com.github.korurg.feature.audio.di.audioModule
+import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.collection.CollectionStatusService
 import com.github.korurg.feature.collection.di.collectionModule
 import com.github.korurg.feature.episodes.di.episodesModule
@@ -148,6 +149,7 @@ class DiGraphTest {
         assertNotNull(koin.get<LibraryService>())
         assertNotNull(koin.get<WatchReleaseService>())
         assertNotNull(koin.get<CollectionStatusService>())
+        assertNotNull(koin.get<CollectionService>())
     }
 
     @Test

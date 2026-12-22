@@ -168,6 +168,31 @@ class TitleStatusRepositoryTest {
     }
 
     @Test
+    fun `setStatusIfAbsent fills a favourite-only row and keeps the mark`() {
+        val titleId = saveTitle()
+        repository.setFavorite(titleId, true, now = 100)
+
+        val stored = repository.setStatusIfAbsent(titleId, TitleStatus.AWAITING, now = 200)
+
+        assertEquals(TitleStatus.AWAITING, stored.status)
+        assertTrue(stored.favorite)
+        assertEquals(200, stored.updatedAt)
+        assertEquals(stored, repository.find(titleId))
+    }
+
+    @Test
+    fun `setStatusIfAbsent keeps a status already stored`() {
+        val titleId = saveTitle()
+        repository.setStatus(titleId, TitleStatus.WATCHED, now = 100)
+
+        val kept = repository.setStatusIfAbsent(titleId, TitleStatus.WATCHING, now = 200)
+
+        assertEquals(TitleStatus.WATCHED, kept.status)
+        assertEquals(100, kept.updatedAt)
+        assertEquals(1, repository.all().size)
+    }
+
+    @Test
     fun `deleting a title removes its status row`() {
         val titleId = saveTitle()
         repository.setStatus(titleId, TitleStatus.WATCHED, now = 100)

@@ -2,7 +2,10 @@ package com.github.korurg.integration.database
 
 import com.github.korurg.database.CollectionRepository
 import com.github.korurg.database.EpisodeRepository
+import com.github.korurg.database.ReleaseTorrentRepository
+import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
+import com.github.korurg.database.TitleStatusRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.application.TitleSaveRequest
@@ -53,6 +56,9 @@ open class EpisodeDatabaseFixture {
     protected val episodes: EpisodeRepository
     protected val progress: WatchProgressRepository
     protected val collection: CollectionRepository
+    protected val links: TitleLinksRepository
+    protected val releases: ReleaseTorrentRepository
+    protected val statuses: TitleStatusRepository
     protected val service: TorrentEpisodeService
 
     init {
@@ -71,7 +77,14 @@ open class EpisodeDatabaseFixture {
         episodes = EpisodeRepository(sql)
         progress = WatchProgressRepository(sql)
         collection = CollectionRepository(sql)
+        links = TitleLinksRepository(sql)
+        releases = ReleaseTorrentRepository(sql)
+        statuses = TitleStatusRepository(sql)
         service = TorrentEpisodeService(EpisodeFileService(episodes, progress), SeriesBlockService(episodes, progress))
+    }
+
+    protected fun closeDatabase() {
+        dataSource.close()
     }
 
     @AfterTest

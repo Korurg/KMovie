@@ -101,15 +101,15 @@ class CollectionStatusService(
         } else {
             progress.byEpisodes(storedEpisodes.map { it.id })
         }
-        val completed = storedEpisodes.isEmpty() || storedEpisodes.all { episode ->
+        val watchedIds = storedEpisodes.filter { episode ->
             watched[episode.id].orEmpty().any { it.finished }
-        }
+        }.map { it.id }.toSet()
         val tmdbId = titles.tmdbId(titleId)
         val tmdbTitle = tmdbId?.let { tmdbTitles.findTitle(MediaType.TV, it) }
-        return CollectionTitleSignal(
-            mediaType = MediaType.TV,
-            started = true,
-            completed = completed,
+        return CollectionStatusRules.seriesSignal(
+            episodeIds = storedEpisodes.map { it.id },
+            watchedEpisodeIds = watchedIds,
+            historyFinished = true,
             hasTmdbEpisodes = tmdbId != null && storedEpisodes.isNotEmpty(),
             tmdbEnded = tmdbTitle?.status?.let(::isEndedStatus),
         )

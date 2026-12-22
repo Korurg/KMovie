@@ -28,6 +28,27 @@ object CollectionStatusRules {
         }
     }
 
+    /**
+     * Signal of a started series from its stored episodes, watched episode ids and
+     * whether all known history rows finished.
+     *
+     * Without stored episode rows, [historyFinished] is the fallback: all finished
+     * history marks a series completed, unfinished history keeps it watching.
+     */
+    fun seriesSignal(
+        episodeIds: Collection<Long>,
+        watchedEpisodeIds: Set<Long>,
+        historyFinished: Boolean,
+        hasTmdbEpisodes: Boolean,
+        tmdbEnded: Boolean?,
+    ): CollectionTitleSignal = CollectionTitleSignal(
+        mediaType = MediaType.TV,
+        started = true,
+        completed = if (episodeIds.isEmpty()) historyFinished else episodeIds.all { it in watchedEpisodeIds },
+        hasTmdbEpisodes = hasTmdbEpisodes,
+        tmdbEnded = tmdbEnded,
+    )
+
     private fun seriesStatus(signal: CollectionTitleSignal): TitleStatus = when {
         signal.completed && signal.hasTmdbEpisodes && signal.tmdbEnded == false -> TitleStatus.AWAITING
         signal.completed -> TitleStatus.WATCHED
