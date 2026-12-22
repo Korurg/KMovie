@@ -7,6 +7,7 @@ import com.github.korurg.configuration.model.TmdbConfig
 import com.github.korurg.database.GenreRepository
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleLinksRepository
+import com.github.korurg.database.TitleStatusRepository
 import com.github.korurg.database.TmdbPopularRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.WatchProgressRepository
@@ -160,6 +161,7 @@ class HomeControllerTest {
             WatchProgressRepository(sql),
             ReleaseTorrentRepository(sql),
             TitleLinksRepository(sql),
+            TitleStatusRepository(sql),
             configuration,
         )
         val service = HomeService(

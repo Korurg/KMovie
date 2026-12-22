@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.github.korurg.feature.collection.domain.CollectionTitleRef
 import com.github.korurg.feature.collection.ui.CollectionPage
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.feature.home.domain.HomePopularTitle
@@ -93,9 +94,25 @@ private fun CollectionScreenContent(state: ShellUiState, monitorSize: MonitorSiz
             onBack = actions.onTitleClosed,
         )
     } else {
-        CollectionPage()
+        CollectionPage(
+            onOpenTitle = { ref -> actions.onTitleRequested(ref.toTitleTarget()) },
+        )
     }
 }
+
+internal fun CollectionTitleRef.toTitleTarget(): TitleOpenTarget = tmdbId?.let { id ->
+    TitleOpenTarget.Tmdb(
+        id = TmdbId.of(id),
+        type = mediaType,
+        title = name,
+        releaseYear = releaseYear,
+    )
+} ?: TitleOpenTarget.Release(
+    name = name,
+    originalName = null,
+    year = releaseYear,
+    type = mediaType,
+)
 
 private fun ContinueWatchingItem.toTitleTarget(): TitleOpenTarget = TitleOpenTarget.Resume(
     torrentHash = torrentHash,

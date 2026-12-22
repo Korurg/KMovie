@@ -8,7 +8,7 @@ import org.koin.dsl.module
 
 /** The home rails read the watch history of all titles and the TMDB popular cache. */
 fun homeModule() = module {
-    single { ContinueWatchingService(get(), get(), get(), get()) }
+    single { ContinueWatchingService(get(), get(), get(), get(), get()) }
     single {
         HomeService(
             continueWatchingService = get(),

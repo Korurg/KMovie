@@ -11,5 +11,11 @@ internal data class CollectionActions(
     val onViewModeToggle: () -> Unit,
     val onRetry: () -> Unit,
     val onLoadMore: () -> Unit,
+    val onOpenTitle: (CollectionItemUiState) -> Unit,
     val onContinue: (CollectionItemUiState) -> Unit,
+    val onWatchFromStart: (CollectionItemUiState) -> Unit,
+    val onRemoveHistory: (CollectionItemUiState) -> Unit,
+    val onNoticeDismissed: () -> Unit,
+    val onRemoveDismissed: () -> Unit,
+    val onRemoveConfirmed: () -> Unit,
 )

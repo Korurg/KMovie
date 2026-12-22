@@ -4,6 +4,7 @@ import com.github.korurg.feature.collection.domain.CollectionItem
 import com.github.korurg.feature.collection.domain.CollectionPlayOutcome
 import com.github.korurg.feature.collection.domain.CollectionQuery
 import com.github.korurg.feature.collection.domain.CollectionSection
+import com.github.korurg.feature.collection.domain.CollectionTitleRef
 import com.github.korurg.feature.collection.ui.CollectionItemUiState
 import com.github.korurg.feature.collection.ui.CollectionUiState
 import com.github.korurg.feature.collection.ui.CollectionViewMode
@@ -15,6 +16,7 @@ internal fun CollectionItem.toUiState(): CollectionItemUiState = CollectionItemU
     titleId = titleId,
     name = name,
     mediaType = mediaType,
+    tmdbId = tmdbId,
     releaseYear = releaseYear,
     posterPath = posterPath,
     status = status,
@@ -29,6 +31,14 @@ internal fun CollectionItem.toUiState(): CollectionItemUiState = CollectionItemU
     lastActivityAt = lastActivityAt,
     hasHistory = resumeTorrentHash != null,
     resumeFinished = resumeFinished,
+)
+
+/** Maps an item to what the shell needs to open its title card. */
+internal fun CollectionItemUiState.toTitleRef(): CollectionTitleRef = CollectionTitleRef(
+    tmdbId = tmdbId,
+    name = name,
+    releaseYear = releaseYear,
+    mediaType = mediaType,
 )
 
 /** Builds the service query for the current screen state and paging offset. */
