@@ -25,8 +25,11 @@ import com.github.korurg.ui.theme.SuccessColor
 import com.github.korurg.ui.widgets.SidePanelItem
 import com.github.korurg.ui.widgets.SidePanelItemModel
 
-/** Keys of the navigation items; [selected] is one of them. */
+/** Home key. */
 const val HOME_KEY = "home"
+
+/** Collection key. */
+const val COLLECTION_KEY = "collection"
 
 /** Torrents key. */
 const val TORRENTS_KEY = "torrents"

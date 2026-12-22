@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.github.korurg.feature.collection.ui.CollectionPage
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.feature.home.domain.HomePopularTitle
 import com.github.korurg.feature.home.ui.HomePage
@@ -32,28 +33,9 @@ fun ShellContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellA
             )
             Row(Modifier.weight(1f)) {
                 when (state.currentScreen) {
-                    Screen.HOME -> {
-                        val target = state.titleTarget
-                        if (target != null) {
-                            TitlePageHost(
-                                target = target,
-                                monitorSize = monitorSize,
-                                onBack = actions.onTitleClosed,
-                            )
-                        } else {
-                            HomePage(
-                                onOpenContinue = { item -> actions.onTitleRequested(item.toTitleTarget()) },
-                                onOpenPopular = { title -> actions.onTitleRequested(title.toTitleTarget()) },
-                                searchHeader = {
-                                    HomeSearchHost(
-                                        onOpenTitle = { openTarget ->
-                                            actions.onTitleRequested(openTarget.toTitleTarget())
-                                        },
-                                    )
-                                },
-                            )
-                        }
-                    }
+                    Screen.HOME -> HomeScreenContent(state, monitorSize, actions)
+
+                    Screen.COLLECTION -> CollectionScreenContent(state, monitorSize, actions)
 
                     Screen.TORRENTS -> TorrentsPage()
 
@@ -74,6 +56,44 @@ fun ShellContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellA
                 TextButton(onClick = actions.onNoticeDismissed) { Text(localizedText("close")) }
             },
         )
+    }
+}
+
+@Composable
+private fun HomeScreenContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellActions) {
+    val target = state.titleTarget.takeIf { state.titleOrigin == null || state.titleOrigin == Screen.HOME }
+    if (target != null) {
+        TitlePageHost(
+            target = target,
+            monitorSize = monitorSize,
+            onBack = actions.onTitleClosed,
+        )
+    } else {
+        HomePage(
+            onOpenContinue = { item -> actions.onTitleRequested(item.toTitleTarget()) },
+            onOpenPopular = { title -> actions.onTitleRequested(title.toTitleTarget()) },
+            searchHeader = {
+                HomeSearchHost(
+                    onOpenTitle = { openTarget ->
+                        actions.onTitleRequested(openTarget.toTitleTarget())
+                    },
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun CollectionScreenContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellActions) {
+    val target = state.titleTarget.takeIf { state.titleOrigin == Screen.COLLECTION }
+    if (target != null) {
+        TitlePageHost(
+            target = target,
+            monitorSize = monitorSize,
+            onBack = actions.onTitleClosed,
+        )
+    } else {
+        CollectionPage()
     }
 }
 

@@ -57,14 +57,14 @@ class ShellStateHolder(
         _state.update { it.copy(currentScreen = screen) }
     }
 
-    /** Opens the title card over the home screen. */
+    /** Opens the title card over the current screen. */
     fun onTitleRequested(target: TitleOpenTarget) {
-        _state.update { it.copy(currentScreen = Screen.HOME, titleTarget = target) }
+        _state.update { it.copy(titleTarget = target, titleOrigin = it.currentScreen) }
     }
 
     /** Closes the title card. */
     fun onTitleClosed() {
-        _state.update { it.copy(titleTarget = null) }
+        _state.update { it.copy(titleTarget = null, titleOrigin = null) }
     }
 
     /** Selects a settings page. */
