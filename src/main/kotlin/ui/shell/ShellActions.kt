@@ -14,4 +14,12 @@ data class ShellActions(
     val onSettingsMenuSelected: (ActiveSettingsMenu) -> Unit,
     /** Dismisses the oldest notice. */
     val onNoticeDismissed: () -> Unit,
+    /** Starts the available update from the update card. */
+    val onUpdateRequested: () -> Unit,
+    /** Retries the failed update step from the update card. */
+    val onUpdateRetryRequested: () -> Unit,
+    /** Hides the update card's version until the next launch. */
+    val onUpdateNoticeDismissed: () -> Unit,
+    /** Pauses or resumes the update card's auto-hide timer. */
+    val onUpdateNoticeHoverChanged: (Boolean) -> Unit,
 )

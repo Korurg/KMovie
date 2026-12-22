@@ -1,13 +1,17 @@
 package com.github.korurg.ui.shell
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.collection.domain.CollectionTitleRef
 import com.github.korurg.feature.collection.ui.CollectionPage
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
@@ -18,35 +22,43 @@ import com.github.korurg.feature.search.ui.HomeSearchHost
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.title.ui.TitlePageHost
 import com.github.korurg.feature.torrents.ui.TorrentsPage
+import com.github.korurg.shared.format.formatSize
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.window.MonitorSize
 import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.widgets.UpdateNotification
+import com.github.korurg.ui.widgets.UpdateNotificationModel
 
 /** Stateless layout of the window shell. */
 @Composable
 fun ShellContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellActions) {
-    Surface {
-        Row(modifier = Modifier.fillMaxSize()) {
-            SidePanel(
-                selected = state.currentScreen.panelKey,
-                onNavigate = actions.onNavigate,
-                torrServerRunning = state.torrServerRunning,
-            )
-            Row(Modifier.weight(1f)) {
-                when (state.currentScreen) {
-                    Screen.HOME -> HomeScreenContent(state, monitorSize, actions)
+    Box(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                SidePanel(
+                    selected = state.currentScreen.panelKey,
+                    onNavigate = actions.onNavigate,
+                    torrServerRunning = state.torrServerRunning,
+                )
+                Row(Modifier.weight(1f)) {
+                    when (state.currentScreen) {
+                        Screen.HOME -> HomeScreenContent(state, monitorSize, actions)
 
-                    Screen.COLLECTION -> CollectionScreenContent(state, monitorSize, actions)
+                        Screen.COLLECTION -> CollectionScreenContent(state, monitorSize, actions)
 
-                    Screen.TORRENTS -> TorrentsPage()
+                        Screen.TORRENTS -> TorrentsPage()
 
-                    Screen.SETTINGS -> SettingsMenu(
-                        active = state.activeSettingsMenu,
-                        currentVersion = state.currentVersion,
-                        onSelect = actions.onSettingsMenuSelected,
-                    )
+                        Screen.SETTINGS -> SettingsMenu(
+                            active = state.activeSettingsMenu,
+                            currentVersion = state.currentVersion,
+                            onSelect = actions.onSettingsMenuSelected,
+                        )
+                    }
                 }
             }
+        }
+        state.updateNotice?.let { notice ->
+            Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) { UpdateNoticeOverlay(notice, actions) }
         }
     }
     state.notices.firstOrNull()?.let { notice ->
@@ -59,6 +71,32 @@ fun ShellContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellA
             },
         )
     }
+}
+
+@Composable
+private fun UpdateNoticeOverlay(notice: UpdateNoticeUiState, actions: ShellActions) {
+    val progress = notice.progress
+    val progressText = progress?.totalBytes?.let { total ->
+        localizedText(
+            "updateProgress",
+            "downloaded" to formatSize(progress.downloadedBytes),
+            "total" to formatSize(total),
+        )
+    }
+    UpdateNotification(
+        state = UpdateNotificationModel(
+            version = notice.version,
+            downloading = notice.downloading,
+            progressFraction = progress?.fraction,
+            progressText = progressText,
+            errorMessage = notice.errorMessageKey?.let { localizedText(it) },
+            canRetry = notice.canRetry,
+        ),
+        onUpdate = actions.onUpdateRequested,
+        onRetry = actions.onUpdateRetryRequested,
+        onDismiss = actions.onUpdateNoticeDismissed,
+        onHoverChanged = actions.onUpdateNoticeHoverChanged,
+    )
 }
 
 @Composable

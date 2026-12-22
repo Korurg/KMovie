@@ -34,6 +34,10 @@ fun MainWindow(onCloseRequest: () -> Unit) {
             onTitleClosed = stateHolder::onTitleClosed,
             onSettingsMenuSelected = stateHolder::onSettingsMenuSelected,
             onNoticeDismissed = stateHolder::onNoticeDismissed,
+            onUpdateRequested = stateHolder::onUpdateRequested,
+            onUpdateRetryRequested = stateHolder::onUpdateRetryRequested,
+            onUpdateNoticeDismissed = stateHolder::onUpdateNoticeDismissed,
+            onUpdateNoticeHoverChanged = stateHolder::onUpdateNoticeHoverChanged,
         )
     }
 
