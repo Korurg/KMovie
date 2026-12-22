@@ -3,6 +3,7 @@ package com.github.korurg
 import androidx.compose.ui.window.application
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.LogLevel
+import com.github.korurg.di.collectionWiringModule
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.coroutineModule
 import com.github.korurg.di.databaseModule
@@ -92,6 +93,7 @@ private fun applicationModules(logging: LoggingService): List<Module> = listOf(
     titleModule(),
     episodesModule(),
     collectionModule(),
+    collectionWiringModule(),
     searchModule(),
     recommendationModule(),
     speedTestModule(),

@@ -1,6 +1,7 @@
 package com.github.korurg.integration.di
 
 import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.di.collectionWiringModule
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.coroutineModule
 import com.github.korurg.di.databaseModule
@@ -13,6 +14,7 @@ import com.github.korurg.di.posterStoreModule
 import com.github.korurg.di.shellModule
 import com.github.korurg.di.torrentsWiringModule
 import com.github.korurg.feature.audio.di.audioModule
+import com.github.korurg.feature.collection.CollectionActionService
 import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.collection.CollectionStatusService
 import com.github.korurg.feature.collection.di.collectionModule
@@ -107,6 +109,7 @@ class DiGraphTest {
         titleModule(),
         episodesModule(),
         collectionModule(),
+        collectionWiringModule(),
         searchModule(),
         recommendationModule(),
         speedTestModule(),
@@ -150,6 +153,7 @@ class DiGraphTest {
         assertNotNull(koin.get<WatchReleaseService>())
         assertNotNull(koin.get<CollectionStatusService>())
         assertNotNull(koin.get<CollectionService>())
+        assertNotNull(koin.get<CollectionActionService>())
     }
 
     @Test
