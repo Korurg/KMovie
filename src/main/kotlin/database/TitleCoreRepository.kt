@@ -97,4 +97,17 @@ internal class TitleCoreRepository(private val sql: KSqlClient) {
             current.toRecord(current.tmdbTitle)
         }
     }
+
+    fun recordsByIds(ids: Collection<Long>): Map<Long, TitleRecord> {
+        if (ids.isEmpty()) return emptyMap()
+        return sql.createQuery(Title::class) {
+            where(table.id valueIn ids.distinct())
+            select(
+                table.fetchBy {
+                    allScalarFields()
+                    tmdbTitle { allScalarFields() }
+                },
+            )
+        }.execute().associate { title -> title.id to title.toRecord(title.tmdbTitle) }
+    }
 }

@@ -84,7 +84,7 @@ private fun resolvePlaybackTitleId(
 ): Long? {
     val hash = request.torrentHash.lowercase()
     val mapped = episodes.fileMapping(hash, request.filePath)
-        ?.let { mapping -> titles.titleIdOfEpisode(mapping.episodeId) }
+        ?.let { mapping -> titles.titleIdsOfEpisodes(listOf(mapping.episodeId))[mapping.episodeId] }
     if (mapped != null) return mapped
     val releaseIds = releases.releasesByHashes(listOf(hash))[hash].orEmpty().map { it.id }
     return links.titlesByReleaseIds(releaseIds).values.firstOrNull()?.id

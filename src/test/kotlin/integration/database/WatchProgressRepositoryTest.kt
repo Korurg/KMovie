@@ -1,8 +1,12 @@
 package com.github.korurg.integration.database
 
+import com.github.korurg.database.EpisodeRepository
+import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
+import com.github.korurg.database.domain.application.EpisodeKey
 import com.github.korurg.database.domain.application.WatchPositionUpdate
 import com.github.korurg.database.domain.application.WatchStartRequest
+import com.github.korurg.shared.media.MediaType
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import liquibase.Contexts
@@ -46,6 +50,8 @@ class WatchProgressRepositoryTest {
     )
 
     private val repository: WatchProgressRepository
+    private val titles: TitleRepository
+    private val episodes: EpisodeRepository
 
     init {
         dataSource.connection.use { connection ->
@@ -59,6 +65,8 @@ class WatchProgressRepositoryTest {
             setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
         }
         repository = WatchProgressRepository(client)
+        titles = TitleRepository(client)
+        episodes = EpisodeRepository(client)
     }
 
     @AfterTest
@@ -163,5 +171,33 @@ class WatchProgressRepositoryTest {
         assertTrue(newest.lastWatchedAt >= oldest.lastWatchedAt)
 
         assertEquals(listOf("second.mkv", "first.mkv"), repository.history().take(2).map { it.filePath })
+    }
+
+    @Test
+    fun `history pages keep the order and skip the first rows`() {
+        repository.markWatched(WatchStartRequest(hash, "first.mkv", 1))
+        Thread.sleep(2)
+        repository.markWatched(WatchStartRequest(hash, "second.mkv", 2))
+        Thread.sleep(2)
+        repository.markWatched(WatchStartRequest(hash, "third.mkv", 3))
+
+        assertEquals(listOf("third.mkv", "second.mkv"), repository.history(limit = 2).map { it.filePath })
+        assertEquals(listOf("second.mkv", "first.mkv"), repository.history(limit = 2, offset = 1).map { it.filePath })
+    }
+
+    @Test
+    fun `deleting by hashes or episodes removes matching rows and keeps others`() {
+        val titleId = titles.saveReleaseTitle(MediaType.TV, "Show", 2020).id
+        val episodeId = episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1))).single().id
+        repository.markWatched(WatchStartRequest("hash-a", "by-hash.mkv", 1))
+        repository.markWatched(WatchStartRequest("hash-b", "by-episode.mkv", 1, episodeId = episodeId))
+        repository.markWatched(WatchStartRequest("hash-c", "keep.mkv", 1))
+
+        assertEquals(2, repository.delete(listOf("HASH-A"), listOf(episodeId)))
+
+        assertNull(repository.find("hash-a", "by-hash.mkv"))
+        assertNull(repository.find("hash-b", "by-episode.mkv"))
+        assertNotNull(repository.find("hash-c", "keep.mkv"))
+        assertEquals(0, repository.delete(emptyList(), emptyList()))
     }
 }

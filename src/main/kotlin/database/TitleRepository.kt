@@ -10,7 +10,7 @@ import com.github.korurg.database.entity.application.updatedAt
 import com.github.korurg.shared.media.MediaType
 import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.ast.expression.desc
-import org.babyfish.jimmer.sql.kt.ast.expression.eq
+import org.babyfish.jimmer.sql.kt.ast.expression.valueIn
 
 /**
  * The title library: titles themselves and how they are called.
@@ -117,12 +117,15 @@ class TitleRepository(private val client: KSqlClient) {
         }.limit(limit).execute(),
     )
 
-    /** Title that owns the episode row, or `null` when the episode does not exist. */
-    fun titleIdOfEpisode(episodeId: Long): Long? {
-        val episode = client.createQuery(Episode::class) {
-            where(table.id eq episodeId)
+    /** Stored titles by their row ids, keyed by id. */
+    fun titlesByIds(ids: Collection<Long>): Map<Long, TitleRecord> = core.recordsByIds(ids)
+
+    /** Owning title id for every existing episode row, keyed by episode id. */
+    fun titleIdsOfEpisodes(episodeIds: Collection<Long>): Map<Long, Long> {
+        if (episodeIds.isEmpty()) return emptyMap()
+        return client.createQuery(Episode::class) {
+            where(table.id valueIn episodeIds.distinct())
             select(table)
-        }.fetchOneOrNull() ?: return null
-        return episode.title.id
+        }.execute().associate { it.id to it.title.id }
     }
 }

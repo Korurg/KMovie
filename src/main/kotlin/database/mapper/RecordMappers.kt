@@ -6,6 +6,7 @@ import com.github.korurg.database.domain.application.EpisodeRecord
 import com.github.korurg.database.domain.application.ReleaseRecord
 import com.github.korurg.database.domain.application.StudioAliasRecord
 import com.github.korurg.database.domain.application.TitleAudioPreferenceRecord
+import com.github.korurg.database.domain.application.TitleEpisodeRecord
 import com.github.korurg.database.domain.application.TitleReleaseLinkRecord
 import com.github.korurg.database.domain.application.TitleStatusRecord
 import com.github.korurg.database.domain.application.TorrentRecord
@@ -83,6 +84,14 @@ internal fun TitleStatusEntity.toRecord(): TitleStatusRecord = TitleStatusRecord
     status = status,
     favorite = favorite,
     updatedAt = updatedAt,
+)
+
+internal fun Episode.toTitleEpisodeRecord(): TitleEpisodeRecord = TitleEpisodeRecord(
+    titleId = title.id,
+    id = id,
+    seasonNumber = seasonNumber,
+    episodeNumber = episodeNumber,
+    episodeEndNumber = episodeEndNumber,
 )
 
 internal fun TitleReleaseLink.toRecord(): TitleReleaseLinkRecord = TitleReleaseLinkRecord(

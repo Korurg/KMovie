@@ -154,6 +154,21 @@ class TitleRepositoryTest {
     }
 
     @Test
+    fun `batch title lookup returns stored titles and skips missing ids`() {
+        val movie = saveTitle()
+        val release = repository.saveReleaseTitle(MediaType.MOVIE, "Sintel", 2010)
+
+        val found = repository.titlesByIds(listOf(movie.id, release.id, 999_999L))
+
+        assertEquals(setOf(movie.id, release.id), found.keys)
+        assertEquals("/poster.jpg", found[movie.id]?.posterPath)
+        assertEquals(2024, found[movie.id]?.releaseYear)
+        assertEquals(true, found[release.id]?.releaseBorn)
+        assertEquals(2010, found[release.id]?.releaseYear)
+        assertTrue(repository.titlesByIds(emptyList()).isEmpty())
+    }
+
+    @Test
     fun `a release-born title uses its release name as fallback`() {
         val title = repository.saveReleaseTitle(MediaType.MOVIE, "Sintel", 2010)
 
