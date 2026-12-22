@@ -56,6 +56,8 @@ import com.github.korurg.feature.torrents.di.torrentsModule
 import com.github.korurg.feature.torrents.ui.TorrentsStateHolder
 import com.github.korurg.feature.torrserver.di.torrServerModule
 import com.github.korurg.feature.torrserver.ui.TorrServerSettingsStateHolder
+import com.github.korurg.feature.update.UpdateService
+import com.github.korurg.feature.update.di.updateModule
 import com.github.korurg.shared.language.Language
 import com.github.korurg.ui.shell.ShellStateHolder
 import com.github.korurg.ui.widgets.PosterImageStore
@@ -120,6 +122,7 @@ class DiGraphTest {
         torrentsModule(),
         torrentsWiringModule(),
         settingsModule(),
+        updateModule(),
         shellModule(),
     )
 
@@ -146,6 +149,7 @@ class DiGraphTest {
         assertNotNull(koin.get<TorrServerSettingsStateHolder>())
         assertNotNull(koin.get<ProxySettingsStateHolder>())
         assertNotNull(koin.get<VlcSettingsStateHolder>())
+        assertNotNull(koin.get<UpdateService>())
         assertNotNull(koin.get<PosterImageStore>())
         // Watch is now one pipeline in the library feature: both services must be
         // resolvable, or the search screen and the card fail at the first click.

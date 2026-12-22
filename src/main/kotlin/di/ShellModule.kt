@@ -5,5 +5,5 @@ import org.koin.dsl.module
 
 /** Global shell state and navigation. */
 fun shellModule() = module {
-    single { ShellStateHolder(get(), get(), get(), get()) }
+    single { ShellStateHolder(get(), get(), get(), get(), get()) }
 }

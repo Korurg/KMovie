@@ -23,6 +23,7 @@ internal val SHELL_ALLOWED_SERVICES = setOf(
     "ConfigurationService",
     "TorrServerService",
     "PlaybackService",
+    "UpdateService",
 )
 
 internal fun featureName(packageName: String): String? {

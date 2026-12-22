@@ -3,6 +3,7 @@ package com.github.korurg.ui.shell
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -23,6 +24,9 @@ fun MainWindow(onCloseRequest: () -> Unit) {
     val posterStore: PosterImageStore = koinInject()
     val state by stateHolder.state.collectAsState()
     val windowState = rememberWindowState(placement = WindowPlacement.Maximized)
+    LaunchedEffect(state.restartPending) {
+        if (state.restartPending) onCloseRequest()
+    }
     val actions = remember(stateHolder) {
         ShellActions(
             onNavigate = stateHolder::onNavigate,

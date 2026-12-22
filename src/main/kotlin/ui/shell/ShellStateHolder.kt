@@ -6,6 +6,8 @@ import com.github.korurg.feature.playback.domain.PlaybackEvent
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.domain.TorrServerState
+import com.github.korurg.feature.update.UpdateService
+import com.github.korurg.feature.update.domain.UpdatePhase
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.i18n.UiMessage
 import kotlinx.coroutines.CoroutineScope
@@ -20,10 +22,14 @@ class ShellStateHolder(
     private val configurationService: ConfigurationService,
     private val torrServerService: TorrServerService,
     private val playbackService: PlaybackService,
+    private val updateService: UpdateService,
     private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(
-        ShellUiState(language = configurationService.appConfig.generalConfig.language),
+        ShellUiState(
+            language = configurationService.appConfig.generalConfig.language,
+            restartPending = updateService.state.value.phase == UpdatePhase.RESTART_PENDING,
+        ),
     )
 
     /** Current shell state. */
@@ -38,6 +44,11 @@ class ShellStateHolder(
         scope.launch {
             torrServerService.state.collect { serverState ->
                 _state.update { it.copy(torrServerRunning = serverState is TorrServerState.Running) }
+            }
+        }
+        scope.launch {
+            updateService.state.collect { updateState ->
+                _state.update { it.copy(restartPending = updateState.phase == UpdatePhase.RESTART_PENDING) }
             }
         }
         scope.launch {
