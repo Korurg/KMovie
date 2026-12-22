@@ -1,0 +1,36 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-12-22-01-create-title-status
+      author: Korurg
+      preconditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: title_status
+      changes:
+        - createTable:
+            tableName: title_status
+            columns:
+              - column:
+                  name: title_id
+                  type: INTEGER
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+                    foreignKeyName: fk_title_status_title
+                    references: title(id)
+                    deleteCascade: true
+              - column:
+                  name: status
+                  type: TEXT
+              - column:
+                  name: favorite
+                  type: BOOLEAN
+                  constraints:
+                    nullable: false
+                    defaultValueBoolean: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
