@@ -7,6 +7,7 @@ import com.github.korurg.database.domain.application.ReleaseRecord
 import com.github.korurg.database.domain.application.StudioAliasRecord
 import com.github.korurg.database.domain.application.TitleAudioPreferenceRecord
 import com.github.korurg.database.domain.application.TitleReleaseLinkRecord
+import com.github.korurg.database.domain.application.TitleStatusRecord
 import com.github.korurg.database.domain.application.TorrentRecord
 import com.github.korurg.database.domain.application.WatchProgressRecord
 import com.github.korurg.database.entity.application.AudioStudio
@@ -16,6 +17,7 @@ import com.github.korurg.database.entity.application.JackettRelease
 import com.github.korurg.database.entity.application.StudioAlias
 import com.github.korurg.database.entity.application.TitleAudioPreference
 import com.github.korurg.database.entity.application.TitleReleaseLink
+import com.github.korurg.database.entity.application.TitleStatusEntity
 import com.github.korurg.database.entity.application.TorrServerTorrent
 import com.github.korurg.database.entity.application.WatchProgress
 
@@ -73,6 +75,13 @@ internal fun TitleAudioPreference.toRecord(): TitleAudioPreferenceRecord = Title
     id = id,
     titleId = title.id,
     studioId = studio.id,
+    updatedAt = updatedAt,
+)
+
+internal fun TitleStatusEntity.toRecord(): TitleStatusRecord = TitleStatusRecord(
+    titleId = titleId,
+    status = status,
+    favorite = favorite,
     updatedAt = updatedAt,
 )
 
