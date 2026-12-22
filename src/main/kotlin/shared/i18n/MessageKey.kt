@@ -135,6 +135,21 @@ enum class MessageKey(
 
     /** Favorite mark save failed. */
     COLLECTION_FAVORITE_SAVE_FAILED("collectionFavoriteSaveFailed"),
+
+    /** Collection load failed. */
+    COLLECTION_LOAD_FAILED("collectionLoadFailed"),
+
+    /** Collection playback failed. */
+    COLLECTION_PLAYBACK_FAILED("collectionPlaybackFailed"),
+
+    /** Collection playback has no history. */
+    COLLECTION_PLAYBACK_NO_HISTORY("collectionPlaybackNoHistory"),
+
+    /** Collection history deleted. */
+    COLLECTION_HISTORY_DELETED("collectionHistoryDeleted"),
+
+    /** Collection history delete failed. */
+    COLLECTION_HISTORY_DELETE_FAILED("collectionHistoryDeleteFailed"),
     ;
 
     /** i18n key of the message. */

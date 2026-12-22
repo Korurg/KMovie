@@ -18,6 +18,7 @@ import com.github.korurg.feature.collection.CollectionActionService
 import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.collection.CollectionStatusService
 import com.github.korurg.feature.collection.di.collectionModule
+import com.github.korurg.feature.collection.ui.CollectionStateHolder
 import com.github.korurg.feature.episodes.di.episodesModule
 import com.github.korurg.feature.home.ContinueWatchingService
 import com.github.korurg.feature.home.di.homeModule
@@ -154,6 +155,7 @@ class DiGraphTest {
         assertNotNull(koin.get<CollectionStatusService>())
         assertNotNull(koin.get<CollectionService>())
         assertNotNull(koin.get<CollectionActionService>())
+        assertNotNull(koin.get<CollectionStateHolder>())
     }
 
     @Test
