@@ -13,6 +13,7 @@ import com.github.korurg.configuration.model.LogLevel
 import com.github.korurg.configuration.model.RecommendationConfig
 import com.github.korurg.configuration.model.RemoteJackettInstance
 import com.github.korurg.configuration.model.TorrServerConfig
+import com.github.korurg.configuration.model.UpdateConfig
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.shared.video.VideoQuality
@@ -84,6 +85,22 @@ class ConfigurationServiceTest {
         assertEquals("https://example.com/file", reloaded.appConfig.recommendationConfig.speedTestUrl)
         assertEquals(VideoQuality.P1080, reloaded.appConfig.recommendationConfig.preferredQuality)
         assertEquals(VideoQuality.P1080, reloaded.appConfig.recommendationConfig.preferredQuality)
+    }
+
+    @Test
+    fun `update check on startup defaults to true and false survives a reload`() {
+        val service = ConfigurationService(json, path)
+        assertTrue(service.appConfig.updateConfig.checkOnStartup)
+        assertTrue(json.parseToJsonElement(path.readText()).jsonObject.containsKey("updateConfig"))
+
+        service.save(
+            appConfig = service.appConfig.copy(
+                updateConfig = UpdateConfig(checkOnStartup = false),
+            ),
+        )
+        val reloaded = ConfigurationService(json, path)
+
+        assertFalse(reloaded.appConfig.updateConfig.checkOnStartup)
     }
 
     @Test
