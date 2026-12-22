@@ -1,5 +1,6 @@
 package com.github.korurg.unit.feature.title.ui
 
+import com.github.korurg.feature.title.TitleStatusService
 import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleCatalog
 import com.github.korurg.feature.title.domain.TitleCatalogUpdate
@@ -17,6 +18,7 @@ import com.github.korurg.feature.title.ui.TitleStateHolder
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.playback.PlaybackRequest
+import com.github.korurg.shared.status.TitleStatus
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.CompletableDeferred
@@ -69,7 +71,12 @@ class TitleStateHolderTest {
         resumeFileIndex = 0,
     )
 
-    private fun loaded(name: String, catalogKey: String?) = TitleLoadResult(
+    private fun loaded(
+        name: String,
+        catalogKey: String?,
+        status: TitleStatus? = null,
+        favorite: Boolean = false,
+    ): TitleLoadResult = TitleLoadResult(
         storedTitleId = 42,
         card = TitleCardModel(mediaType = MediaType.MOVIE, title = name),
         episodes = TitleEpisodesModel.EMPTY,
@@ -78,6 +85,8 @@ class TitleStateHolderTest {
         catalogKey = catalogKey,
         catalog = TitleCatalog(),
         resumeFileIndex = 0,
+        status = status,
+        favorite = favorite,
     )
 
     private fun screen(
@@ -89,6 +98,8 @@ class TitleStateHolderTest {
             bestKey = null,
         ),
         watchOutcome: TitleWatchOutcome = TitleWatchOutcome.Watching,
+        setStatusResult: Boolean = true,
+        setFavoriteResult: Boolean = true,
     ): Fixture {
         val updates = MutableSharedFlow<TitleCatalogUpdate>(extraBufferCapacity = 4)
         val activePlayback = MutableStateFlow<PlaybackRequest?>(null)
@@ -105,13 +116,21 @@ class TitleStateHolderTest {
                 emptyList(),
             )
         }
-        return Fixture(service, updates)
+        val statuses = mock<TitleStatusService> {
+            on { setStatus(any(), any()) } doReturn setStatusResult
+            on { setFavorite(any(), any()) } doReturn setFavoriteResult
+        }
+        return Fixture(service, statuses, updates)
     }
 
     private fun Fixture.holder(): TitleStateHolder =
-        TitleStateHolder(screen, CoroutineScope(testUnconfinedDispatcher()))
+        TitleStateHolder(screen, statuses, CoroutineScope(testUnconfinedDispatcher()))
 
-    private class Fixture(val screen: TitleScreenScenarioService, val updates: MutableSharedFlow<TitleCatalogUpdate>)
+    private class Fixture(
+        val screen: TitleScreenScenarioService,
+        val statuses: TitleStatusService,
+        val updates: MutableSharedFlow<TitleCatalogUpdate>,
+    )
 
     @Test
     fun `reset clears the stored id, the resume file and the notice`() {
@@ -268,6 +287,68 @@ class TitleStateHolderTest {
 
         assertEquals("Arrival", state.state.value.card?.title)
         assertEquals(3, calls)
+    }
+
+    @Test
+    fun `loaded status and favorite reach the card state`() {
+        val fixture = screen(loadResult = { loaded("Dune", null, TitleStatus.PLANNED, favorite = true) })
+        val state = fixture.holder()
+
+        state.onOpen(target("Dune"))
+
+        assertEquals(TitleStatus.PLANNED, state.state.value.status)
+        assertEquals(true, state.state.value.favorite)
+    }
+
+    @Test
+    fun `choosing a status saves it and updates the card`() {
+        val fixture = screen(loadResult = { loaded("Dune", null, status = TitleStatus.PLANNED) })
+        val state = fixture.holder()
+        state.onOpen(target("Dune"))
+
+        state.onStatusSelected(TitleStatus.WATCHED)
+
+        assertEquals(TitleStatus.WATCHED, state.state.value.status)
+        assertNull(state.state.value.notice)
+    }
+
+    @Test
+    fun `failed status save keeps the old status and shows a notice`() {
+        val fixture = screen(
+            loadResult = { loaded("Dune", null, status = TitleStatus.PLANNED) },
+            setStatusResult = false,
+        )
+        val state = fixture.holder()
+        state.onOpen(target("Dune"))
+
+        state.onStatusSelected(TitleStatus.DROPPED)
+
+        assertEquals(TitleStatus.PLANNED, state.state.value.status)
+        assertEquals(MessageKey.COLLECTION_STATUS_SAVE_FAILED, state.state.value.notice)
+    }
+
+    @Test
+    fun `favorite toggle updates the mark and a failure shows a notice`() {
+        val success = screen(loadResult = { loaded("Dune", null, favorite = false) })
+        val state = success.holder()
+        state.onOpen(target("Dune"))
+
+        state.onFavoriteToggle()
+
+        assertEquals(true, state.state.value.favorite)
+        assertNull(state.state.value.notice)
+
+        val failure = screen(
+            loadResult = { loaded("Dune", null, favorite = true) },
+            setFavoriteResult = false,
+        )
+        val failedState = failure.holder()
+        failedState.onOpen(target("Dune"))
+
+        failedState.onFavoriteToggle()
+
+        assertEquals(true, failedState.state.value.favorite)
+        assertEquals(MessageKey.COLLECTION_FAVORITE_SAVE_FAILED, failedState.state.value.notice)
     }
 
     @Test

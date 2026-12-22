@@ -1,5 +1,7 @@
 package com.github.korurg.feature.title.domain
 
+import com.github.korurg.shared.status.TitleStatus
+
 /** Everything loaded for one open title card. */
 data class TitleLoadResult(
     /** Stored row of the title, `null` when the database failed. */
@@ -18,4 +20,8 @@ data class TitleLoadResult(
     val catalog: TitleCatalog,
     /** File id of the resume note, once TorrServer answered; `0` when unknown. */
     val resumeFileIndex: Int,
+    /** Collection status of the title; `null` when none is set. */
+    val status: TitleStatus? = null,
+    /** Whether the title is marked as favourite. */
+    val favorite: Boolean = false,
 )

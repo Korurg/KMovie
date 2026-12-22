@@ -1,5 +1,6 @@
 package com.github.korurg.feature.title.ui
 
+import com.github.korurg.feature.title.TitleStatusService
 import com.github.korurg.feature.title.domain.TitleCatalog
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleLoadResult
@@ -13,6 +14,7 @@ import com.github.korurg.feature.title.screen.TitleScreenScenarioService
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.i18n.MessageKey
+import com.github.korurg.shared.status.TitleStatus
 import com.github.korurg.shared.window.MonitorSize
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CompletableDeferred
@@ -28,7 +30,11 @@ import kotlinx.coroutines.launch
 private val logger = KotlinLogging.logger {}
 
 /** State and actions of the title card; a single Koin bean so it survives navigation. */
-class TitleStateHolder(private val screen: TitleScreenScenarioService, private val scope: CoroutineScope) {
+class TitleStateHolder(
+    private val screen: TitleScreenScenarioService,
+    statuses: TitleStatusService,
+    private val scope: CoroutineScope,
+) {
     private val _state = MutableStateFlow(TitleUiState())
 
     /** Current title card state. */
@@ -129,6 +135,8 @@ class TitleStateHolder(private val screen: TitleScreenScenarioService, private v
                 detailsLoading = false,
                 releaseQuery = result.card?.releaseQuery() ?: current.releaseQuery,
                 resumeFileIndex = result.resumeFileIndex,
+                status = result.status,
+                favorite = result.favorite,
             ).withEpisodes(result.episodes, result.card)
         }
     }
@@ -317,6 +325,50 @@ class TitleStateHolder(private val screen: TitleScreenScenarioService, private v
     /** Dismisses the notice row. */
     fun onNoticeDismiss() {
         _state.update { it.copy(notice = null) }
+    }
+
+    /** Handles a collection status chosen on the open title. */
+    val onStatusSelected: (TitleStatus) -> Unit = { status ->
+        val titleId = _state.value.storedTitleId
+        if (titleId != null) {
+            val generation = loadGeneration
+            scope.launch {
+                val saved = runCatchingCancellable { statuses.setStatus(titleId, status) }
+                    .onFailure { logger.error(it) { "title: cannot save collection status" } }
+                    .getOrDefault(false)
+                if (generation != loadGeneration) return@launch
+                _state.update { current ->
+                    if (saved) {
+                        current.copy(status = status)
+                    } else {
+                        current.copy(notice = MessageKey.COLLECTION_STATUS_SAVE_FAILED)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Toggles the favourite mark of the open title. */
+    val onFavoriteToggle: () -> Unit = {
+        val snapshot = _state.value
+        val titleId = snapshot.storedTitleId
+        if (titleId != null) {
+            val next = !snapshot.favorite
+            val generation = loadGeneration
+            scope.launch {
+                val saved = runCatchingCancellable { statuses.setFavorite(titleId, next) }
+                    .onFailure { logger.error(it) { "title: cannot save favorite mark" } }
+                    .getOrDefault(false)
+                if (generation != loadGeneration) return@launch
+                _state.update { current ->
+                    if (saved) {
+                        current.copy(favorite = next)
+                    } else {
+                        current.copy(notice = MessageKey.COLLECTION_FAVORITE_SAVE_FAILED)
+                    }
+                }
+            }
+        }
     }
 
     /** Picks an audio option, or dismisses the dialog with `null`. */

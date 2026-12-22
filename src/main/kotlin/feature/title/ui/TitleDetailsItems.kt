@@ -26,10 +26,16 @@ internal fun LazyListScope.heroItem(model: TitleDetailsModel, actions: TitleDeta
         val hero = resolveHero(model, actions)
         TitleHero(
             card = model.card,
-            action = hero.action,
-            onWatch = hero.onWatch,
+            hero = hero,
             watching = adding.isNotEmpty(),
-            stopped = hero.stopped,
+            statusBar = {
+                TitleStatusBar(
+                    status = model.status,
+                    favorite = model.favorite,
+                    onStatusSelected = actions.onStatusSelected,
+                    onFavoriteToggle = actions.onFavoriteToggle,
+                )
+            },
         )
     }
 }

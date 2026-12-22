@@ -10,6 +10,7 @@ import com.github.korurg.feature.title.domain.TitleSort
 import com.github.korurg.feature.title.domain.TitleTorrent
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.i18n.MessageKey
+import com.github.korurg.shared.status.TitleStatus
 import com.github.korurg.shared.video.VideoQuality
 
 /** Immutable snapshot of the open title card. */
@@ -64,6 +65,10 @@ data class TitleUiState(
     val bestKey: String? = null,
     /** Bumped after a studio rating changes, so the page is ranked again. */
     val rankingRevision: Int = 0,
+    /** Collection status of the title; `null` when none is set. */
+    val status: TitleStatus? = null,
+    /** Whether the title is marked as favourite. */
+    val favorite: Boolean = false,
     /** File id of the resume note, once TorrServer answered; `0` before that. */
     val resumeFileIndex: Int = 0,
     /** Incremented by the refresh button: the next search must bypass the cache. */

@@ -121,6 +121,7 @@ class TitleScreenScenarioService(
             catalog = seasons.toCatalog()
             resumeFileIndex = resolveResumeFileIndex(card.resumeFile)
         }
+        val titleStatus = stored?.let { sources.status.stateOf(it.id) }
         return TitleLoadResult(
             storedTitleId = stored?.id,
             card = card,
@@ -130,6 +131,8 @@ class TitleScreenScenarioService(
             catalogKey = resolved?.let { TmdbCatalogUpdate(it.type, it.id).key },
             catalog = catalog,
             resumeFileIndex = resumeFileIndex,
+            status = titleStatus?.status,
+            favorite = titleStatus?.favorite == true,
         )
     }
 

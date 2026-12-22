@@ -48,6 +48,7 @@ fun titleWiringModule() = module {
                 catalog = get<TmdbCatalogService>(),
                 search = get<SearchService>(),
                 torrServer = get<TorrServerApiService>(),
+                status = get(),
             ),
             ports = TitleScenarioPorts(
                 ranking = object : TitleRankingPort {

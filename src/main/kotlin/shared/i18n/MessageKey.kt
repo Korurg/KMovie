@@ -127,6 +127,14 @@ enum class MessageKey(
 
     /** TMDB poster cache cleared. */
     TMDB_POSTER_CACHE_CLEARED("tmdbPosterCacheCleared"),
+
+    // Collection
+
+    /** Collection status save failed. */
+    COLLECTION_STATUS_SAVE_FAILED("collectionStatusSaveFailed"),
+
+    /** Favorite mark save failed. */
+    COLLECTION_FAVORITE_SAVE_FAILED("collectionFavoriteSaveFailed"),
     ;
 
     /** i18n key of the message. */
