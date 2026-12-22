@@ -1,5 +1,6 @@
 package com.github.korurg.feature.collection.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,13 +35,13 @@ import java.time.format.DateTimeFormatter
 
 private val DATE_FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
-/** One collection item in the list view: poster, details, progress and continue button. */
+/** One collection item in the list view: poster, details, progress and actions. */
 @Composable
-internal fun CollectionItemRow(item: CollectionItemUiState, canPlay: Boolean, onContinue: () -> Unit) {
+internal fun CollectionItemRow(item: CollectionItemUiState, canPlay: Boolean, actions: CollectionItemActions) {
     Surface(
         color = CardColor,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = actions.onOpen),
     ) {
         Row(
             modifier = Modifier.padding(10.dp),
@@ -54,13 +55,19 @@ internal fun CollectionItemRow(item: CollectionItemUiState, canPlay: Boolean, on
                 size = "w185",
             )
             ItemDetails(item, Modifier.weight(1f))
-            Button(
-                onClick = onContinue,
-                enabled = canPlay && item.hasHistory,
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(localizedText("continueWatching"))
+                CollectionItemMenu(item = item, canPlay = canPlay, actions = actions)
+                Button(
+                    onClick = actions.onContinue,
+                    enabled = canPlay && item.hasHistory,
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(localizedText("continueWatching"))
+                }
             }
         }
     }

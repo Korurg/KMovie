@@ -5,6 +5,7 @@ import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleKeys
 import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.database.TitleRepository
+import com.github.korurg.database.TitleStatusRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.application.ReleaseRecord
 import com.github.korurg.database.domain.application.ReleaseSaveRequest
@@ -16,6 +17,7 @@ import com.github.korurg.feature.home.ContinueWatchingService
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.serialization.AppJson
+import com.github.korurg.shared.status.TitleStatus
 import com.github.korurg.shared.video.VideoQuality
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -67,6 +69,7 @@ class ContinueWatchingFeedTest {
     private val releases: ReleaseTorrentRepository
     private val tmdb: TitleRepository
     private val links: TitleLinksRepository
+    private val statuses: TitleStatusRepository
 
     init {
         dataSource.connection.use { connection ->
@@ -83,13 +86,14 @@ class ContinueWatchingFeedTest {
         releases = ReleaseTorrentRepository(sql)
         tmdb = TitleRepository(sql)
         links = TitleLinksRepository(sql)
+        statuses = TitleStatusRepository(sql)
         val configuration = ConfigurationService(AppJson.file, directory.resolve("config.json"))
         configuration.save(
             appConfig = configuration.appConfig.copy(
                 generalConfig = configuration.appConfig.generalConfig.copy(language = Language.RU),
             ),
         )
-        feed = ContinueWatchingService(progress, releases, links, configuration)
+        feed = ContinueWatchingService(progress, releases, links, statuses, configuration)
     }
 
     @AfterTest
@@ -353,6 +357,27 @@ class ContinueWatchingFeedTest {
         releases.saveTorrent(TorrentSaveRequest(hash = otherHash, title = "Alien disk"))
 
         assertEquals(2, runBlocking { feed.load() }.size)
+    }
+
+    @Test
+    fun `a title moved out of watching leaves the continue watching rail`() {
+        watch()
+        val torrent = releases.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune"))
+        val release = saveRelease("magnet:dune", title = "Dune release")
+        releases.link(release, torrent)
+        val title = tmdb.saveReleaseTitle(MediaType.MOVIE, "Dune", 2024)
+        links.linkRelease(title, release)
+
+        assertEquals(1, runBlocking { feed.load() }.size)
+
+        for (status in listOf(TitleStatus.PLANNED, TitleStatus.DROPPED, TitleStatus.POSTPONED)) {
+            statuses.setStatus(title.id, status)
+            assertEquals(emptyList(), runBlocking { feed.load() }, "status $status must be hidden")
+        }
+        for (status in listOf(TitleStatus.WATCHING, TitleStatus.WATCHED, TitleStatus.AWAITING)) {
+            statuses.setStatus(title.id, status)
+            assertEquals(1, runBlocking { feed.load() }.size, "status $status must stay visible")
+        }
     }
 
     private fun saveRelease(key: String, title: String): ReleaseRecord = releases.saveRelease(

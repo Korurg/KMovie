@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -26,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -35,20 +37,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.collection.domain.CollectionSort
+import com.github.korurg.feature.collection.domain.CollectionTitleRef
+import com.github.korurg.feature.collection.ui.mapper.toTitleRef
 import com.github.korurg.feature.collection.ui.mapper.viewModeOf
+import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.ui.i18n.localizedText
 import org.koin.compose.koinInject
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
 /** Entry point of the collection screen. */
 @Composable
-internal fun CollectionPage(stateHolder: CollectionStateHolder = koinInject()) {
+internal fun CollectionPage(
+    onOpenTitle: (CollectionTitleRef) -> Unit,
+    stateHolder: CollectionStateHolder = koinInject(),
+) {
     val state by stateHolder.state.collectAsState()
     DisposableEffect(stateHolder) {
         stateHolder.onScreenEntered()
         onDispose { stateHolder.onScreenExited() }
     }
-    val actions = remember(stateHolder) {
+    val actions = remember(stateHolder, onOpenTitle) {
         CollectionActions(
             onSectionSelected = stateHolder::onSectionSelected,
             onQueryChanged = stateHolder::onQueryChanged,
@@ -56,7 +64,13 @@ internal fun CollectionPage(stateHolder: CollectionStateHolder = koinInject()) {
             onViewModeToggle = stateHolder::onViewModeToggle,
             onRetry = { stateHolder.onIntent(CollectionIntent.Retry) },
             onLoadMore = stateHolder::onLoadMore,
+            onOpenTitle = { item -> onOpenTitle(item.toTitleRef()) },
             onContinue = { item -> stateHolder.onIntent(CollectionIntent.Continue(item)) },
+            onWatchFromStart = { item -> stateHolder.onIntent(CollectionIntent.WatchFromStart(item)) },
+            onRemoveHistory = { item -> stateHolder.onIntent(CollectionIntent.RemoveRequested(item)) },
+            onNoticeDismissed = { stateHolder.onIntent(CollectionIntent.NoticeDismissed) },
+            onRemoveDismissed = { stateHolder.onIntent(CollectionIntent.RemoveDismissed) },
+            onRemoveConfirmed = { stateHolder.onIntent(CollectionIntent.RemoveConfirmed) },
         )
     }
     CollectionContent(state = state, actions = actions)
@@ -77,6 +91,28 @@ private fun CollectionContent(state: CollectionUiState, actions: CollectionActio
         CollectionSearchRow(state, actions)
         CollectionBody(state, actions)
     }
+    state.pendingRemoval?.let { item ->
+        CollectionRemoveDialog(
+            item = item,
+            onConfirm = actions.onRemoveConfirmed,
+            onDismiss = actions.onRemoveDismissed,
+        )
+    }
+    state.notice?.let { notice ->
+        CollectionNoticeDialog(notice = notice, onDismiss = actions.onNoticeDismissed)
+    }
+}
+
+@Composable
+private fun CollectionNoticeDialog(notice: MessageKey, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(localizedText("collection")) },
+        text = { Text(localizedText(notice)) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(localizedText("close")) }
+        },
+    )
 }
 
 @Composable
@@ -143,7 +179,7 @@ private fun ColumnScope.CollectionBody(state: CollectionUiState, actions: Collec
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (state.viewModeOf(state.section)) {
                 CollectionViewMode.LIST -> CollectionList(state, actions)
-                CollectionViewMode.GRID -> CollectionGrid(state)
+                CollectionViewMode.GRID -> CollectionGrid(state, actions)
             }
         }
         if (state.hasMore || state.loadingMore) {
@@ -174,14 +210,14 @@ private fun CollectionList(state: CollectionUiState, actions: CollectionActions)
             CollectionItemRow(
                 item = item,
                 canPlay = state.playbackAvailable,
-                onContinue = { actions.onContinue(item) },
+                actions = itemActions(item, actions),
             )
         }
     }
 }
 
 @Composable
-private fun CollectionGrid(state: CollectionUiState) {
+private fun CollectionGrid(state: CollectionUiState, actions: CollectionActions) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 140.dp),
         modifier = Modifier.fillMaxSize(),
@@ -190,7 +226,18 @@ private fun CollectionGrid(state: CollectionUiState) {
         contentPadding = PaddingValues(bottom = 8.dp),
     ) {
         gridItems(state.items, key = { it.titleId }) { item ->
-            CollectionPosterCard(item = item)
+            CollectionPosterCard(
+                item = item,
+                canPlay = state.playbackAvailable,
+                actions = itemActions(item, actions),
+            )
         }
     }
 }
+
+private fun itemActions(item: CollectionItemUiState, actions: CollectionActions) = CollectionItemActions(
+    onOpen = { actions.onOpenTitle(item) },
+    onContinue = { actions.onContinue(item) },
+    onWatchFromStart = { actions.onWatchFromStart(item) },
+    onRemoveHistory = { actions.onRemoveHistory(item) },
+)

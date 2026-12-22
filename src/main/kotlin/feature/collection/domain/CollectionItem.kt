@@ -8,6 +8,7 @@ internal data class CollectionItem(
     val titleId: Long,
     val name: String,
     val mediaType: MediaType,
+    val tmdbId: Long?,
     val releaseYear: Int?,
     val posterPath: String?,
     val status: TitleStatus?,

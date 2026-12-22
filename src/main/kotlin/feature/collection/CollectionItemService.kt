@@ -63,6 +63,7 @@ internal class CollectionItemService(
             titleId = title.id,
             name = "",
             mediaType = title.mediaType,
+            tmdbId = tmdbInfo?.tmdbId,
             releaseYear = title.releaseYear,
             posterPath = title.posterPath,
             status = record?.status,

@@ -3,11 +3,13 @@ package com.github.korurg.feature.home
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.database.ReleaseTorrentRepository
 import com.github.korurg.database.TitleLinksRepository
+import com.github.korurg.database.TitleStatusRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.feature.home.mapper.ContinueWatchingMapper.cardIdentity
 import com.github.korurg.feature.home.mapper.ContinueWatchingMapper.toItem
 import com.github.korurg.shared.language.Language
+import com.github.korurg.shared.status.TitleStatus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +29,7 @@ class ContinueWatchingService(
     private val progress: WatchProgressRepository,
     private val releases: ReleaseTorrentRepository,
     private val links: TitleLinksRepository,
+    private val titleStatuses: TitleStatusRepository,
     private val configurationService: ConfigurationService,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -55,6 +58,20 @@ class ContinueWatchingService(
         val titles = runCatching { links.titlesByReleaseIds(releaseIds.values.flatten()) }
             .onFailure { logger.error(it) { "database: cannot read titles by release" } }
             .getOrDefault(emptyMap())
+        // Titles the user put aside (planned, dropped, postponed) stay in the
+        // collection but are not something to "continue watching" on the home rail.
+        val statuses = if (titles.isEmpty()) {
+            emptyMap()
+        } else {
+            runCatching { titleStatuses.findAll(titles.values.map { it.id }.distinct()) }
+                .onFailure { logger.error(it) { "database: cannot read title statuses" } }
+                .getOrDefault(emptyMap())
+        }
+        val titleByHash = releaseIds.mapValues { (_, ids) -> ids.firstNotNullOfOrNull { titles[it] } }
+        val visibleTorrents = perTorrent.filter { row ->
+            val status = titleByHash[row.torrentHash.lowercase()]?.let { statuses[it.id]?.status }
+            status !in HIDDEN_FROM_CONTINUE
+        }
         // One query for every language of every poster title, then one lookup per
         // card: the current language, with the fallback language standing in when the
         // current one was never fetched.
@@ -66,11 +83,10 @@ class ContinueWatchingService(
                 .getOrDefault(emptyMap())
         }
 
-        val cards = perTorrent.map { row ->
+        val cards = visibleTorrents.map { row ->
             val hash = row.torrentHash.lowercase()
             val torrentRelease = linked[hash]?.release
-            val poster = releaseIds[hash].orEmpty()
-                .firstNotNullOfOrNull { titles[it] }
+            val poster = titleByHash[hash]
             val titleText = poster?.let { title ->
                 val rows = translations[title.id].orEmpty()
                 rows[language]?.name ?: rows[Language.FALLBACK]?.name
@@ -84,5 +100,14 @@ class ContinueWatchingService(
         // first, so the copy the user would resume is the one that stays.
         cards.distinctBy { it.cardIdentity(titlesByReleaseId = titles, releaseIdsByHash = releaseIds) }
             .take(limit)
+    }
+
+    private companion object {
+        /** Statuses that take a title off the continue-watching rail. */
+        val HIDDEN_FROM_CONTINUE = setOf(
+            TitleStatus.PLANNED,
+            TitleStatus.DROPPED,
+            TitleStatus.POSTPONED,
+        )
     }
 }

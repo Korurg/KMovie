@@ -51,10 +51,10 @@ class ShellStateHolder(
         }
     }
 
-    /** Switches the active screen by side panel key. */
+    /** Switches the active screen by side panel key and closes any open title card. */
     fun onNavigate(panelKey: String) {
         val screen = Screen.entries.firstOrNull { it.panelKey == panelKey } ?: return
-        _state.update { it.copy(currentScreen = screen) }
+        _state.update { it.copy(currentScreen = screen, titleTarget = null, titleOrigin = null) }
     }
 
     /** Opens the title card over the current screen. */
