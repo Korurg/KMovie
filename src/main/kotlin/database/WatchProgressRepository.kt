@@ -40,11 +40,38 @@ class WatchProgressRepository(private val sql: KSqlClient) {
         }.execute().map { it.toRecord() }.groupBy { it.torrentHash }
     }
 
-    /** The whole history, most recent first. */
-    fun history(limit: Int = 200): List<WatchProgressRecord> = sql.createQuery(WatchProgress::class) {
+    /** One page of the whole history, most recent first. */
+    fun history(limit: Int = 200, offset: Int = 0): List<WatchProgressRecord> = sql.createQuery(WatchProgress::class) {
         orderBy(table.lastWatchedAt.desc())
         select(table)
-    }.limit(limit).execute().map { it.toRecord() }
+    }.limit(limit).offset(offset.toLong()).execute().map { it.toRecord() }
+
+    /**
+     * Deletes watch progress rows matching any of [torrentHashes] or [episodeIds].
+     *
+     * Returns the number of removed rows. The two conditions are unioned so a title
+     * history clears both progress matched by its torrents and rows matched by its
+     * episodes.
+     */
+    fun delete(torrentHashes: Collection<String>, episodeIds: Collection<Long>): Int {
+        val hashes = torrentHashes.map { it.lowercase() }.toSet()
+        val episodes = episodeIds.toSet()
+        if (hashes.isEmpty() && episodes.isEmpty()) return 0
+        return sql.transaction {
+            var removed = 0
+            if (hashes.isNotEmpty()) {
+                removed += sql.createDelete(WatchProgress::class) {
+                    where(table.torrentHash valueIn hashes)
+                }.execute()
+            }
+            if (episodes.isNotEmpty()) {
+                removed += sql.createDelete(WatchProgress::class) {
+                    where(table.episodeId valueIn episodes)
+                }.execute()
+            }
+            removed
+        }
+    }
 
     /**
      * Records the start of a session: bumps the counter and the timestamps without

@@ -1,5 +1,6 @@
 package com.github.korurg.integration.database
 
+import com.github.korurg.database.CollectionRepository
 import com.github.korurg.database.EpisodeRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.TmdbTitleRepository
@@ -51,6 +52,7 @@ open class EpisodeDatabaseFixture {
     protected val tmdbTitles: TmdbTitleRepository
     protected val episodes: EpisodeRepository
     protected val progress: WatchProgressRepository
+    protected val collection: CollectionRepository
     protected val service: TorrentEpisodeService
 
     init {
@@ -68,6 +70,7 @@ open class EpisodeDatabaseFixture {
         tmdbTitles = TmdbTitleRepository(sql)
         episodes = EpisodeRepository(sql)
         progress = WatchProgressRepository(sql)
+        collection = CollectionRepository(sql)
         service = TorrentEpisodeService(EpisodeFileService(episodes, progress), SeriesBlockService(episodes, progress))
     }
 
