@@ -48,6 +48,27 @@ class TitleStatusRepository(private val sql: KSqlClient) {
         return checkNotNull(entity(titleId)) { "title status of $titleId is missing after save" }.toRecord()
     }
 
+    /** Sets [status] of [titleId] only when no status is stored yet. */
+    fun setStatusIfAbsent(
+        titleId: Long,
+        status: TitleStatus,
+        now: Long = System.currentTimeMillis(),
+    ): TitleStatusRecord = sql.transaction {
+        val existing = entity(titleId)
+        if (existing?.status != null) {
+            existing.toRecord()
+        } else {
+            val draft = TitleStatusEntity {
+                this.titleId = titleId
+                this.status = status
+                favorite = existing?.favorite ?: false
+                updatedAt = now
+            }
+            sql.saveOrInsert(existing, draft)
+            checkNotNull(entity(titleId)) { "title status of $titleId is missing after save" }.toRecord()
+        }
+    }
+
     /**
      * Sets or clears the favourite mark of [titleId], keeping its status.
      *
