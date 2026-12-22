@@ -1,6 +1,10 @@
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.DetektCreateBaselineTask
+import org.gradle.api.GradleException
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.jvm.tasks.Jar
+import java.util.jar.Attributes
+import java.util.jar.JarFile
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -12,8 +16,14 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
+val appVersionProperty = providers.gradleProperty("appVersion")
+val appVersion = appVersionProperty.orNull ?: "1.0-SNAPSHOT"
+if (appVersionProperty.isPresent && !Regex("""^\d+\.\d+\.\d+$""").matches(appVersion)) {
+    throw GradleException("appVersion must be MAJOR.MINOR.PATCH, got '$appVersion'")
+}
+
 group = "com.github.korurg"
-version = "1.0-SNAPSHOT"
+version = appVersion
 
 repositories {
     google()
@@ -74,6 +84,40 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "com.github.korurg.MainKt"
+    }
+}
+
+val verifyUniversalUberJar = tasks.register("verifyUniversalUberJar") {
+    group = "verification"
+    description = "Checks that the uber JAR has the launcher and Skiko native runtimes for every desktop OS."
+    dependsOn("packageUberJarForCurrentOS")
+}
+
+afterEvaluate {
+    val universalUberJar = tasks.named<Jar>("packageUberJarForCurrentOS").flatMap { it.archiveFile }
+    verifyUniversalUberJar.configure {
+        inputs.file(universalUberJar)
+        doLast {
+            val jarFile = universalUberJar.get().asFile
+            val requiredNativeLibs = listOf(
+                "libskiko-linux-x64.so",
+                "libskiko-linux-arm64.so",
+                "libskiko-macos-x64.dylib",
+                "libskiko-macos-arm64.dylib",
+                "skiko-windows-x64.dll",
+                "skiko-windows-arm64.dll",
+            )
+            JarFile(jarFile).use { jar ->
+                val mainClass = jar.manifest?.mainAttributes?.getValue(Attributes.Name.MAIN_CLASS)
+                check(mainClass == "com.github.korurg.MainKt") {
+                    "Unexpected Main-Class in ${jarFile.name}: $mainClass"
+                }
+                val missing = requiredNativeLibs.filter { jar.getEntry(it) == null }
+                check(missing.isEmpty()) {
+                    "Uber JAR ${jarFile.name} is missing native runtimes: ${missing.joinToString()}"
+                }
+            }
+        }
     }
 }
 
