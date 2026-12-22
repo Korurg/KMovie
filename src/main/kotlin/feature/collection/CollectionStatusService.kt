@@ -6,6 +6,8 @@ import com.github.korurg.database.TitleStatusRepository
 import com.github.korurg.database.TmdbTitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.application.TitleStatusRecord
+import com.github.korurg.feature.collection.domain.CollectionStatusRules
+import com.github.korurg.feature.collection.domain.CollectionTitleSignal
 import com.github.korurg.feature.collection.domain.TitleStatusState
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.media.MediaType
@@ -79,28 +81,42 @@ class CollectionStatusService(
             logger.warn { "collection: title $titleId is not stored, finish status is not updated" }
             return
         }
-        val next = when (title.mediaType) {
-            MediaType.MOVIE -> TitleStatus.WATCHED
-            MediaType.TV -> settleSeries(titleId)
+        val signal = when (title.mediaType) {
+            MediaType.MOVIE -> CollectionTitleSignal(
+                mediaType = MediaType.MOVIE,
+                started = true,
+                completed = true,
+            )
+
+            MediaType.TV -> seriesSignal(titleId)
         }
+        val next = CollectionStatusRules.statusOf(signal) ?: TitleStatus.WATCHING
         statuses.setStatus(titleId, next)
     }
 
-    private fun settleSeries(titleId: Long): TitleStatus {
+    private fun seriesSignal(titleId: Long): CollectionTitleSignal {
         val storedEpisodes = episodes.episodesOf(titleId).filter { it.episodeNumber != null }
-        if (storedEpisodes.isEmpty()) return TitleStatus.WATCHED
-        val watched = progress.byEpisodes(storedEpisodes.map { it.id })
-        val allWatched = storedEpisodes.all { episode ->
+        val watched = if (storedEpisodes.isEmpty()) {
+            emptyMap()
+        } else {
+            progress.byEpisodes(storedEpisodes.map { it.id })
+        }
+        val completed = storedEpisodes.isEmpty() || storedEpisodes.all { episode ->
             watched[episode.id].orEmpty().any { it.finished }
         }
-        if (!allWatched) return TitleStatus.WATCHING
-        val tmdbId = titles.tmdbId(titleId) ?: return TitleStatus.WATCHED
-        val tmdbStatus = tmdbTitles.findTitle(MediaType.TV, tmdbId)?.status
-        val ended = tmdbStatus == null ||
-            tmdbStatus.equals(STATUS_ENDED, true) ||
-            tmdbStatus.equals(STATUS_CANCELED, true)
-        return if (ended) TitleStatus.WATCHED else TitleStatus.AWAITING
+        val tmdbId = titles.tmdbId(titleId)
+        val tmdbTitle = tmdbId?.let { tmdbTitles.findTitle(MediaType.TV, it) }
+        return CollectionTitleSignal(
+            mediaType = MediaType.TV,
+            started = true,
+            completed = completed,
+            hasTmdbEpisodes = tmdbId != null && storedEpisodes.isNotEmpty(),
+            tmdbEnded = tmdbTitle?.status?.let(::isEndedStatus),
+        )
     }
+
+    private fun isEndedStatus(status: String): Boolean =
+        status.equals(STATUS_ENDED, true) || status.equals(STATUS_CANCELED, true)
 
     private fun TitleStatusRecord.toState(): TitleStatusState = TitleStatusState(status = status, favorite = favorite)
 
