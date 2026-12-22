@@ -83,7 +83,7 @@ jobs:
         run: |
           set -euo pipefail
           ./gradlew check cyclonedxBom packageUberJarForCurrentOS verifyUniversalUberJar \
-            -PappVersion="$APP_VERSION"
+            packageLauncherJar verifyLauncherJar -PappVersion="$APP_VERSION"
           mkdir -p dist
           mapfile -t jars < <(find build/compose/jars -maxdepth 1 -type f -name "kmovie-*-${APP_VERSION}.jar")
           if [ "${#jars[@]}" -ne 1 ]; then
@@ -91,6 +91,7 @@ jobs:
             exit 1
           fi
           cp "${jars[0]}" "dist/kmovie-${APP_VERSION}.jar"
+          cp build/compose/launcher/kmovie.jar dist/kmovie.jar
           sbom="build/reports/cyclonedx/bom.json"
           if [ ! -s "$sbom" ]; then
             echo "CycloneDX SBOM was not generated at $sbom." >&2
@@ -99,7 +100,7 @@ jobs:
           cp "$sbom" dist/bom.json
           (
             cd dist
-            LC_ALL=C sha256sum "kmovie-${APP_VERSION}.jar" bom.json > SHA256SUMS
+            LC_ALL=C sha256sum "kmovie-${APP_VERSION}.jar" kmovie.jar bom.json > SHA256SUMS
             sha256sum -c SHA256SUMS
           )
 
@@ -132,6 +133,7 @@ jobs:
           set -euo pipefail
           cd dist
           test -f "kmovie-${APP_VERSION}.jar"
+          test -f kmovie.jar
           test -s bom.json
           test -s SHA256SUMS
           sha256sum -c SHA256SUMS
@@ -166,6 +168,7 @@ jobs:
           set -euo pipefail
           gh release upload "$TAG" \
             "dist/kmovie-${APP_VERSION}.jar" \
+            dist/kmovie.jar \
             dist/bom.json \
             dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY"
@@ -180,7 +183,7 @@ jobs:
           rm -rf downloaded
           mkdir downloaded
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir downloaded
-          for file in "kmovie-${APP_VERSION}.jar" bom.json SHA256SUMS; do
+          for file in "kmovie-${APP_VERSION}.jar" kmovie.jar bom.json SHA256SUMS; do
             cmp "dist/$file" "downloaded/$file"
           done
           (

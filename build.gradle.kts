@@ -37,6 +37,11 @@ repositories {
 
 val skikoVersion = libs.versions.skiko.get()
 
+val launcherSourceSet = sourceSets.create("launcher") {
+    java.srcDir("src/launcher/java")
+    resources.setSrcDirs(emptyList<String>())
+}
+
 dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.ktor.serialization.kotlinx.xml)
@@ -74,6 +79,7 @@ dependencies {
     testImplementation(libs.mockito.kotlin)
     // Table-driven parser tests: a failure names the row that broke.
     testImplementation("org.junit.jupiter:junit-jupiter-params:5.11.4")
+    testImplementation(launcherSourceSet.output)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -102,6 +108,43 @@ tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
 tasks.named<CyclonedxAggregateTask>("cyclonedxBom") {
     projectType = Component.Type.APPLICATION
     xmlOutput.convention(null as RegularFile?)
+}
+
+val packageLauncherJar = tasks.register<Jar>("packageLauncherJar") {
+    group = "distribution"
+    description = "Builds the stable kmovie.jar bootstrap launcher."
+    archiveFileName.set("kmovie.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("compose/launcher"))
+    from(launcherSourceSet.output)
+    manifest {
+        attributes(
+            Attributes.Name.MAIN_CLASS.toString() to "com.github.korurg.launcher.KmovieLauncher",
+        )
+    }
+}
+
+val verifyLauncherJar = tasks.register("verifyLauncherJar") {
+    group = "verification"
+    description = "Checks that kmovie.jar contains only the bootstrap launcher."
+    dependsOn(packageLauncherJar)
+    val launcherJar = packageLauncherJar.flatMap { it.archiveFile }
+    inputs.file(launcherJar)
+    doLast {
+        val jarFile = launcherJar.get().asFile
+        JarFile(jarFile).use { jar ->
+            val mainClass = jar.manifest?.mainAttributes?.getValue(Attributes.Name.MAIN_CLASS)
+            check(mainClass == "com.github.korurg.launcher.KmovieLauncher") {
+                "Unexpected Main-Class in ${jarFile.name}: $mainClass"
+            }
+            val classes = jar.entries().asSequence()
+                .map { it.name }
+                .filter { it.endsWith(".class") }
+                .toList()
+            check(classes == listOf("com/github/korurg/launcher/KmovieLauncher.class")) {
+                "Unexpected classes in ${jarFile.name}: $classes"
+            }
+        }
+    }
 }
 
 val verifyUniversalUberJar = tasks.register("verifyUniversalUberJar") {
