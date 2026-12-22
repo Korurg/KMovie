@@ -9,6 +9,7 @@ import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.domain.TorrServerState
 import com.github.korurg.feature.update.UpdateService
+import com.github.korurg.feature.update.domain.AppVersion
 import com.github.korurg.feature.update.domain.UpdatePhase
 import com.github.korurg.feature.update.domain.UpdateState
 import com.github.korurg.shared.id.TmdbId
@@ -55,12 +56,17 @@ class ShellStateHolderTest {
     )
 
     @Test
-    fun `restart pending from update service is published to the shell`() {
+    fun `restart pending and current version from update service are published to the shell`() {
         assertFalse(holder.state.value.restartPending)
+        assertEquals("dev", holder.state.value.currentVersion)
 
-        updateState.value = UpdateState(phase = UpdatePhase.RESTART_PENDING)
+        updateState.value = UpdateState(
+            currentVersion = checkNotNull(AppVersion.parse("1.2.3")),
+            phase = UpdatePhase.RESTART_PENDING,
+        )
 
         assertTrue(holder.state.value.restartPending)
+        assertEquals("1.2.3", holder.state.value.currentVersion)
     }
 
     @Test

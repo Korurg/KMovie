@@ -25,7 +25,7 @@ import com.github.korurg.ui.widgets.settings.SettingsSection
  * where the app states it.
  */
 @Composable
-fun AboutSettingsMenu() {
+fun AboutSettingsMenu(currentVersion: String) {
     SettingsPage(
         title = localizedText("aboutSettings"),
         description = localizedText("aboutSettingsDescription"),
@@ -40,6 +40,12 @@ fun AboutSettingsMenu() {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
+            )
+            Text(
+                text = localizedText("aboutVersion", "version" to currentVersion),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
 

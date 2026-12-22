@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val DEV_VERSION = "dev"
+
 /** Global UI state and navigation of the window shell. */
 class ShellStateHolder(
     private val configurationService: ConfigurationService,
@@ -28,6 +30,7 @@ class ShellStateHolder(
     private val _state = MutableStateFlow(
         ShellUiState(
             language = configurationService.appConfig.generalConfig.language,
+            currentVersion = updateService.state.value.currentVersion?.toString() ?: DEV_VERSION,
             restartPending = updateService.state.value.phase == UpdatePhase.RESTART_PENDING,
         ),
     )
@@ -48,7 +51,12 @@ class ShellStateHolder(
         }
         scope.launch {
             updateService.state.collect { updateState ->
-                _state.update { it.copy(restartPending = updateState.phase == UpdatePhase.RESTART_PENDING) }
+                _state.update {
+                    it.copy(
+                        currentVersion = updateState.currentVersion?.toString() ?: DEV_VERSION,
+                        restartPending = updateState.phase == UpdatePhase.RESTART_PENDING,
+                    )
+                }
             }
         }
         scope.launch {

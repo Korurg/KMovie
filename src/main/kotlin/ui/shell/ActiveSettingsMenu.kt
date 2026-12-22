@@ -28,4 +28,7 @@ enum class ActiveSettingsMenu {
 
     /** Proxy. */
     PROXY,
+
+    /** Updates. */
+    UPDATES,
 }

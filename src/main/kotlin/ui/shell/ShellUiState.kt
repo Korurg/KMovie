@@ -10,6 +10,8 @@ data class ShellUiState(
     val currentScreen: Screen = Screen.HOME,
     /** Current UI language. */
     val language: Language = Language.EN,
+    /** Current application version shown in About. */
+    val currentVersion: String = "dev",
     /** Whether TorrServer is running. */
     val torrServerRunning: Boolean = false,
     /** Title card currently open, if any. */
