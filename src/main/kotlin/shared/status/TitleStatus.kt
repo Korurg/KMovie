@@ -7,22 +7,25 @@ package com.github.korurg.shared.status
  * events move it automatically (start -> [WATCHING], finish -> [WATCHED] or
  * [AWAITING]). Favourite is a separate mark, not a status.
  */
-enum class TitleStatus {
+enum class TitleStatus(
+    /** i18n key of the section label. */
+    val labelKey: String,
+) {
     /** Watching now. */
-    WATCHING,
+    WATCHING("collectionStatusWatching"),
 
     /** Watched to the end. */
-    WATCHED,
+    WATCHED("collectionStatusWatched"),
 
     /** Every available episode is watched, next ones have not been released yet. */
-    AWAITING,
+    AWAITING("collectionStatusAwaiting"),
 
     /** Planned to watch. */
-    PLANNED,
+    PLANNED("collectionStatusPlanned"),
 
     /** Dropped. */
-    DROPPED,
+    DROPPED("collectionStatusDropped"),
 
     /** Postponed. */
-    POSTPONED,
+    POSTPONED("collectionStatusPostponed"),
 }

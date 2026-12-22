@@ -8,12 +8,15 @@ import com.github.korurg.di.configurationModule
 import com.github.korurg.di.coroutineModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
+import com.github.korurg.feature.collection.CollectionStatusService
+import com.github.korurg.feature.collection.di.collectionModule
 import com.github.korurg.feature.episodes.EpisodeCatalogService
 import com.github.korurg.feature.episodes.di.episodesModule
 import com.github.korurg.feature.jackett.SearchService
 import com.github.korurg.feature.jackett.domain.SearchResult
 import com.github.korurg.feature.title.TitleScenarioSourcesService
 import com.github.korurg.feature.title.TitleService
+import com.github.korurg.feature.title.TitleStatusService
 import com.github.korurg.feature.title.di.titleModule
 import com.github.korurg.feature.title.domain.TitleAudioPort
 import com.github.korurg.feature.title.domain.TitleLoadError
@@ -112,6 +115,7 @@ class TitleCardCatalogTest {
                 tmdbModule(),
                 episodesModule(),
                 titleModule(),
+                collectionModule(),
                 module {
                     single { ReleaseTorrentRepository(get()) }
                     single { WatchProgressRepository(get()) }
@@ -148,6 +152,7 @@ class TitleCardCatalogTest {
             torrServer = TorrServerApiService(
                 TorrServerClient(koin.get<HttpClient>(), AppJson.network) { "http://127.0.0.1:0" },
             ),
+            status = TitleStatusService(koin.get<CollectionStatusService>()),
         )
         return TitleScreenScenarioService(sources = sources, ports = ports, ioDispatcher = ioDispatcher)
     }

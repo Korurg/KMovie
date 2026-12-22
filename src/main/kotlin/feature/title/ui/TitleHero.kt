@@ -41,13 +41,7 @@ import com.github.korurg.ui.widgets.RatingBadge
  * hero of a Jackett-only series is simply shorter, not broken.
  */
 @Composable
-fun TitleHero(
-    card: TitleCardModel,
-    action: HeroAction?,
-    onWatch: () -> Unit,
-    watching: Boolean,
-    stopped: EpisodeRef? = null,
-) {
+fun TitleHero(card: TitleCardModel, hero: HeroChoice, watching: Boolean, statusBar: @Composable () -> Unit = {}) {
     Surface(
         color = CardColor,
         shape = MaterialTheme.shapes.medium,
@@ -66,8 +60,9 @@ fun TitleHero(
                 HeroGenres(card)
                 HeroTagline(card)
                 HeroOverview(card)
-                HeroStopped(stopped)
-                HeroAction(action, onWatch, watching)
+                HeroStopped(hero.stopped)
+                HeroAction(hero.action, hero.onWatch, watching)
+                statusBar()
             }
         }
     }

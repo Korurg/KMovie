@@ -2,6 +2,7 @@ package com.github.korurg.feature.title.ui
 
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleRelease
+import com.github.korurg.shared.status.TitleStatus
 
 /**
  * What the title card can do.
@@ -26,4 +27,8 @@ data class TitleDetailsActions(
     val onRefresh: () -> Unit,
     /** Callback invoked on notice dismiss. */
     val onNoticeDismiss: () -> Unit,
+    /** Callback invoked when a collection status is chosen. */
+    val onStatusSelected: (TitleStatus) -> Unit,
+    /** Callback invoked when the favourite mark is toggled. */
+    val onFavoriteToggle: () -> Unit,
 )

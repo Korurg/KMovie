@@ -17,4 +17,6 @@ class TitleScenarioSourcesService(
     val search: SearchService,
     /** TorrServer API. */
     val torrServer: TorrServerApiService,
+    /** Collection status and favourite marks of titles. */
+    val status: TitleStatusService,
 )

@@ -42,6 +42,8 @@ fun TitlePageHost(target: TitleOpenTarget?, monitorSize: MonitorSize? = null, on
             },
             onRefresh = holder::onRefresh,
             onNoticeDismiss = holder::onNoticeDismiss,
+            onStatusSelected = holder.onStatusSelected,
+            onFavoriteToggle = holder.onFavoriteToggle,
         )
     }
     TitleDetailsPage(

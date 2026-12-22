@@ -157,7 +157,7 @@ internal fun isAllowedFeatureEdge(from: String, to: String): Boolean {
         return from in setOf("torrserver", "jackett") && to == "docker"
     }
     if (to in INTEGRATION_FEATURES) return true
-    return from == "title" && to == "episodes"
+    return from == "title" && to in setOf("episodes", "collection")
 }
 
 internal fun isCrossFeatureDependencyAllowed(item: JavaClass, target: JavaClass): Boolean {

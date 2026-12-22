@@ -9,6 +9,7 @@ import com.github.korurg.feature.title.domain.TitleReleaseResponse
 import com.github.korurg.feature.title.domain.TitleTorrent
 import com.github.korurg.feature.title.domain.facts
 import com.github.korurg.shared.i18n.MessageKey
+import com.github.korurg.shared.status.TitleStatus
 
 /** Everything the title card renders, as one object: one source, not a dozen parameters. */
 data class TitleDetailsModel(
@@ -44,6 +45,10 @@ data class TitleDetailsModel(
     val people: List<PersonRow> = emptyList(),
     /** Filters. */
     val filters: ReleaseFilters = ReleaseFilters(),
+    /** Collection status of the title; `null` when none is set. */
+    val status: TitleStatus? = null,
+    /** Whether the title is marked as favourite. */
+    val favorite: Boolean = false,
 ) {
     companion object {
         /** Projects the immutable screen state into the rendering model; `null` before the card exists. */
@@ -74,6 +79,8 @@ data class TitleDetailsModel(
                     sort = state.sort,
                     descending = state.descending,
                 ),
+                status = state.status,
+                favorite = state.favorite,
             )
         }
     }

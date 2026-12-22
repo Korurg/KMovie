@@ -1,5 +1,6 @@
 package com.github.korurg.unit.ui
 
+import com.github.korurg.shared.status.TitleStatus
 import java.io.File
 import java.util.Properties
 import kotlin.test.Test
@@ -36,6 +37,16 @@ class MessagesBundleTest {
             .filter { it !in keys }
             .sorted()
         assertTrue(missing.isEmpty(), "keys missing from messages.properties: $missing")
+    }
+
+    @Test
+    fun `every collection status label is in both bundles`() {
+        val englishKeys = english.stringPropertyNames()
+        val russianKeys = russian.stringPropertyNames()
+        TitleStatus.entries.forEach { status ->
+            assertTrue(status.labelKey in englishKeys, "missing ${status.labelKey} in messages.properties")
+            assertTrue(status.labelKey in russianKeys, "missing ${status.labelKey} in messages_ru.properties")
+        }
     }
 
     /** Keys passed to `localizedText` and keys stored for the UI to localize later. */
