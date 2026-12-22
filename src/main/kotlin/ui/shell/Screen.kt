@@ -11,6 +11,9 @@ enum class Screen(
     /** Home screen. */
     HOME(HOME_KEY),
 
+    /** Collection screen. */
+    COLLECTION(COLLECTION_KEY),
+
     /** Torrents screen. */
     TORRENTS(TORRENTS_KEY),
 

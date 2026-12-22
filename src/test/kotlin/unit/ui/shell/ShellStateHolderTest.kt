@@ -1,0 +1,69 @@
+package com.github.korurg.unit.ui.shell
+
+import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.configuration.model.AppConfig
+import com.github.korurg.feature.playback.PlaybackService
+import com.github.korurg.feature.playback.domain.PlaybackEvent
+import com.github.korurg.feature.title.domain.TitleOpenTarget
+import com.github.korurg.feature.torrserver.TorrServerService
+import com.github.korurg.feature.torrserver.domain.TorrServerState
+import com.github.korurg.shared.id.TmdbId
+import com.github.korurg.shared.media.MediaType
+import com.github.korurg.ui.shell.COLLECTION_KEY
+import com.github.korurg.ui.shell.HOME_KEY
+import com.github.korurg.ui.shell.Screen
+import com.github.korurg.ui.shell.ShellStateHolder
+import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** Shell navigation keeps the title origin so the card opens over the screen that requested it. */
+class ShellStateHolderTest {
+
+    private val configuration = mock<ConfigurationService> {
+        on { appConfig } doReturn AppConfig()
+        on { config } doReturn MutableStateFlow(AppConfig())
+    }
+    private val torrServer = mock<TorrServerService> {
+        on { state } doReturn MutableStateFlow<TorrServerState>(TorrServerState.Idle)
+    }
+    private val playback = mock<PlaybackService> {
+        on { events } doReturn MutableStateFlow<PlaybackEvent?>(null)
+    }
+    private val holder = ShellStateHolder(
+        configurationService = configuration,
+        torrServerService = torrServer,
+        playbackService = playback,
+        scope = CoroutineScope(testUnconfinedDispatcher()),
+    )
+
+    @Test
+    fun `title request keeps the current screen as its origin and closing clears it`() {
+        val target = TitleOpenTarget.Tmdb(
+            id = TmdbId.of(42),
+            type = MediaType.TV,
+            title = "Show",
+        )
+        holder.onNavigate(COLLECTION_KEY)
+        assertEquals(Screen.COLLECTION, holder.state.value.currentScreen)
+
+        holder.onTitleRequested(target)
+
+        assertEquals(Screen.COLLECTION, holder.state.value.currentScreen)
+        assertEquals(target, holder.state.value.titleTarget)
+        assertEquals(Screen.COLLECTION, holder.state.value.titleOrigin)
+
+        holder.onTitleClosed()
+        assertNull(holder.state.value.titleTarget)
+        assertNull(holder.state.value.titleOrigin)
+
+        holder.onNavigate(HOME_KEY)
+        holder.onTitleRequested(target)
+        assertEquals(Screen.HOME, holder.state.value.titleOrigin)
+    }
+}
