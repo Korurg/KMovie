@@ -1,5 +1,6 @@
 package com.github.korurg.ui.shell
 
+import com.github.korurg.feature.playback.domain.PlaybackAudioPromptEvent
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 
 /** Navigation and notification callbacks the shell layout forwards. */
@@ -22,4 +23,6 @@ data class ShellActions(
     val onUpdateNoticeDismissed: () -> Unit,
     /** Pauses or resumes the update card's auto-hide timer. */
     val onUpdateNoticeHoverChanged: (Boolean) -> Unit,
+    /** Handles a user action in the post-start dubbing dialog. */
+    val onAudioPromptEvent: (PlaybackAudioPromptEvent) -> Unit,
 )

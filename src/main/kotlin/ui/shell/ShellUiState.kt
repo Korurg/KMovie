@@ -1,6 +1,7 @@
 package com.github.korurg.ui.shell
 
 import com.github.korurg.feature.title.domain.TitleOpenTarget
+import com.github.korurg.shared.audio.AudioChoiceRequest
 import com.github.korurg.shared.i18n.UiMessage
 import com.github.korurg.shared.language.Language
 
@@ -24,6 +25,8 @@ data class ShellUiState(
     val notices: List<UiMessage> = emptyList(),
     /** Update notification shown in the bottom-right corner, if any. */
     val updateNotice: UpdateNoticeUiState? = null,
+    /** Post-start dubbing prompt waiting over the current screen, if any. */
+    val pendingAudio: AudioChoiceRequest? = null,
     /** Whether the app should close to restart into an installed JAR. */
     val restartPending: Boolean = false,
 )

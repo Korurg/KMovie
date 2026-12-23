@@ -2,6 +2,7 @@ package com.github.korurg.ui.shell
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.feature.playback.PlaybackService
+import com.github.korurg.feature.playback.domain.PlaybackAudioPromptEvent
 import com.github.korurg.feature.playback.domain.PlaybackEvent
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.torrserver.TorrServerService
@@ -85,6 +86,11 @@ class ShellStateHolder(
                 }
             }
         }
+        scope.launch {
+            playbackService.pendingAudio.collect { request ->
+                _state.update { it.copy(pendingAudio = request) }
+            }
+        }
     }
 
     /** Switches the active screen by side panel key and closes any open title card. */
@@ -124,6 +130,11 @@ class ShellStateHolder(
 
     /** Pauses the auto-hide timer while the pointer is over the card. */
     fun onUpdateNoticeHoverChanged(hovered: Boolean) = updateNotice.onHoverChanged(hovered)
+
+    /** Handles a user action in the post-start dubbing dialog. */
+    fun onAudioPromptEvent(event: PlaybackAudioPromptEvent) {
+        playbackService.onAudioPromptEvent(event)
+    }
 
     private fun PlaybackEvent.toMessage(): UiMessage = when (this) {
         PlaybackEvent.PlayerUnavailable -> UiMessage(MessageKey.VLC_NOT_CONFIGURED)

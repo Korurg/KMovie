@@ -4,6 +4,7 @@ import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.feature.collection.domain.CollectionTitleRef
 import com.github.korurg.feature.playback.PlaybackService
+import com.github.korurg.feature.playback.domain.PlaybackAudioPromptEvent
 import com.github.korurg.feature.playback.domain.PlaybackEvent
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.torrserver.TorrServerService
@@ -14,6 +15,8 @@ import com.github.korurg.feature.update.domain.DownloadProgress
 import com.github.korurg.feature.update.domain.UpdateError
 import com.github.korurg.feature.update.domain.UpdatePhase
 import com.github.korurg.feature.update.domain.UpdateState
+import com.github.korurg.shared.audio.AudioChoiceRequest
+import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.media.MediaType
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -49,8 +53,15 @@ class ShellStateHolderTest {
     private val torrServer = mock<TorrServerService> {
         on { state } doReturn MutableStateFlow<TorrServerState>(TorrServerState.Idle)
     }
+    private val pendingAudioFlow = MutableStateFlow<AudioChoiceRequest?>(null)
+    private val promptEvents = mutableListOf<PlaybackAudioPromptEvent>()
     private val playback = mock<PlaybackService> {
         on { events } doReturn MutableStateFlow<PlaybackEvent?>(null)
+        on { pendingAudio } doReturn pendingAudioFlow
+        on { onAudioPromptEvent(any()) } doAnswer { invocation ->
+            promptEvents += invocation.getArgument<PlaybackAudioPromptEvent>(0)
+            Unit
+        }
     }
     private val updateState = MutableStateFlow(UpdateState())
     private val updates = mock<UpdateService> {
@@ -228,6 +239,37 @@ class ShellStateHolderTest {
         holder.onNavigate(HOME_KEY)
         assertNull(holder.state.value.titleTarget)
         assertNull(holder.state.value.titleOrigin)
+    }
+
+    @Test
+    fun `post-start audio prompt is forwarded from playback and its actions reach playback`() {
+        val option = AudioOption(
+            studioId = 55,
+            displayName = "LostFilm",
+            rating = 3,
+            audioTrackIndex = 0,
+            matchedName = "LostFilm",
+        )
+        val request = AudioChoiceRequest(options = listOf(option), canRememberForSeason = true)
+
+        pendingAudioFlow.value = request
+        assertEquals(request, holder.state.value.pendingAudio)
+
+        holder.onAudioPromptEvent(PlaybackAudioPromptEvent.Rated(option, 5))
+        holder.onAudioPromptEvent(PlaybackAudioPromptEvent.Picked(option, rememberForSeason = true))
+        holder.onAudioPromptEvent(PlaybackAudioPromptEvent.Dismissed)
+
+        assertEquals(
+            listOf(
+                PlaybackAudioPromptEvent.Rated(option, 5),
+                PlaybackAudioPromptEvent.Picked(option, rememberForSeason = true),
+                PlaybackAudioPromptEvent.Dismissed,
+            ),
+            promptEvents,
+        )
+
+        pendingAudioFlow.value = null
+        assertNull(holder.state.value.pendingAudio)
     }
 
     @Test
