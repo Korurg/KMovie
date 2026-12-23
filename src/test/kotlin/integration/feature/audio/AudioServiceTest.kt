@@ -4,6 +4,8 @@ import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.feature.audio.AudioStudioSettingsService
+import com.github.korurg.feature.audio.AudioStudioSettingsService.Outcome
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.release.MediaTrack
 import com.github.korurg.shared.release.SearchResult
@@ -25,8 +27,11 @@ import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Studios learned from search results: browsing writes nothing, picking a name
@@ -48,6 +53,7 @@ class AudioServiceTest {
     private val studios: AudioStudioRepository
     private val titles: TitleRepository
     private val service: AudioService
+    private val settings: AudioStudioSettingsService
 
     init {
         dataSource.connection.use { connection ->
@@ -69,6 +75,7 @@ class AudioServiceTest {
         studios = AudioStudioRepository(client)
         titles = TitleRepository(client)
         service = AudioService(studios, TitleAudioPreferenceRepository(client))
+        settings = AudioStudioSettingsService(studios)
     }
 
     @AfterTest
@@ -77,7 +84,11 @@ class AudioServiceTest {
         directory.toFile().deleteRecursively()
     }
 
-    private fun result(voices: List<String>, trackTitles: List<String> = emptyList()): SearchResult = SearchResult(
+    private fun result(
+        voices: List<String>,
+        trackTitles: List<String> = emptyList(),
+        tracks: List<MediaTrack>? = null,
+    ): SearchResult = SearchResult(
         title = "Sintel",
         size = 1_000_000,
         quality = VideoQuality.P1080,
@@ -89,7 +100,7 @@ class AudioServiceTest {
         episodeCount = 0,
         avgEpisodeSeconds = null,
         totalSeconds = 5_000,
-        audioTracks = trackTitles.map { MediaTrack(kind = "audio", title = it) },
+        audioTracks = tracks ?: trackTitles.map { MediaTrack(kind = "audio", title = it) },
     )
 
     @Test
@@ -121,6 +132,145 @@ class AudioServiceTest {
 
         assertEquals(dubbed?.id, found?.id)
         assertEquals(2, studios.allAliases().size, "the second spelling must become an alias")
+    }
+
+    @Test
+    fun `a new spelling containing an alias becomes its alias`() {
+        val lostfilm = assertNotNull(service.ensureStudio("LostFilm"))
+
+        val mvo = assertNotNull(service.ensureStudio("LostFilm MVO"))
+
+        assertEquals(lostfilm.id, mvo.id)
+        assertTrue(studios.allAliases().any { it.normalizedKey == "lostfilm mvo" })
+        assertEquals(2, studios.allAliases().size)
+    }
+
+    @Test
+    fun `a shorter name does not join a longer studio`() {
+        val mvo = assertNotNull(service.ensureStudio("LostFilm MVO"))
+
+        val short = assertNotNull(service.ensureStudio("LostFilm"))
+
+        assertNotEquals(mvo.id, short.id)
+        assertEquals(2, service.studios().size)
+    }
+
+    @Test
+    fun `manual studio edits validate names and aliases`() {
+        val created = assertIs<Outcome.Updated>(settings.createStudio("Yakuza"))
+        val yakuzaId = created.studio.studio.id
+        assertEquals(listOf("yakuza"), created.studio.aliases.map { it.normalizedKey })
+
+        assertEquals(Outcome.NameTaken, settings.createStudio("  YAKUZA! "))
+        assertEquals(Outcome.InvalidName, settings.createStudio("Russian"))
+        assertEquals(Outcome.InvalidName, settings.addAlias(yakuzaId, "Audio"))
+
+        val other = assertIs<Outcome.Updated>(settings.createStudio("LostFilm"))
+        val lostfilmId = other.studio.studio.id
+
+        val withAlias = assertIs<Outcome.Updated>(settings.addAlias(yakuzaId, "Yakuza HD"))
+        assertTrue(withAlias.studio.aliases.any { it.normalizedKey == "yakuza hd" })
+        assertEquals(Outcome.NameTaken, settings.addAlias(lostfilmId, "Yakuza HD"))
+        assertEquals(Outcome.NameTaken, settings.addAlias(yakuzaId, "Yakuza HD"))
+
+        assertEquals(Outcome.ProtectedAlias, settings.removeAlias(yakuzaId, "yakuza"))
+        val withoutAlias = assertIs<Outcome.Updated>(settings.removeAlias(yakuzaId, "yakuza hd"))
+        assertTrue(withoutAlias.studio.aliases.none { it.normalizedKey == "yakuza hd" })
+        assertEquals(Outcome.AliasNotFound, settings.removeAlias(yakuzaId, "yakuza hd"))
+
+        assertEquals(Outcome.NameTaken, settings.renameStudio(lostfilmId, "Yakuza"))
+        val renamed = assertIs<Outcome.Updated>(settings.renameStudio(yakuzaId, "Yakuza Reloaded"))
+        assertEquals("Yakuza Reloaded", renamed.studio.studio.canonicalName)
+        assertEquals(
+            setOf("yakuza", "yakuza reloaded"),
+            renamed.studio.aliases.map { it.normalizedKey }.toSet(),
+        )
+
+        assertEquals(Outcome.Deleted(yakuzaId), settings.deleteStudio(yakuzaId))
+        assertEquals(Outcome.StudioNotFound, settings.deleteStudio(yakuzaId))
+        assertEquals(1, settings.studioSettings().size)
+    }
+
+    @Test
+    fun `probe tracks are offered without tracker voices`() {
+        val lostfilm = assertNotNull(service.ensureStudio("LostFilm"))
+
+        val options = service.optionsFor(result(listOf("Yakuza", "TVShows"), listOf("LostFilm", "Yakuza")))
+
+        assertEquals(listOf(0, 1), options.map { it.audioTrackIndex })
+        assertEquals(setOf("LostFilm", "Yakuza"), options.map { it.displayName }.toSet())
+        assertEquals(lostfilm.id, options.first { it.displayName == "LostFilm" }.studioId)
+    }
+
+    @Test
+    fun `a single generic track takes the tracker voice`() {
+        val lostfilm = assertNotNull(service.ensureStudio("LostFilm"))
+
+        val options = service.optionsFor(
+            result(listOf("LostFilm"), tracks = listOf(MediaTrack(kind = "audio", language = "Russian"))),
+        )
+
+        assertEquals(1, options.size)
+        assertEquals("LostFilm", options.single().displayName)
+        assertEquals(lostfilm.id, options.single().studioId)
+        assertEquals(0, options.single().audioTrackIndex)
+    }
+
+    @Test
+    fun `a single generic track takes the best-rated tracker voice`() {
+        val lostfilm = assertNotNull(service.ensureStudio("LostFilm"))
+        val yakuza = assertNotNull(service.ensureStudio("Yakuza"))
+        service.setRating(lostfilm.id, 5)
+        service.setRating(yakuza.id, 1)
+
+        val options = service.optionsFor(
+            result(
+                voices = listOf("Yakuza", "LostFilm"),
+                tracks = listOf(MediaTrack(kind = "audio", title = "Track 1")),
+            ),
+        )
+
+        assertEquals(1, options.size)
+        assertEquals("LostFilm", options.single().displayName)
+        assertEquals(5, options.single().rating)
+        assertEquals(0, options.single().audioTrackIndex)
+    }
+
+    @Test
+    fun `a single matched track ignores the tracker voices`() {
+        val lostfilm = assertNotNull(service.ensureStudio("LostFilm"))
+        assertNotNull(service.ensureStudio("Yakuza"))
+
+        val options = service.optionsFor(
+            result(
+                voices = listOf("Yakuza"),
+                tracks = listOf(MediaTrack(kind = "audio", title = "LostFilm")),
+            ),
+        )
+
+        assertEquals(1, options.size)
+        assertEquals(lostfilm.id, options.single().studioId)
+        assertEquals(0, options.single().audioTrackIndex)
+    }
+
+    @Test
+    fun `a generic track with no tracker voices stays unmatched`() {
+        val options = service.optionsFor(
+            result(voices = emptyList(), tracks = listOf(MediaTrack(kind = "audio", title = "Track 1"))),
+        )
+
+        assertEquals(1, options.size)
+        assertEquals("Track 1", options.single().displayName)
+        assertNull(options.single().studioId)
+        assertEquals(0, options.single().audioTrackIndex)
+    }
+
+    @Test
+    fun `empty probe falls back to tracker voices`() {
+        val options = service.optionsFor(result(voices = listOf("LostFilm", "Yakuza"), tracks = emptyList()))
+
+        assertEquals(listOf("LostFilm", "Yakuza"), options.map { it.displayName })
+        assertTrue(options.all { it.audioTrackIndex == null })
     }
 
     @Test

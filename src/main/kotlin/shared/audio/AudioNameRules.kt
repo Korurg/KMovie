@@ -20,10 +20,21 @@ private val GENERIC_NAMES = setOf(
     "multi", "ac3", "dts", "aac", "mp3", "stereo",
 )
 
-/** Whether [name] carries no studio: blank or a generic stream label. */
+/** Whether a stream description or probe title carries no studio at all. */
 fun isGenericAudioName(name: String?): Boolean {
     val key = name?.let(::normalizeAudioName).orEmpty()
     return key.isEmpty() || key in GENERIC_NAMES
+}
+
+/**
+ * Whether [aliasKey] is a shorter part of [nameKey], so a new spelling of a
+ * studio can be learned from it (`lostfilm` ⊂ `lostfilm mvo`).
+ *
+ * Only the longer name inherits the shorter one: `lost` never joins `lostfilm`.
+ */
+fun aliasFitsName(aliasKey: String, nameKey: String): Boolean {
+    if (aliasKey.length < MIN_CONTAINMENT_LENGTH) return false
+    return nameKey.contains(aliasKey)
 }
 
 /** Minimum length of the shorter name for the containment match in [namesMatch]. */

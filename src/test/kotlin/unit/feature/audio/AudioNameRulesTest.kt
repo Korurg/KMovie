@@ -1,5 +1,6 @@
 package com.github.korurg.unit.feature.audio
 
+import com.github.korurg.shared.audio.aliasFitsName
 import com.github.korurg.shared.audio.isGenericAudioName
 import com.github.korurg.shared.audio.namesMatch
 import com.github.korurg.shared.audio.normalizeAudioName
@@ -29,6 +30,13 @@ class AudioNameRulesTest {
         assertFalse(namesMatch(normalizeAudioName("LostFilm"), normalizeAudioName("Yakuza")))
         // A short tag never swallows a whole name.
         assertFalse(namesMatch(normalizeAudioName("HD"), normalizeAudioName("LostFilmHD")))
+    }
+
+    @Test
+    fun `an alias matches only when it is part of the new name`() {
+        assertTrue(aliasFitsName(normalizeAudioName("LostFilm"), normalizeAudioName("LostFilm MVO")))
+        assertFalse(aliasFitsName(normalizeAudioName("LostFilm MVO"), normalizeAudioName("LostFilm")))
+        assertFalse(aliasFitsName(normalizeAudioName("HD"), normalizeAudioName("LostFilmHD")))
     }
 
     @Test
