@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261223124000-taste-seed-genres
+      author: Korurg
+      changes:
+        - sqlFile:
+            path: db/changelog/taste_seed_genres.sql

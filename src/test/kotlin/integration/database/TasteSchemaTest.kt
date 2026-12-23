@@ -56,10 +56,12 @@ class TasteSchemaTest {
             }
         }
 
-    private fun Statement.count(table: String): Int = executeQuery("SELECT COUNT(*) FROM $table").use { rows ->
+    private fun Statement.scalar(sql: String): Int = executeQuery(sql).use { rows ->
         rows.next()
         rows.getInt(1)
     }
+
+    private fun Statement.count(table: String): Int = scalar("SELECT COUNT(*) FROM $table")
 
     @Test
     fun `all taste tables and unique keys are created`() {
@@ -113,16 +115,16 @@ class TasteSchemaTest {
             )
             statement.executeUpdate(
                 "INSERT INTO taste_property (id, code, name_ru, name_en, kind) " +
-                    "VALUES (10, 'pacing', 'Темп', 'Pacing', 'ASPECT')",
+                    "VALUES (910, 'pacing', 'Темп', 'Pacing', 'ASPECT')",
             )
-            statement.executeUpdate("INSERT INTO taste_statement (id, property_id, delta) VALUES (20, 10, 2)")
+            statement.executeUpdate("INSERT INTO taste_statement (id, property_id, delta) VALUES (920, 910, 2)")
             statement.executeUpdate(
                 "INSERT INTO taste_statement_translation (statement_id, language, text) " +
-                    "VALUES (20, 'RU', 'Хорошо, что фильм динамичный')",
+                    "VALUES (920, 'RU', 'Хорошо, что фильм динамичный')",
             )
             statement.executeUpdate(
                 "INSERT INTO taste_statement_genre (statement_id, media_type, tmdb_genre_id) " +
-                    "VALUES (20, 'MOVIE', 28)",
+                    "VALUES (920, 'MOVIE', 28)",
             )
             statement.executeUpdate(
                 "INSERT INTO taste_review (id, title_id, shown_at, expires_at, created_at, updated_at) " +
@@ -130,7 +132,7 @@ class TasteSchemaTest {
             )
             statement.executeUpdate(
                 "INSERT INTO taste_review_statement (review_id, slot, statement_id, selected) " +
-                    "VALUES (40, 1, 20, 1), (41, 1, 20, 0)",
+                    "VALUES (40, 1, 920, 1), (41, 1, 920, 0)",
             )
             statement.executeUpdate("DELETE FROM title WHERE id = 1")
             assertEquals(1, statement.count("taste_review"))
@@ -139,7 +141,7 @@ class TasteSchemaTest {
             assertEquals(0, statement.count("taste_review"))
             assertEquals(0, statement.count("taste_review_statement"))
             statement.executeUpdate("DELETE FROM title WHERE id = 2")
-            assertEquals(1, statement.count("taste_statement"))
+            assertEquals(1, statement.scalar("SELECT COUNT(*) FROM taste_statement WHERE id = 920"))
         }
     }
 }
