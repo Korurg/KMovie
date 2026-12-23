@@ -115,7 +115,7 @@ class TasteSchemaTest {
             )
             statement.executeUpdate(
                 "INSERT INTO taste_property (id, code, name_ru, name_en, kind) " +
-                    "VALUES (910, 'pacing', 'Темп', 'Pacing', 'ASPECT')",
+                    "VALUES (910, 'schema_probe', 'Темп', 'Pacing', 'ASPECT')",
             )
             statement.executeUpdate("INSERT INTO taste_statement (id, property_id, delta) VALUES (920, 910, 2)")
             statement.executeUpdate(

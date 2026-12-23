@@ -56,34 +56,55 @@ class TasteGenreSeedTest {
                 17,
                 statement.count("SELECT COUNT(*) FROM taste_property WHERE kind = 'GENRE'"),
             )
-            assertEquals(0, statement.count("SELECT COUNT(*) FROM taste_property WHERE kind <> 'GENRE'"))
-            assertEquals(68, statement.count("SELECT COUNT(*) FROM taste_statement"))
             assertEquals(
                 0,
+                statement.count("SELECT COUNT(*) FROM taste_property WHERE kind NOT IN ('GENRE', 'ASPECT')"),
+            )
+            assertEquals(
+                68,
                 statement.count(
-                    "SELECT COUNT(*) FROM taste_property p WHERE trim(p.name_ru) = '' OR trim(p.name_en) = '' " +
-                        "OR (SELECT COUNT(*) FROM taste_statement s WHERE s.property_id = p.id) <> 4",
+                    "SELECT COUNT(*) FROM taste_statement s JOIN taste_property p ON p.id = s.property_id " +
+                        "WHERE p.kind = 'GENRE'",
                 ),
             )
             assertEquals(
                 0,
                 statement.count(
-                    "SELECT COUNT(*) FROM taste_statement WHERE delta NOT IN (-2, -1, 1, 2)",
-                ),
-            )
-            assertEquals(136, statement.count("SELECT COUNT(*) FROM taste_statement_translation"))
-            assertEquals(
-                0,
-                statement.count(
-                    "SELECT COUNT(*) FROM taste_statement_translation " +
-                        "WHERE language NOT IN ('RU', 'EN') OR trim(text) = ''",
+                    "SELECT COUNT(*) FROM taste_property p WHERE p.kind = 'GENRE' AND " +
+                        "(trim(p.name_ru) = '' OR trim(p.name_en) = '' " +
+                        "OR (SELECT COUNT(*) FROM taste_statement s WHERE s.property_id = p.id) <> 4)",
                 ),
             )
             assertEquals(
                 0,
                 statement.count(
-                    "SELECT COUNT(*) FROM taste_statement s WHERE " +
-                        "(SELECT COUNT(*) FROM taste_statement_translation t WHERE t.statement_id = s.id) <> 2",
+                    "SELECT COUNT(*) FROM taste_statement s JOIN taste_property p ON p.id = s.property_id " +
+                        "WHERE p.kind = 'GENRE' AND s.delta NOT IN (-2, -1, 1, 2)",
+                ),
+            )
+            assertEquals(
+                136,
+                statement.count(
+                    "SELECT COUNT(*) FROM taste_statement_translation t " +
+                        "JOIN taste_statement s ON s.id = t.statement_id " +
+                        "JOIN taste_property p ON p.id = s.property_id WHERE p.kind = 'GENRE'",
+                ),
+            )
+            assertEquals(
+                0,
+                statement.count(
+                    "SELECT COUNT(*) FROM taste_statement_translation t " +
+                        "JOIN taste_statement s ON s.id = t.statement_id " +
+                        "JOIN taste_property p ON p.id = s.property_id WHERE p.kind = 'GENRE' " +
+                        "AND (t.language NOT IN ('RU', 'EN') OR trim(t.text) = '')",
+                ),
+            )
+            assertEquals(
+                0,
+                statement.count(
+                    "SELECT COUNT(*) FROM taste_statement s JOIN taste_property p ON p.id = s.property_id " +
+                        "WHERE p.kind = 'GENRE' AND (SELECT COUNT(*) FROM taste_statement_translation t " +
+                        "WHERE t.statement_id = s.id) <> 2",
                 ),
             )
         }
@@ -94,7 +115,14 @@ class TasteGenreSeedTest {
         update()
 
         withStatement { statement ->
-            assertEquals(132, statement.count("SELECT COUNT(*) FROM taste_statement_genre"))
+            assertEquals(
+                132,
+                statement.count(
+                    "SELECT COUNT(*) FROM taste_statement_genre g " +
+                        "JOIN taste_statement s ON s.id = g.statement_id " +
+                        "JOIN taste_property p ON p.id = s.property_id WHERE p.kind = 'GENRE'",
+                ),
+            )
             assertEquals(
                 0,
                 statement.count(
@@ -106,13 +134,19 @@ class TasteGenreSeedTest {
                 0,
                 statement.count("SELECT COUNT(*) FROM taste_statement_genre WHERE media_type NOT IN ('MOVIE', 'TV')"),
             )
-            assertEquals(17, statement.count("SELECT COUNT(*) FROM taste_preference"))
+            assertEquals(
+                17,
+                statement.count(
+                    "SELECT COUNT(*) FROM taste_preference pr " +
+                        "JOIN taste_property p ON p.id = pr.property_id WHERE p.kind = 'GENRE'",
+                ),
+            )
             assertEquals(
                 0,
                 statement.count(
                     "SELECT COUNT(*) FROM taste_property p " +
                         "LEFT JOIN taste_preference pr ON pr.property_id = p.id " +
-                        "WHERE pr.property_id IS NULL OR pr.score <> 0 OR pr.answers_count <> 0",
+                        "WHERE p.kind = 'GENRE' AND (pr.property_id IS NULL OR pr.score <> 0 OR pr.answers_count <> 0)",
                 ),
             )
             assertEquals(
