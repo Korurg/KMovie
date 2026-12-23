@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261223125000-taste-seed-aspects
+      author: Korurg
+      changes:
+        - sqlFile:
+            path: db/changelog/taste_seed_aspects.sql
