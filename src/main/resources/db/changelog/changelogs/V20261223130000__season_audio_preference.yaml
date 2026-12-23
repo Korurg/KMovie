@@ -1,0 +1,22 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261223130000-season-audio-preference
+      author: Korurg
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE season_audio_preference (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                  title_id INTEGER NOT NULL,
+                  season_number INTEGER NOT NULL,
+                  studio_id INTEGER NOT NULL,
+                  updated_at BIGINT NOT NULL,
+                  CONSTRAINT fk_season_audio_preference_title FOREIGN KEY (title_id)
+                      REFERENCES title (id) ON DELETE CASCADE,
+                  CONSTRAINT fk_season_audio_preference_studio FOREIGN KEY (studio_id)
+                      REFERENCES audio_studio (id) ON DELETE CASCADE
+              );
+              CREATE UNIQUE INDEX ux_season_audio_preference_season
+                  ON season_audio_preference (title_id, season_number);
+              CREATE INDEX ix_season_audio_preference_studio
+                  ON season_audio_preference (studio_id);
