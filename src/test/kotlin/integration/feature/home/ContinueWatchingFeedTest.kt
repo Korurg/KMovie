@@ -367,7 +367,7 @@ class ContinueWatchingFeedTest {
     }
 
     @Test
-    fun `a title moved out of watching leaves the continue watching rail`() {
+    fun `a watched or put-aside title leaves the continue watching rail`() {
         watch()
         val torrent = releases.saveTorrent(TorrentSaveRequest(hash = hash, title = "Dune"))
         val release = saveRelease("magnet:dune", title = "Dune release")
@@ -377,11 +377,11 @@ class ContinueWatchingFeedTest {
 
         assertEquals(1, runBlocking { feed.load() }.size)
 
-        for (status in listOf(TitleStatus.PLANNED, TitleStatus.DROPPED, TitleStatus.POSTPONED)) {
+        for (status in listOf(TitleStatus.WATCHED, TitleStatus.PLANNED, TitleStatus.DROPPED, TitleStatus.POSTPONED)) {
             statuses.setStatus(title.id, status)
             assertEquals(emptyList(), runBlocking { feed.load() }, "status $status must be hidden")
         }
-        for (status in listOf(TitleStatus.WATCHING, TitleStatus.WATCHED, TitleStatus.AWAITING)) {
+        for (status in listOf(TitleStatus.WATCHING, TitleStatus.AWAITING)) {
             statuses.setStatus(title.id, status)
             assertEquals(1, runBlocking { feed.load() }.size, "status $status must stay visible")
         }
