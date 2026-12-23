@@ -1,0 +1,90 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261223123000-taste-schema
+      author: Korurg
+      changes:
+        - sql:
+            sql: |
+              CREATE TABLE taste_property (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                  code TEXT NOT NULL,
+                  name_ru TEXT NOT NULL,
+                  name_en TEXT NOT NULL,
+                  kind TEXT NOT NULL
+              );
+              CREATE UNIQUE INDEX ux_taste_property_code ON taste_property (code);
+
+              CREATE TABLE taste_statement (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                  property_id INTEGER NOT NULL,
+                  delta INTEGER NOT NULL,
+                  CONSTRAINT fk_taste_statement_property FOREIGN KEY (property_id)
+                      REFERENCES taste_property (id) ON DELETE CASCADE
+              );
+              CREATE INDEX ix_taste_statement_property ON taste_statement (property_id);
+
+              CREATE TABLE taste_statement_translation (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                  statement_id INTEGER NOT NULL,
+                  language TEXT NOT NULL,
+                  text TEXT NOT NULL,
+                  CONSTRAINT fk_taste_statement_translation_statement FOREIGN KEY (statement_id)
+                      REFERENCES taste_statement (id) ON DELETE CASCADE
+              );
+              CREATE UNIQUE INDEX ux_taste_statement_translation_key
+                  ON taste_statement_translation (statement_id, language);
+
+              CREATE TABLE taste_statement_genre (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                  statement_id INTEGER NOT NULL,
+                  media_type TEXT NOT NULL,
+                  tmdb_genre_id INTEGER NOT NULL,
+                  CONSTRAINT fk_taste_statement_genre_statement FOREIGN KEY (statement_id)
+                      REFERENCES taste_statement (id) ON DELETE CASCADE
+              );
+              CREATE UNIQUE INDEX ux_taste_statement_genre_key
+                  ON taste_statement_genre (statement_id, media_type, tmdb_genre_id);
+              CREATE INDEX ix_taste_statement_genre_lookup
+                  ON taste_statement_genre (media_type, tmdb_genre_id);
+
+              CREATE TABLE taste_preference (
+                  property_id INTEGER PRIMARY KEY NOT NULL,
+                  score INTEGER NOT NULL,
+                  answers_count INTEGER NOT NULL,
+                  updated_at BIGINT NOT NULL,
+                  CONSTRAINT fk_taste_preference_property FOREIGN KEY (property_id)
+                      REFERENCES taste_property (id) ON DELETE CASCADE
+              );
+
+              CREATE TABLE taste_review (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                  title_id INTEGER NOT NULL,
+                  rating INTEGER,
+                  rated_at BIGINT,
+                  shown_at BIGINT NOT NULL,
+                  expires_at BIGINT NOT NULL,
+                  created_at BIGINT NOT NULL,
+                  updated_at BIGINT NOT NULL,
+                  CONSTRAINT fk_taste_review_title FOREIGN KEY (title_id)
+                      REFERENCES title (id) ON DELETE CASCADE
+              );
+              CREATE UNIQUE INDEX ux_taste_review_title ON taste_review (title_id);
+              CREATE INDEX ix_taste_review_expires_at ON taste_review (expires_at);
+
+              CREATE TABLE taste_review_statement (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                  review_id INTEGER NOT NULL,
+                  slot INTEGER NOT NULL,
+                  statement_id INTEGER NOT NULL,
+                  selected BOOLEAN NOT NULL DEFAULT 0,
+                  CONSTRAINT fk_taste_review_statement_review FOREIGN KEY (review_id)
+                      REFERENCES taste_review (id) ON DELETE CASCADE,
+                  CONSTRAINT fk_taste_review_statement_statement FOREIGN KEY (statement_id)
+                      REFERENCES taste_statement (id) ON DELETE CASCADE
+              );
+              CREATE UNIQUE INDEX ux_taste_review_statement_slot
+                  ON taste_review_statement (review_id, slot);
+              CREATE UNIQUE INDEX ux_taste_review_statement_statement
+                  ON taste_review_statement (review_id, statement_id);
+              CREATE INDEX ix_taste_review_statement_statement
+                  ON taste_review_statement (statement_id);
