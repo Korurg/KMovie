@@ -10,12 +10,14 @@ import com.github.korurg.feature.proxy.client.ProxyRouter
 import com.github.korurg.feature.proxy.client.RouteLearningStore
 import com.github.korurg.feature.proxy.domain.HostClassifier
 import com.github.korurg.shared.serialization.AppJson
+import com.sun.net.httpserver.HttpServer
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.runBlocking
 import okhttp3.Dns
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -79,6 +81,37 @@ class ProxyTransportTest {
     private fun server() = ProxyServer(id = "p1", label = "test", host = "127.0.0.1", port = proxy.port)
 
     private fun url() = "http://$proxiedHost:${origin.port}/hello"
+
+    @Test
+    fun `a cross-host redirect sends the new host in the Host header`() = runBlocking {
+        val target = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val seenHosts = mutableListOf<String>()
+        target.createContext("/final") { exchange ->
+            seenHosts += exchange.requestHeaders.getFirst("Host").orEmpty()
+            val bytes = "ok".toByteArray()
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        target.start()
+        val start = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        start.createContext("/start") { exchange ->
+            exchange.responseHeaders.add("Location", "http://assets.test:${target.address.port}/final")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        start.start()
+
+        try {
+            val url = "http://github.test:${start.address.port}/start"
+            val body = client(ProxyMode.DIRECT_ONLY).get(url).bodyAsText()
+
+            assertEquals("ok", body)
+            assertEquals(listOf("assets.test:${target.address.port}"), seenHosts)
+        } finally {
+            start.stop(0)
+            target.stop(0)
+        }
+    }
 
     @Test
     fun `proxy preferred really goes through the proxy`() {

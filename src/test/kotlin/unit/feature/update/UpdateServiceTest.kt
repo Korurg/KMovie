@@ -17,6 +17,7 @@ import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.CoroutineScope
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import java.nio.file.Files
@@ -33,6 +34,7 @@ class UpdateServiceTest {
     private val directory = Files.createTempDirectory("kmovie-update-service")
     private val configuration = ConfigurationService(AppJson.file, directory.resolve("config.json"))
     private val appDirectory = directory.resolve("app")
+    private val devDownloadDirectory = directory.resolve("tmp").also { Files.createDirectories(it) }
     private val installedJar = appDirectory.resolve("kmovie-2.0.0.jar")
     private val downloadedPart = appDirectory.resolve("kmovie-2.0.0.jar.part")
     private val currentVersion = checkNotNull(AppVersion.parse("1.0.0"))
@@ -54,6 +56,8 @@ class UpdateServiceTest {
         { _, _, _ -> downloadedPart }
     private var targetDirectoryProvider: Path? = appDirectory
     private var writable = true
+    private var saveDownloadedProvider: (Path, AppVersion, Path) -> Path =
+        { _, version, directory -> directory.resolve("kmovie-$version.jar") }
     private var installProvider: (Path, AppVersion) -> Path = { _, _ -> installedJar }
     private var launchProvider: (Path) -> Boolean = { true }
 
@@ -73,8 +77,16 @@ class UpdateServiceTest {
     }
 
     private val installer = mock<UpdateInstaller> {
+        on { devDownloadDirectory } doReturn devDownloadDirectory
         on { targetDirectory() } doAnswer { targetDirectoryProvider }
         on { isWritable() } doAnswer { writable }
+        on { saveDownloaded(any(), any(), any()) } doAnswer { invocation ->
+            saveDownloadedProvider(
+                invocation.getArgument(0),
+                invocation.getArgument(1),
+                invocation.getArgument(2),
+            )
+        }
         on { install(any(), any()) } doAnswer { invocation ->
             installCalls++
             installProvider(invocation.getArgument(0), invocation.getArgument(1))
@@ -122,17 +134,44 @@ class UpdateServiceTest {
     }
 
     @Test
-    fun `manual check in dev reports the latest stable release without installation`() {
+    fun `manual check in dev downloads the release to the temp directory`() {
         val dev = service(version = null)
+        var downloadTarget: Path? = null
+        var savedPart: Path? = null
+        val part = devDownloadDirectory.resolve("kmovie-2.0.0.jar.part")
+        downloadProvider = { releaseArg, targetDirectory, onProgress ->
+            assertEquals(release, releaseArg)
+            downloadTarget = targetDirectory
+            onProgress(DownloadProgress(50, 100))
+            assertEquals(UpdatePhase.DOWNLOADING, dev.state.value.phase)
+            assertEquals(DownloadProgress(50, 100), dev.state.value.progress)
+            part
+        }
+        saveDownloadedProvider = { downloadedPart, version, directory ->
+            savedPart = downloadedPart
+            assertEquals(newerVersion, version)
+            assertEquals(devDownloadDirectory, directory)
+            directory.resolve("kmovie-$version.jar")
+        }
 
         dev.checkForUpdates()
-
         assertEquals(UpdatePhase.RELEASE_FOUND, dev.state.value.phase)
         assertEquals(newerVersion, dev.state.value.latestVersion)
         assertNull(dev.state.value.currentVersion)
+
+        targetDirectoryProvider = null
+        writable = false
         dev.installAvailableUpdate()
-        assertEquals(0, downloadCalls)
-        assertEquals(UpdatePhase.RELEASE_FOUND, dev.state.value.phase)
+
+        assertEquals(devDownloadDirectory, downloadTarget)
+        assertEquals(part, savedPart)
+        assertEquals(UpdatePhase.DOWNLOADED, dev.state.value.phase)
+        assertEquals(devDownloadDirectory.resolve("kmovie-2.0.0.jar"), dev.state.value.downloadedJar)
+        assertEquals(1, downloadCalls)
+        assertEquals(0, installCalls)
+        assertNull(dev.state.value.progress)
+        assertFalse(dev.launchPendingRestart())
+        assertEquals(0, launchCalls)
     }
 
     @Test

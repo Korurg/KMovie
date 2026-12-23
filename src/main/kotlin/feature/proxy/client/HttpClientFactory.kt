@@ -2,7 +2,6 @@ package com.github.korurg.feature.proxy.client
 
 import com.github.korurg.feature.proxy.domain.ProxyServerSpec
 import com.github.korurg.feature.proxy.domain.Route
-import com.github.korurg.feature.proxy.domain.hostHeaderFor
 import com.github.korurg.feature.proxy.domain.toJavaProxy
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
@@ -10,8 +9,6 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.engine.okhttp.OkHttpConfig
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.UserAgent
-import io.ktor.client.plugins.api.createClientPlugin
-import io.ktor.http.HttpHeaders
 import okhttp3.Dns
 import java.net.Proxy
 import java.util.concurrent.ConcurrentHashMap
@@ -105,30 +102,25 @@ class HttpClientFactory(
         route?.proxy?.let { via(it, expectSuccess) } ?: direct(expectSuccess)
 
     /**
-     * One engine shape for every client: the same user agent, the same Host header plugin
-     * and the same timeouts, so a request through a proxy behaves exactly like a direct one.
+     * One engine shape for every client: the same user agent and the same timeouts, so a
+     * request through a proxy behaves exactly like a direct one.
+     *
+     * The `Host` header is left to OkHttp: it derives it from each URL, including redirects.
+     * Setting it explicitly breaks cross-host redirects, because OkHttp keeps explicit
+     * headers on the follow-up request, and GitHub's asset redirect ends up carrying the
+     * old host to the release-assets edge.
      */
-    private fun build(expectSuccess: Boolean, configure: OkHttpConfig.() -> Unit): HttpClient {
-        val hostHeaderPlugin = createClientPlugin("HostHeaderPlugin") {
-            onRequest { request, _ ->
-                val url = request.url
-                request.headers[HttpHeaders.Host] = hostHeaderFor(url.protocol.name, url.host, url.port)
-            }
+    private fun build(expectSuccess: Boolean, configure: OkHttpConfig.() -> Unit): HttpClient = HttpClient(OkHttp) {
+        this.expectSuccess = expectSuccess
+        install(UserAgent) { agent = USER_AGENT }
+        install(HttpTimeout) {
+            connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
+            socketTimeoutMillis = SOCKET_TIMEOUT_MILLIS
+            requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
         }
-
-        return HttpClient(OkHttp) {
-            this.expectSuccess = expectSuccess
-            install(UserAgent) { agent = USER_AGENT }
-            install(HttpTimeout) {
-                connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
-                socketTimeoutMillis = SOCKET_TIMEOUT_MILLIS
-                requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
-            }
-            install(hostHeaderPlugin)
-            engine {
-                this@HttpClientFactory.dns?.let { this.dns = it }
-                configure()
-            }
+        engine {
+            this@HttpClientFactory.dns?.let { this.dns = it }
+            configure()
         }
     }
 

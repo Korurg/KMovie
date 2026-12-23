@@ -1,5 +1,7 @@
 package com.github.korurg.feature.update.domain
 
+import java.nio.file.Path
+
 /** Snapshot of the update service for settings and the shell notification. */
 data class UpdateState(
     /** Current lifecycle phase. */
@@ -12,4 +14,6 @@ data class UpdateState(
     val progress: DownloadProgress? = null,
     /** Failure when [phase] is [UpdatePhase.FAILED]. */
     val error: UpdateError? = null,
+    /** Verified JAR saved by a dev download when [phase] is [UpdatePhase.DOWNLOADED]. */
+    val downloadedJar: Path? = null,
 )

@@ -93,6 +93,8 @@ private fun UpdateControls(
             }
             if (state.phase == UpdatePhase.AVAILABLE) {
                 Button(onClick = onUpdate) { Text(localizedText("updateButton")) }
+            } else if (state.phase == UpdatePhase.RELEASE_FOUND) {
+                Button(onClick = onUpdate) { Text(localizedText("updateDevDownloadButton")) }
             }
             if (state.canRetry) {
                 Button(onClick = onRetry) { Text(localizedText("updateRetryButton")) }
@@ -113,21 +115,27 @@ private fun UpdateStatus(state: UpdatesSettingsUiState) {
         StatusText(localizedText(key), MaterialTheme.colorScheme.error)
         return
     }
-    if (state.phase == UpdatePhase.IDLE) return
-    val version = state.latestVersion ?: state.currentVersion
-    val text = when (state.phase) {
-        UpdatePhase.CHECKING -> localizedText("updateChecking")
-        UpdatePhase.UP_TO_DATE -> localizedText("updateUpToDate", "version" to version)
-        UpdatePhase.RELEASE_FOUND -> localizedText("updateDevReleaseFound", "version" to version)
-        UpdatePhase.AVAILABLE -> localizedText("updateAvailable", "version" to version)
-        UpdatePhase.RESTART_PENDING -> localizedText("updateRestartPending", "version" to version)
-        UpdatePhase.IDLE, UpdatePhase.DOWNLOADING, UpdatePhase.FAILED -> return
-    }
+    val text = updateStatusText(state) ?: return
     val color = when (state.phase) {
         UpdatePhase.CHECKING, UpdatePhase.RELEASE_FOUND -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.primary
     }
     StatusText(text, color)
+}
+
+@Composable
+private fun updateStatusText(state: UpdatesSettingsUiState): String? {
+    val version = state.latestVersion ?: state.currentVersion
+    val downloadedPath = state.downloadedPath.orEmpty()
+    return when (state.phase) {
+        UpdatePhase.CHECKING -> localizedText("updateChecking")
+        UpdatePhase.UP_TO_DATE -> localizedText("updateUpToDate", "version" to version)
+        UpdatePhase.RELEASE_FOUND -> localizedText("updateDevReleaseFound", "version" to version)
+        UpdatePhase.AVAILABLE -> localizedText("updateAvailable", "version" to version)
+        UpdatePhase.RESTART_PENDING -> localizedText("updateRestartPending", "version" to version)
+        UpdatePhase.DOWNLOADED -> localizedText("updateDownloaded", "version" to version, "path" to downloadedPath)
+        UpdatePhase.IDLE, UpdatePhase.DOWNLOADING, UpdatePhase.FAILED -> null
+    }
 }
 
 @Composable
