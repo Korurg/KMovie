@@ -3,6 +3,7 @@ package com.github.korurg.unit.configuration
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
+import com.github.korurg.configuration.model.AppProfile
 import com.github.korurg.configuration.model.DockerJackettConnection
 import com.github.korurg.configuration.model.FlareSolverrConfig
 import com.github.korurg.configuration.model.FlareSolverrMode
@@ -18,6 +19,7 @@ import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.shared.video.VideoQuality
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import kotlin.io.path.readText
 import kotlin.test.AfterTest
@@ -59,6 +61,27 @@ class ConfigurationServiceTest {
         val connections = service.appConfig.jackettConfig.ordered
         assertEquals(1, connections.size)
         assertTrue(connections.single() is DockerJackettConnection)
+    }
+
+    @Test
+    fun `a fresh config uses the default passed for the profile`() {
+        val service = ConfigurationService(json, path, AppProfile.DEV.defaultConfig())
+
+        assertEquals(AppPaths(AppProfile.DEV.dataRoot), service.appConfig.paths)
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+            .getValue("paths").jsonObject
+            .getValue("root").jsonPrimitive.content
+        assertEquals(AppProfile.DEV.dataRoot, written)
+    }
+
+    @Test
+    fun `a corrupt profile config falls back to the profile defaults`() {
+        Files.writeString(path, "{ not json")
+
+        val service = ConfigurationService(json, path, AppProfile.DEV.defaultConfig())
+
+        assertEquals(AppPaths(AppProfile.DEV.dataRoot), service.appConfig.paths)
+        assertTrue(runCatching { json.parseToJsonElement(path.readText()) }.isSuccess)
     }
 
     @Test
