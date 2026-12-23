@@ -43,6 +43,16 @@ Requires JDK 25.
 ./gradlew check
 ```
 
+`./gradlew run` and IDE runs use the `dev` profile with separate data in
+`~/.kmovie-dev` (config, database, caches and logs). A versioned release JAR
+uses the `main` profile in `~/.kmovie`. Override the profile with
+`--profile=dev` or `--profile=main`:
+
+```bash
+./gradlew run --args="--profile=main"
+java -jar kmovie.jar --profile=dev
+```
+
 Releases are built from `vX.Y.Z` tags on `master` by GitHub Actions. Run the
 `Release` workflow manually with a version for a dry run without publishing.
 
@@ -78,6 +88,16 @@ Linux и macOS используй команду выше или ярлык/ск
 ```bash
 ./gradlew run
 ./gradlew check
+```
+
+`./gradlew run` и запуск из IDE используют профиль `dev` с отдельными данными в
+`~/.kmovie-dev` (конфиг, БД, кэши и логи). Версионный релизный JAR использует
+профиль `main` в `~/.kmovie`. Профиль можно переопределить аргументом
+`--profile=dev` или `--profile=main`:
+
+```bash
+./gradlew run --args="--profile=main"
+java -jar kmovie.jar --profile=dev
 ```
 
 Релизы собираются из тегов `vX.Y.Z` на `master` через GitHub Actions. Ручной

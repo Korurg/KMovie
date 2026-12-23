@@ -2,6 +2,7 @@ package com.github.korurg
 
 import androidx.compose.ui.window.application
 import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.configuration.model.AppProfile
 import com.github.korurg.configuration.model.LogLevel
 import com.github.korurg.di.collectionWiringModule
 import com.github.korurg.di.configurationModule
@@ -36,6 +37,7 @@ import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.TorrentCleanupService
 import com.github.korurg.feature.torrserver.di.torrServerModule
 import com.github.korurg.feature.update.UpdateService
+import com.github.korurg.feature.update.client.BuildVersion
 import com.github.korurg.feature.update.di.updateModule
 import com.github.korurg.logging.LoggingService
 import com.github.korurg.shared.coroutines.runCatchingCancellable
@@ -46,17 +48,20 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.core.module.Module
 import org.koin.mp.KoinPlatform.getKoin
+import kotlin.system.exitProcess
 
 private val logger = KotlinLogging.logger {}
 
 fun main(args: Array<String>) {
-    val logging = LoggingService(LoggingService.logsDirFor(ConfigurationService.defaultConfigPath()))
+    val profile = resolveProfile(args)
+    val configPath = ConfigurationService.defaultConfigPath(profile)
+    val logging = LoggingService(LoggingService.logsDirFor(configPath))
     logging.configure(LogLevel.INFO)
     installUncaughtExceptionHandler()
-    startKoin { modules(applicationModules(logging)) }
+    startKoin { modules(applicationModules(logging, profile)) }
     val configuration = getKoin().get<ConfigurationService>()
     logging.setLevel(configuration.appConfig.generalConfig.logLevel)
-    logger.info { "app: starting" }
+    logger.info { "app: starting profile=${profile.argument}" }
     val torrServer = getKoin().get<TorrServerService>()
     val jackettDocker = getKoin().get<JackettDockerService>()
     val cleanup = getKoin().get<TorrentCleanupService>()
@@ -81,10 +86,17 @@ fun main(args: Array<String>) {
     }
 }
 
-private fun applicationModules(logging: LoggingService): List<Module> = listOf(
+private fun resolveProfile(args: Array<String>): AppProfile = try {
+    AppProfile.select(args.toList(), releaseBuild = BuildVersion.current() != null)
+} catch (error: IllegalArgumentException) {
+    System.err.println("app: ${error.message}")
+    exitProcess(1)
+}
+
+private fun applicationModules(logging: LoggingService, profile: AppProfile): List<Module> = listOf(
     loggingModule(logging),
     databaseModule(),
-    configurationModule(),
+    configurationModule(profile),
     coroutineModule(),
     httpClientModule(),
     posterStoreModule(),
