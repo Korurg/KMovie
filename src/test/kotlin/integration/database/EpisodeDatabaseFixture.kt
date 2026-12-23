@@ -26,6 +26,7 @@ import liquibase.database.DatabaseFactory
 import liquibase.database.jvm.JdbcConnection
 import liquibase.resource.ClassLoaderResourceAccessor
 import org.babyfish.jimmer.sql.dialect.SQLiteDialect
+import org.babyfish.jimmer.sql.kt.KSqlClient
 import org.babyfish.jimmer.sql.kt.newKSqlClient
 import org.babyfish.jimmer.sql.runtime.ConnectionManager
 import java.nio.file.Files
@@ -52,6 +53,7 @@ open class EpisodeDatabaseFixture {
         },
     )
 
+    protected val sql: KSqlClient
     protected val titles: TitleRepository
     protected val tmdbTitles: TmdbTitleRepository
     protected val episodes: EpisodeRepository
@@ -70,7 +72,7 @@ open class EpisodeDatabaseFixture {
             Liquibase("db/changelog/db.changelog-master.yaml", ClassLoaderResourceAccessor(), database)
                 .use { it.update(Contexts(), LabelExpression()) }
         }
-        val sql = newKSqlClient {
+        sql = newKSqlClient {
             setDialect(SQLiteDialect())
             setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
         }
@@ -88,6 +90,12 @@ open class EpisodeDatabaseFixture {
 
     protected fun closeDatabase() {
         dataSource.close()
+    }
+
+    protected fun execute(sql: String) {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement -> statement.executeUpdate(sql) }
+        }
     }
 
     @AfterTest
