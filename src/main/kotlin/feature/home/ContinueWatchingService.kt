@@ -53,8 +53,7 @@ class ContinueWatchingService(
             .onFailure { logger.error(it) { "database: cannot read titles by torrent hash" } }
             .getOrDefault(emptyMap())
         val titles = titleByHash.values.associateBy { it.id }
-        // Titles the user put aside (planned, dropped, postponed) stay in the
-        // collection but are not something to "continue watching" on the home rail.
+        // Titles the user finished or put aside do not stay on the home rail.
         val statuses = if (titles.isEmpty()) {
             emptyMap()
         } else {
@@ -99,6 +98,7 @@ class ContinueWatchingService(
     private companion object {
         /** Statuses that take a title off the continue-watching rail. */
         val HIDDEN_FROM_CONTINUE = setOf(
+            TitleStatus.WATCHED,
             TitleStatus.PLANNED,
             TitleStatus.DROPPED,
             TitleStatus.POSTPONED,
