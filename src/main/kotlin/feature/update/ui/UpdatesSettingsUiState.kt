@@ -14,6 +14,8 @@ data class UpdatesSettingsUiState(
     val phase: UpdatePhase = UpdatePhase.IDLE,
     /** Latest stable release reported by GitHub. */
     val latestVersion: String? = null,
+    /** Local path saved by a completed dev download, or `null` otherwise. */
+    val downloadedPath: String? = null,
     /** Progress of the current JAR download. */
     val progress: DownloadProgress? = null,
     /** User-facing error message for a failed step. */

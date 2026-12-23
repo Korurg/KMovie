@@ -61,6 +61,7 @@ private fun UpdateState.toUiState(checkOnStartup: Boolean): UpdatesSettingsUiSta
     checkOnStartup = checkOnStartup,
     phase = phase,
     latestVersion = latestVersion?.toString(),
+    downloadedPath = downloadedJar?.toString(),
     progress = progress,
     errorMessageKey = error?.takeIf { phase == UpdatePhase.FAILED }?.toMessageKey(),
     canRetry = phase == UpdatePhase.FAILED && error?.retryable == true,

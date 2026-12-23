@@ -22,6 +22,8 @@ class UpdateInstaller(
     private val currentJar: Path? = detectCurrentJar(),
     private val javaExecutable: Path = detectJavaExecutable(),
     private val processStarter: (List<String>) -> Unit = ::startProcess,
+    /** Directory where dev builds keep verified downloads for inspection. */
+    val devDownloadDirectory: Path = Path.of(System.getProperty("java.io.tmpdir", "/tmp")),
 ) {
     /** Whether the app runs from a JAR and can install a new one next to it. */
     fun isSupported(): Boolean = currentJar != null
@@ -47,9 +49,8 @@ class UpdateInstaller(
         }
     }
 
-    /** Moves the verified `.part` file next to the running JAR as `kmovie-[version].jar`. */
-    fun install(downloadedPart: Path, version: AppVersion): Path {
-        val directory = targetDirectory() ?: failUnsupported()
+    /** Moves the verified `.part` into [directory] as `kmovie-<version>.jar`. */
+    fun saveDownloaded(downloadedPart: Path, version: AppVersion, directory: Path): Path {
         val target = directory.resolve("kmovie-$version.jar")
         return try {
             Files.move(
@@ -60,9 +61,15 @@ class UpdateInstaller(
             )
             target
         } catch (e: IOException) {
-            logger.error(e) { "update: cannot install $target" }
-            throw UpdateException("Cannot install new JAR", e)
+            logger.error(e) { "update: cannot write $target" }
+            throw UpdateException("Cannot write new JAR", e)
         }
+    }
+
+    /** Moves the verified `.part` next to the running JAR as `kmovie-<version>.jar`. */
+    fun install(downloadedPart: Path, version: AppVersion): Path {
+        val directory = targetDirectory() ?: failUnsupported()
+        return saveDownloaded(downloadedPart, version, directory)
     }
 
     /** Starts [jar] with the same Java runtime; returns whether the process was launched. */

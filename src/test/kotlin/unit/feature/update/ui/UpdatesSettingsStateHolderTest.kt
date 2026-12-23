@@ -93,6 +93,15 @@ class UpdatesSettingsStateHolderTest {
         assertEquals(UpdatePhase.RELEASE_FOUND, holder.state.value.phase)
         assertNull(holder.state.value.errorMessageKey)
         assertFalse(holder.state.value.canRetry)
+        val savedJar = directory.resolve("kmovie-2.0.0.jar")
+        updateState.value = UpdateState(
+            currentVersion = null,
+            phase = UpdatePhase.DOWNLOADED,
+            latestVersion = newerVersion,
+            downloadedJar = savedJar,
+        )
+        assertEquals(UpdatePhase.DOWNLOADED, holder.state.value.phase)
+        assertEquals(savedJar.toString(), holder.state.value.downloadedPath)
         val progress = DownloadProgress(downloadedBytes = 50, totalBytes = 100)
         updateState.value = UpdateState(
             currentVersion = currentVersion,

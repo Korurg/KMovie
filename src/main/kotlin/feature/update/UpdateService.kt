@@ -32,7 +32,9 @@ private val logger = KotlinLogging.logger {}
  *
  * Only one check or download runs at a time. After a successful install the state is
  * [UpdatePhase.RESTART_PENDING]; [launchPendingRestart] is called by the composition
- * root after the window and services are stopped.
+ * root after the window and services are stopped. Dev builds have no JAR to install next
+ * to, so they download the verified release into the installer's dev directory and stop
+ * at [UpdatePhase.DOWNLOADED].
  */
 class UpdateService(
     private val configuration: ConfigurationService,
@@ -71,7 +73,12 @@ class UpdateService(
     /** Downloads and installs the release found by the last successful check. */
     fun installAvailableUpdate() {
         val release = pendingRelease ?: return
-        startOperation(canStart = { _state.value.phase == UpdatePhase.AVAILABLE }) {
+        startOperation(
+            canStart = {
+                val phase = _state.value.phase
+                phase == UpdatePhase.AVAILABLE || phase == UpdatePhase.RELEASE_FOUND
+            },
+        ) {
             runDownloadAndInstall(release)
         }
     }
@@ -118,7 +125,25 @@ class UpdateService(
         pendingRelease = null
         publish(UpdatePhase.CHECKING)
         runCatchingCancellable { releaseClient.latestRelease() }
-            .onSuccess(::applyRelease)
+            .onSuccess { release ->
+                val current = currentVersion
+                when {
+                    current == null -> {
+                        pendingRelease = release
+                        publish(UpdatePhase.RELEASE_FOUND, release)
+                    }
+
+                    release.version > current -> {
+                        pendingRelease = release
+                        publish(UpdatePhase.AVAILABLE, release)
+                    }
+
+                    else -> {
+                        pendingRelease = null
+                        publish(UpdatePhase.UP_TO_DATE, release)
+                    }
+                }
+            }
             .onFailure { error ->
                 if (error !is UpdateException) {
                     logger.error(error) { "update: check failed unexpectedly" }
@@ -127,21 +152,11 @@ class UpdateService(
             }
     }
 
-    private fun applyRelease(release: AvailableRelease) {
-        val current = currentVersion
-        if (current == null) {
-            pendingRelease = null
-            publish(UpdatePhase.RELEASE_FOUND, release)
-        } else if (release.version > current) {
-            pendingRelease = release
-            publish(UpdatePhase.AVAILABLE, release)
-        } else {
-            pendingRelease = null
-            publish(UpdatePhase.UP_TO_DATE, release)
-        }
-    }
-
     private suspend fun runDownloadAndInstall(release: AvailableRelease) {
+        if (currentVersion == null) {
+            runDevDownload(release)
+            return
+        }
         val targetDirectory = installer.targetDirectory()
         if (targetDirectory == null) {
             logger.warn { "update: installation is only available from a JAR" }
@@ -153,21 +168,7 @@ class UpdateService(
             publish(UpdatePhase.FAILED, error = UpdateError.NOT_WRITABLE)
             return
         }
-        publish(UpdatePhase.DOWNLOADING, release)
-        val part = runCatchingCancellable {
-            downloader.download(release, targetDirectory) { progress: DownloadProgress ->
-                _state.update { state -> state.copy(progress = progress) }
-            }
-        }.getOrElse { error ->
-            val mapped = if (error is UpdateChecksumException) {
-                UpdateError.CHECKSUM_MISMATCH
-            } else {
-                if (error !is UpdateException) logger.error(error) { "update: download failed unexpectedly" }
-                UpdateError.DOWNLOAD_FAILED
-            }
-            publish(UpdatePhase.FAILED, error = mapped)
-            return
-        }
+        val part = downloadUpdate(release, targetDirectory) ?: return
         val installed = runCatchingCancellable { installer.install(part, release.version) }.getOrElse { error ->
             if (error !is UpdateException) {
                 logger.error(error) { "update: install failed unexpectedly" }
@@ -179,13 +180,53 @@ class UpdateService(
         publish(UpdatePhase.RESTART_PENDING, release)
     }
 
-    private fun publish(phase: UpdatePhase, release: AvailableRelease? = null, error: UpdateError? = null) {
+    private suspend fun runDevDownload(release: AvailableRelease) {
+        val directory = installer.devDownloadDirectory
+        val part = downloadUpdate(release, directory) ?: return
+        val saved = runCatchingCancellable {
+            installer.saveDownloaded(part, release.version, directory)
+        }.getOrElse { error ->
+            if (error !is UpdateException) {
+                logger.error(error) { "update: saving dev download failed unexpectedly" }
+            }
+            publish(UpdatePhase.FAILED, error = UpdateError.INSTALL_FAILED)
+            return
+        }
+        logger.info { "update: downloaded ${release.version} to $saved" }
+        publish(UpdatePhase.DOWNLOADED, release, downloadedJar = saved)
+    }
+
+    private suspend fun downloadUpdate(release: AvailableRelease, targetDirectory: Path): Path? {
+        publish(UpdatePhase.DOWNLOADING, release)
+        return runCatchingCancellable {
+            downloader.download(release, targetDirectory) { progress: DownloadProgress ->
+                _state.update { state -> state.copy(progress = progress) }
+            }
+        }.getOrElse { error ->
+            val mapped = if (error is UpdateChecksumException) {
+                UpdateError.CHECKSUM_MISMATCH
+            } else {
+                if (error !is UpdateException) logger.error(error) { "update: download failed unexpectedly" }
+                UpdateError.DOWNLOAD_FAILED
+            }
+            publish(UpdatePhase.FAILED, error = mapped)
+            null
+        }
+    }
+
+    private fun publish(
+        phase: UpdatePhase,
+        release: AvailableRelease? = null,
+        error: UpdateError? = null,
+        downloadedJar: Path? = null,
+    ) {
         _state.update { current ->
             current.copy(
                 phase = phase,
                 latestVersion = release?.version ?: current.latestVersion,
                 progress = null,
                 error = error,
+                downloadedJar = downloadedJar,
             )
         }
     }

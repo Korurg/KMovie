@@ -51,6 +51,18 @@ class UpdateInstallerTest {
     }
 
     @Test
+    fun `saves the verified part into an explicit directory outside a JAR`() {
+        val targetDirectory = directory.resolve("tmp").also { Files.createDirectories(it) }
+        val part = directory.resolve("kmovie-1.2.3.jar.part").also { Files.writeString(it, "new jar") }
+
+        val saved = installer(currentJar = null).saveDownloaded(part, version, targetDirectory)
+
+        assertEquals(targetDirectory.resolve("kmovie-1.2.3.jar"), saved)
+        assertEquals("new jar", Files.readString(saved))
+        assertFalse(Files.exists(part))
+    }
+
+    @Test
     fun `installs the verified part next to the current JAR and keeps the old JAR`() {
         val current = currentJar()
         val part = directory.resolve("kmovie-1.2.3.jar.part").also { Files.writeString(it, "new jar") }

@@ -23,6 +23,9 @@ enum class UpdatePhase {
     /** The new JAR is installed and the app can restart. */
     RESTART_PENDING,
 
+    /** A dev build downloaded and verified the release into the temp directory. */
+    DOWNLOADED,
+
     /** The last operation failed; [UpdateState.error] tells why. */
     FAILED,
 }
