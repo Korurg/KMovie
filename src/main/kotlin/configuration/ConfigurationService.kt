@@ -9,9 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -30,28 +28,25 @@ private val logger = KotlinLogging.logger {}
  * `AppPaths.DEFAULT_ROOT`. [defaultConfig] supplies the config for a missing or
  * undecodable file, so a profile can start with its own data root.
  *
- * The file is always written with every section expanded, not only after the user
- * edits something: a fresh install gets a readable file with all defaults, and a
- * config written by an older version is rewritten with any newly added sections on
- * the next start, so the user can find and edit them.
- *
- * The file holds a TMDB key and proxy passwords, so a bad read never destroys it:
- * - a missing file is created from defaults;
- * - a file that cannot be read (permissions, disk) is left alone and the previous
- *   in-memory config is kept;
- * - a file that does not decode is copied aside (`config.json.broken-<ts>`) before
- *   defaults are written over it.
+ * The file carries a schema `version` at the top level. A config written by an older
+ * versioned build is brought up to [ConfigMigrator.currentVersion] on load and written
+ * back after its original is copied aside. A config without a version (legacy), a
+ * config from a newer build, or a config that cannot be migrated or decoded is copied
+ * aside (`config.json.<reason>-<ts>`) before defaults are written.
  *
  * Writes go through a temporary file in the same directory and an atomic move, so a
- * crash mid-write cannot leave a truncated config behind. Fields this version does
- * not know (written by a newer build) are carried across the rewrite.
+ * crash mid-write cannot leave a truncated config behind. The file carries a TMDB key
+ * and proxy passwords, so an unreadable file is left alone and the previous in-memory
+ * config is kept.
  */
 class ConfigurationService(
     /** JSON serializer. */
     val json: Json,
     val configPath: Path = defaultConfigPath(),
-    /** Config written when the file is missing or cannot be decoded. */
+    /** Config written on a fresh install or after a broken file is backed up. */
     private val defaultConfig: AppConfig = AppConfig(),
+    /** Applies schema migrations to a stored config before it is decoded. */
+    private val migrator: ConfigMigrator = ConfigMigrator(),
 ) {
     /** Last config known to be good; replaced only after a successful write. */
     @Volatile
@@ -62,10 +57,6 @@ class ConfigurationService(
 
     /** Read-only stream of the current configuration. */
     val config: StateFlow<AppConfig> = configState.asStateFlow()
-
-    /** Top-level fields the loaded file carried but this version does not declare. */
-    @Volatile
-    private var unknownFields: JsonObject = JsonObject(emptyMap())
 
     init {
         appConfig = loadOrCreateDefault(configPath)
@@ -79,8 +70,9 @@ class ConfigurationService(
     /**
      * Reads [path], creating a default file when it does not exist.
      *
-     * An unreadable or undecodable file is never silently overwritten with defaults:
-     * an unreadable one is left alone, an undecodable one is backed up first.
+     * A supported config is decoded as is; an older versioned one is migrated and
+     * persisted with a backup; a legacy, future, or undecodable one is backed up
+     * before defaults replace it. An unreadable file is left alone.
      */
     @Synchronized
     fun loadOrCreateDefault(path: Path = configPath): AppConfig {
@@ -93,31 +85,45 @@ class ConfigurationService(
             logger.error(e) { "configuration: cannot read $path, keeping the current config" }
             return appConfig
         }
-        val loaded = try {
-            json.decodeFromString<AppConfig>(text)
+        val raw = try {
+            json.parseToJsonElement(text) as? JsonObject
         } catch (e: SerializationException) {
-            logger.error(e) { "configuration: cannot decode $path" }
-            logger.error { "configuration: the original was kept at ${brokenCopy(path)}" }
-            return persist(path, defaultConfig)
+            logger.error(e) { "configuration: cannot parse $path" }
+            return replaceWithDefaults(path, "broken")
         }
-        // Rewrite when the file predates a section: serialization fills defaults for
-        // missing keys in memory, but the file itself should show them too. Fields of
-        // a newer version that this one does not declare are kept by [persist].
-        val needsRewrite = runCatching {
-            json.parseToJsonElement(text) !=
-                json.parseToJsonElement(json.encodeToString(AppConfig.serializer(), loaded))
-        }.onFailure { logger.error(it) { "configuration: cannot compare $path with the current schema" } }
-            .getOrDefault(false)
-        unknownFields = runCatching { unknownOf(json.parseToJsonElement(text).jsonObject, loaded) }
-            .onFailure { logger.error(it) { "configuration: cannot read unknown fields of $path" } }
-            .getOrDefault(JsonObject(emptyMap()))
-        return if (needsRewrite) {
-            persist(path, loaded)
-        } else {
-            loaded.also {
-                appConfig = it
-                configState.value = it
+        if (raw == null) {
+            logger.error { "configuration: $path is not a JSON object" }
+            return replaceWithDefaults(path, "broken")
+        }
+        val version = migrator.versionOf(raw)
+        if (version == null) {
+            logger.warn { "configuration: $path has no schema version; backing it up and writing defaults" }
+            return replaceWithDefaults(path, "legacy")
+        }
+        if (version > migrator.currentVersion) {
+            logger.warn {
+                "configuration: $path has schema version $version newer than ${migrator.currentVersion}; " +
+                    "backing it up and writing defaults"
             }
+            return replaceWithDefaults(path, "future")
+        }
+        if (version < migrator.currentVersion) {
+            val migrated = runCatching { migrator.migrate(raw) }
+                .onFailure { logger.error(it) { "configuration: cannot migrate $path from version $version" } }
+                .getOrNull()
+                ?: return replaceWithDefaults(path, "broken")
+            val migratedConfig = decode(path, migrated) ?: return replaceWithDefaults(path, "broken")
+            val backup = backupCopy(path, "backup")
+            logger.info {
+                "configuration: migrated $path from version $version to ${migrator.currentVersion}" +
+                    backup?.let { "; previous file kept at $it" }.orEmpty()
+            }
+            return persist(path, migratedConfig)
+        }
+        val loaded = decode(path, raw) ?: return replaceWithDefaults(path, "broken")
+        return loaded.also {
+            appConfig = it
+            configState.value = it
         }
     }
 
@@ -133,6 +139,21 @@ class ConfigurationService(
      */
     @Synchronized
     fun updateSection(transform: (AppConfig) -> AppConfig): Result<Unit> = adopt(configPath, transform(appConfig))
+
+    private fun decode(path: Path, raw: JsonObject): AppConfig? = try {
+        json.decodeFromJsonElement(AppConfig.serializer(), raw)
+    } catch (e: SerializationException) {
+        logger.error(e) { "configuration: cannot decode $path" }
+        null
+    }
+
+    private fun replaceWithDefaults(path: Path, reason: String): AppConfig {
+        val backup = backupCopy(path, reason)
+        if (backup != null) {
+            logger.warn { "configuration: $path backed up to $backup before writing defaults" }
+        }
+        return persist(path, defaultConfig)
+    }
 
     /**
      * Writes through a sibling temporary file and an atomic move.
@@ -157,17 +178,15 @@ class ConfigurationService(
 
     private fun write(path: Path, appConfig: AppConfig): Result<Unit> {
         val encoded = runCatching {
-            json.encodeToJsonElement(AppConfig.serializer(), appConfig).jsonObject
+            json.encodeToString(AppConfig.serializer(), appConfig)
         }.getOrElse {
             logger.error(it) { "configuration: cannot encode the config" }
             return Result.failure(it)
         }
-        // Unknown top-level fields survive a normalization rewrite and every save.
-        val merged = JsonObject(encoded + unknownFields)
         val temp = path.resolveSibling("${path.fileName}.tmp")
         try {
             path.parent?.let { Files.createDirectories(it) }
-            Files.writeString(temp, json.encodeToString(JsonElement.serializer(), merged))
+            Files.writeString(temp, encoded)
             restrictPermissions(temp)
             Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } catch (e: IOException) {
@@ -179,22 +198,10 @@ class ConfigurationService(
         return Result.success(Unit)
     }
 
-    /**
-     * Top-level keys of [stored] that this version's [loaded] config does not declare.
-     *
-     * Only the top level is compared: an unknown nested key would mean a section this
-     * version knows nothing about, which is out of scope for a plain forward-compatible
-     * file.
-     */
-    private fun unknownOf(stored: JsonObject, loaded: AppConfig): JsonObject {
-        val known = json.encodeToJsonElement(AppConfig.serializer(), loaded).jsonObject
-        return JsonObject(stored.filterKeys { it !in known })
-    }
-
-    /** A copy of an undecodable file next to the original; never overwritten. */
-    private fun brokenCopy(path: Path): Path? = runCatching {
+    /** A copy of the file next to the original; never overwritten. */
+    private fun backupCopy(path: Path, reason: String): Path? = runCatching {
         val stamp = Instant.now().toString().replace(':', '-')
-        val backup = path.resolveSibling("${path.fileName}.broken-$stamp")
+        val backup = path.resolveSibling("${path.fileName}.$reason-$stamp")
         Files.copy(path, backup, StandardCopyOption.COPY_ATTRIBUTES)
         backup
     }.onFailure { logger.error(it) { "configuration: cannot back up $path" } }
