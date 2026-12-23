@@ -1,22 +1,30 @@
 package com.github.korurg.feature.audio.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.audio.domain.AudioSettingsSort
 import com.github.korurg.ui.i18n.localizedText
 
-/** Search field and sort chips of the audio settings list. */
+/** Search field and sort switch above the audio settings list. */
 @Composable
 fun AudioSettingsSearchBar(
     query: String,
@@ -24,33 +32,51 @@ fun AudioSettingsSearchBar(
     onQueryChanged: (String) -> Unit,
     onSortChanged: (AudioSettingsSort) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        CompactTextField(
             value = query,
             onValueChange = onQueryChanged,
-            label = { Text(localizedText("audioSettingsSearch")) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            placeholder = localizedText("audioSettingsSearch"),
+            modifier = Modifier.weight(1f),
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = localizedText("audioSettingsSort"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            AudioSettingsSort.entries.forEach { value ->
-                FilterChip(
-                    selected = sort == value,
-                    onClick = { onSortChanged(value) },
-                    label = { Text(localizedText(sortLabelKey(value))) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
+        SortSwitch(sort = sort, onSortChanged = onSortChanged)
+    }
+}
+
+@Composable
+private fun SortSwitch(sort: AudioSettingsSort, onSortChanged: (AudioSettingsSort) -> Unit) {
+    val shape = RoundedCornerShape(6.dp)
+    Row(
+        modifier = Modifier
+            .height(32.dp)
+            .clip(shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), shape)
+            .selectableGroup(),
+    ) {
+        AudioSettingsSort.entries.forEach { value ->
+            val selected = sort == value
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                    )
+                    .selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = { onSortChanged(value) },
+                    )
+                    .padding(horizontal = 10.dp),
+            ) {
+                Text(
+                    text = localizedText(sortLabelKey(value)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
