@@ -88,16 +88,16 @@ class WatchProgressForeignKeyTest {
             )
             statement.executeUpdate(
                 "INSERT INTO audio_studio (id, canonical_name, created_at, updated_at) " +
-                    "VALUES (20, 'Test Studio', 1, 1)",
+                    "VALUES (200, 'Test Studio', 1, 1)",
             )
             statement.executeUpdate(
                 "INSERT INTO watch_progress (id, torrent_hash, file_path, episode_id, audio_studio_id, " +
                     "position_seconds, duration_seconds, finished, watch_count, first_watched_at, " +
-                    "last_watched_at) VALUES (30, 'abc', 'file.mkv', 10, 20, 120, 600, 0, 1, 1, 2)",
+                    "last_watched_at) VALUES (30, 'abc', 'file.mkv', 10, 200, 120, 600, 0, 1, 1, 2)",
             )
 
             statement.executeUpdate("DELETE FROM episode WHERE id = 10")
-            statement.executeUpdate("DELETE FROM audio_studio WHERE id = 20")
+            statement.executeUpdate("DELETE FROM audio_studio WHERE id = 200")
 
             statement.executeQuery(
                 "SELECT episode_id, audio_studio_id, position_seconds FROM watch_progress WHERE id = 30",
