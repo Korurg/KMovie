@@ -52,9 +52,9 @@ fun TitlePageHost(target: TitleOpenTarget?, monitorSize: MonitorSize? = null, on
         actions = actions,
         adding = state.adding,
     )
-    state.pendingAudio?.let { options ->
+    state.pendingAudio?.let { request ->
         AudioChoiceDialog(
-            options = options,
+            request = request,
             onPick = holder::onAudioPicked,
             onDismiss = { holder.onAudioPicked(null) },
             onRatingChange = holder::onAudioRatingChanged,

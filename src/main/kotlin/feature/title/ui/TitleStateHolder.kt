@@ -50,7 +50,7 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
     internal var latestCatalogUpdate: String? = null
     private var audioReleaseKey: String? = null
     private val audioChoice = AudioChoiceSession { request ->
-        mutableState.update { it.copy(pendingAudio = request?.options) }
+        mutableState.update { it.copy(pendingAudio = request) }
     }
 
     init {
@@ -231,8 +231,8 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
     }
 
     /** Picks an audio option, or dismisses the dialog with `null`. */
-    fun onAudioPicked(option: AudioOption?) {
-        audioChoice.answer(option?.let { AudioChoiceResult(it) })
+    fun onAudioPicked(option: AudioOption?, rememberForSeason: Boolean = false) {
+        audioChoice.answer(option?.let { AudioChoiceResult(it, rememberForSeason) })
     }
 
     /** Updates the rating of an audio option and refreshes the dialog and ranking. */
@@ -245,7 +245,11 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
                 ?: return@launch
             mutableState.update { state ->
                 state.copy(
-                    pendingAudio = if (state.pendingAudio != null) updated else null,
+                    pendingAudio = if (state.pendingAudio != null) {
+                        state.pendingAudio.copy(options = updated)
+                    } else {
+                        null
+                    },
                     rankingRevision = state.rankingRevision + 1,
                 )
             }

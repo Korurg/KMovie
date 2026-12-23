@@ -7,7 +7,7 @@ import com.github.korurg.feature.title.domain.TitleReleaseQuery
 import com.github.korurg.feature.title.domain.TitleReleaseResponse
 import com.github.korurg.feature.title.domain.TitleSort
 import com.github.korurg.feature.title.domain.TitleTorrent
-import com.github.korurg.shared.audio.AudioOption
+import com.github.korurg.shared.audio.AudioChoiceRequest
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.ranking.ReleaseEvaluation
 import com.github.korurg.shared.status.TitleStatus
@@ -77,6 +77,6 @@ data class TitleUiState(
     val notice: MessageKey? = null,
     /** Torrent links that are being added right now; the Watch buttons stay disabled. */
     val adding: Set<String> = emptySet(),
-    /** Dubbing options waiting for the user's pick; `null` when no dialog is open. */
-    val pendingAudio: List<AudioOption>? = null,
+    /** Dubbing request waiting for the user's pick; `null` when no dialog is open. */
+    val pendingAudio: AudioChoiceRequest? = null,
 )

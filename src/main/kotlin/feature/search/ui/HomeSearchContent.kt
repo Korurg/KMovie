@@ -62,7 +62,7 @@ internal fun HomeSearchContent(state: SearchUiState, callbacks: HomeSearchCallba
     }
     state.audioPicker?.let { picker ->
         AudioChoiceDialog(
-            options = picker.options,
+            request = picker.request,
             onPick = callbacks.onAudioOptionPicked,
             onDismiss = callbacks.onAudioPickerDismissed,
             onRatingChange = callbacks.onAudioOptionRated,

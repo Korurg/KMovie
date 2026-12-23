@@ -47,7 +47,9 @@ fun HomeSearchHost(onOpenTitle: (SearchOpenTarget) -> Unit, stateHolder: SearchS
         onOpenResult = { result -> onOpenTitle(result.toOpenTarget()) },
         onWatch = stateHolder::onWatch,
         onNoticeDismissed = stateHolder::onNoticeDismissed,
-        onAudioOptionPicked = { option -> stateHolder.onAudioEvent(SearchAudioEvent.Picked(option)) },
+        onAudioOptionPicked = { option, rememberForSeason ->
+            stateHolder.onAudioEvent(SearchAudioEvent.Picked(option, rememberForSeason))
+        },
         onAudioPickerDismissed = { stateHolder.onAudioEvent(SearchAudioEvent.Dismissed) },
         onAudioOptionRated = { option, rating ->
             stateHolder.onAudioEvent(SearchAudioEvent.Rated(option, rating))
