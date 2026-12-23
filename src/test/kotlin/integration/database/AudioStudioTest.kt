@@ -19,12 +19,14 @@ import org.babyfish.jimmer.sql.dialect.SQLiteDialect
 import org.babyfish.jimmer.sql.kt.newKSqlClient
 import org.babyfish.jimmer.sql.runtime.ConnectionManager
 import java.nio.file.Files
+import java.sql.DriverManager
 import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Dubbing studios against the real changelog: one studio many aliases, one
@@ -40,6 +42,7 @@ class AudioStudioTest {
             jdbcUrl = "jdbc:sqlite:${databasePath.absolutePathString()}"
             maximumPoolSize = 1
             addDataSourceProperty("busy_timeout", "5000")
+            connectionInitSql = "PRAGMA foreign_keys = ON"
         },
     )
 
@@ -54,6 +57,12 @@ class AudioStudioTest {
                 .findCorrectDatabaseImplementation(JdbcConnection(connection))
             Liquibase("db/changelog/db.changelog-master.yaml", ClassLoaderResourceAccessor(), database)
                 .use { it.update(Contexts(), LabelExpression()) }
+        }
+        DriverManager.getConnection("jdbc:sqlite:${databasePath.absolutePathString()}").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeUpdate("DELETE FROM studio_alias")
+                statement.executeUpdate("DELETE FROM audio_studio")
+            }
         }
         val client = newKSqlClient {
             setDialect(SQLiteDialect())
@@ -112,6 +121,44 @@ class AudioStudioTest {
 
         preferences.remember(title.id, yakuza.id)
         assertEquals(yakuza.id, preferences.find(title.id)?.studioId)
+    }
+
+    @Test
+    fun `studios are listed with aliases and edits persist`() {
+        val studio = studios.createStudio("LostFilm", "lostfilm")
+        studios.addAlias(studio.id, "LostFilmHD", "lostfilmhd")
+
+        val listed = studios.allWithAliases().single()
+        assertEquals(studio.id, listed.studio.id)
+        assertEquals(setOf("lostfilm", "lostfilmhd"), listed.aliases.map { it.normalizedKey }.toSet())
+
+        assertEquals("LostFilm.TV", studios.renameStudio(studio.id, "LostFilm.TV")?.canonicalName)
+        studios.addAlias(studio.id, "LostFilm.TV", "lostfilm tv")
+        assertEquals(
+            setOf("lostfilm", "lostfilmhd", "lostfilm tv"),
+            studios.allWithAliases().single().aliases.map { it.normalizedKey }.toSet(),
+        )
+
+        assertTrue(studios.deleteAlias(studio.id, "lostfilmhd"))
+        assertEquals(
+            setOf("lostfilm", "lostfilm tv"),
+            studios.allWithAliases().single().aliases.map { it.normalizedKey }.toSet(),
+        )
+
+        assertTrue(studios.deleteStudio(studio.id))
+        assertNull(studios.findById(studio.id))
+        assertTrue(studios.allAliases().isEmpty())
+    }
+
+    @Test
+    fun `deleting a studio drops its title preference`() {
+        val title = titles.saveReleaseTitle(MediaType.MOVIE, "Sintel", 2010)
+        val studio = studios.createStudio("LostFilm", "lostfilm")
+        preferences.remember(title.id, studio.id)
+
+        assertTrue(studios.deleteStudio(studio.id))
+
+        assertNull(preferences.find(title.id))
     }
 
     @Test

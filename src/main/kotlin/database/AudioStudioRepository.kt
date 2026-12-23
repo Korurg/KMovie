@@ -1,5 +1,6 @@
 package com.github.korurg.database
 
+import com.github.korurg.database.domain.application.AudioStudioAliasesRecord
 import com.github.korurg.database.domain.application.AudioStudioRecord
 import com.github.korurg.database.domain.application.DEFAULT_AUDIO_STUDIO_RATING
 import com.github.korurg.database.domain.application.MAX_AUDIO_STUDIO_RATING
@@ -53,6 +54,17 @@ class AudioStudioRepository(private val sql: KSqlClient) {
         select(table)
     }.execute().map { it.toRecord() }
 
+    /** Every studio with its aliases, for the settings page. */
+    fun allWithAliases(): List<AudioStudioAliasesRecord> {
+        val aliasesByStudio = allAliases().groupBy { it.studioId }
+        return all().map { studio ->
+            AudioStudioAliasesRecord(
+                studio = studio,
+                aliases = aliasesByStudio[studio.id].orEmpty().sortedBy { it.alias.lowercase() },
+            )
+        }
+    }
+
     /** Creates a studio together with its first alias; the caller reuses [findByNormalizedKey] first. */
     fun createStudio(
         canonicalName: String,
@@ -72,21 +84,53 @@ class AudioStudioRepository(private val sql: KSqlClient) {
         return checkNotNull(findById(studio.id))
     }
 
-    /** Adds [alias] to a studio unless that studio already owns its normalized key. */
+    /** Renames the studio; aliases stay on it. */
+    fun renameStudio(studioId: Long, canonicalName: String): AudioStudioRecord? {
+        val existing = findById(studioId) ?: return null
+        sql.save(
+            AudioStudio {
+                id = studioId
+                this.canonicalName = canonicalName
+                rating = existing.rating
+                createdAt = existing.createdAt
+                updatedAt = System.currentTimeMillis()
+            },
+        )
+        return findById(studioId)
+    }
+
+    /** Adds [alias] to a studio, rewriting its spelling when the key already belongs to it. */
     fun addAlias(studioId: Long, alias: String, normalizedKey: String) {
         val existing = sql.createQuery(StudioAlias::class) {
             where(table.studio.id eq studioId)
             where(table.normalizedKey eq normalizedKey)
             select(table)
         }.fetchOneOrNull()
-        if (existing != null) return
+        if (existing != null && existing.alias == alias) return
         sql.save(
             StudioAlias {
+                existing?.let { id = it.id }
                 studio { id = studioId }
                 this.alias = alias
                 this.normalizedKey = normalizedKey
             },
         )
+    }
+
+    /** Removes one alias of a studio; returns whether the row existed. */
+    fun deleteAlias(studioId: Long, normalizedKey: String): Boolean = sql.createDelete(StudioAlias::class) {
+        where(table.studio.id eq studioId)
+        where(table.normalizedKey eq normalizedKey)
+    }.execute() > 0
+
+    /** Removes the studio and its aliases; preferences cascade in the database. */
+    fun deleteStudio(studioId: Long): Boolean = sql.transaction {
+        sql.createDelete(StudioAlias::class) {
+            where(table.studio.id eq studioId)
+        }.execute()
+        sql.createDelete(AudioStudio::class) {
+            where(table.id eq studioId)
+        }.execute() > 0
     }
 
     /** Stores the user's priority for a studio; values outside 1..5 are clamped. */

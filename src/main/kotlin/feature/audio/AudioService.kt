@@ -5,13 +5,32 @@ import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.database.domain.application.AudioStudioRecord
 import com.github.korurg.database.domain.application.DEFAULT_AUDIO_STUDIO_RATING
 import com.github.korurg.shared.audio.AudioOption
+import com.github.korurg.shared.audio.aliasFitsName
 import com.github.korurg.shared.audio.isGenericAudioName
-import com.github.korurg.shared.audio.namesMatch
 import com.github.korurg.shared.audio.normalizeAudioName
 import com.github.korurg.shared.release.SearchResult
 import io.github.oshai.kotlinlogging.KotlinLogging
 
 private val logger = KotlinLogging.logger {}
+
+/** One tracker voice to stand in for an unidentified single probe track. */
+private fun bestJackettOption(
+    voices: List<String>,
+    audioTrackIndex: Int,
+    resolve: (String) -> AudioStudioRecord?,
+): AudioOption? {
+    val candidates = voices.filter { it.isNotBlank() }.map { raw ->
+        val studio = resolve(raw)
+        AudioOption(
+            studioId = studio?.id,
+            displayName = studio?.canonicalName ?: raw.trim(),
+            rating = studio?.rating ?: DEFAULT_AUDIO_STUDIO_RATING,
+            audioTrackIndex = audioTrackIndex,
+            matchedName = raw.trim(),
+        )
+    }
+    return candidates.maxByOrNull { it.rating }
+}
 
 /**
  * Dubbing studios, their aliases and what to prefer.
@@ -47,29 +66,44 @@ class AudioService(
     /** The studio a name resolves to, without creating anything. */
     fun resolve(name: String): AudioStudioRecord? {
         val key = normalizeAudioName(name)
-        if (key.isEmpty()) return null
+        if (key.isEmpty() || isGenericAudioName(name)) return null
         studios.findByNormalizedKey(key)?.let { return it }
-        return studios.allAliases().firstOrNull { namesMatch(it.normalizedKey, key) }
-            ?.let {
-                studios.addAlias(it.studioId, name.trim(), key)
-                logger.debug { "audio: learned alias \"${name.trim()}\" for studio ${it.studioId}" }
-                studios.findById(it.studioId)
-            }
+        val matched = studios.allAliases()
+            .filter { aliasFitsName(it.normalizedKey, key) }
+            .maxByOrNull { it.normalizedKey.length }
+            ?: return null
+        studios.addAlias(matched.studioId, name.trim(), key)
+        logger.debug { "audio: learned alias \"${name.trim()}\" for studio ${matched.studioId}" }
+        return studios.findById(matched.studioId)
     }
 
     /**
      * The choice from one search result, for the picker at the first watch.
      *
-     * Probe tracks come first, because they carry the audio track order VLC
-     * needs; the tracker's voice list only fills the gaps. The same studio under
-     * two spellings collapses to one option.
+     * Probe tracks are the real tracks of the file, so when the probe labels them
+     * only those are offered and the tracker's voice list is ignored. A single probe
+     * track that names no known studio (a generic `Track 1` or `Russian`) still gets
+     * the tracker's best voice when it has one, because the file is that voice's
+     * release. With no probe tracks the tracker's voice list is the only source of
+     * options. The same studio under two spellings collapses to one option.
      */
     fun optionsFor(result: SearchResult): List<AudioOption> {
-        val byKey = LinkedHashMap<String, AudioOption>()
-        result.audioTracks.forEachIndexed { index, track ->
-            val raw = track.title ?: track.language ?: return@forEachIndexed
-            addCandidate(byKey, raw, index)
+        val probeTracks = result.audioTracks.mapIndexedNotNull { index, track ->
+            val raw = track.title?.takeIf { it.isNotBlank() }
+                ?: track.language?.takeIf { it.isNotBlank() }
+            raw?.let { index to it }
         }
+        if (probeTracks.isNotEmpty()) {
+            val byKey = LinkedHashMap<String, AudioOption>()
+            probeTracks.forEach { (index, raw) -> addCandidate(byKey, raw, index) }
+            val options = byKey.values.toList()
+            val single = options.singleOrNull()
+            if (probeTracks.size == 1 && single != null && single.studioId == null) {
+                bestJackettOption(result.audio, probeTracks.single().first, ::resolve)?.let { return listOf(it) }
+            }
+            return options
+        }
+        val byKey = LinkedHashMap<String, AudioOption>()
         result.audio.forEach { raw ->
             if (raw.isNotBlank()) addCandidate(byKey, raw, null)
         }
