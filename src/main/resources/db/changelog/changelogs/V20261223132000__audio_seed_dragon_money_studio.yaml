@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261223132000-audio-seed-dragon-money-studio
+      author: Korurg
+      changes:
+        - sqlFile:
+            path: db/changelog/audio_seed_dragon_money_studio.sql

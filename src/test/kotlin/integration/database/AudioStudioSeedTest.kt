@@ -29,6 +29,7 @@ class AudioStudioSeedTest {
         "Amedia" to 5,
         "Студийная Банда" to 5,
         "Flarrow Films" to 5,
+        "Dragon Money Studio" to 5,
         "LostFilm" to 4,
         "NewStudio" to 4,
         "AniLibria" to 4,
@@ -51,6 +52,12 @@ class AudioStudioSeedTest {
         "Amedia" to listOf("Amedia", "Амедиа", "Amedia TV"),
         "Студийная Банда" to listOf("Студийная Банда", "Studio Band"),
         "Flarrow Films" to listOf("Flarrow Films", "Flarrow", "FlarrowFilms", "Фларроу Фильмс"),
+        "Dragon Money Studio" to listOf(
+            "Dragon Money Studio",
+            "Dragon Money",
+            "DragonMoney",
+            "Дубляж от Dragon Money Studio",
+        ),
         "LostFilm" to listOf("LostFilm", "LostFilm.TV", "LostFilm HD", "LostFilmHD", "LostFilm MVO"),
         "NewStudio" to listOf("NewStudio", "New Studio", "NewStudio.TV"),
         "AniLibria" to listOf("AniLibria", "AniLibria.TV"),
@@ -172,6 +179,48 @@ class AudioStudioSeedTest {
                 rows.next()
                 assertEquals(0, rows.getInt(1))
             }
+        }
+    }
+
+    @Test
+    fun `dragon money alias learned by another studio moves to its own studio`() {
+        migrate()
+
+        withStatement { statement ->
+            statement.executeUpdate("DELETE FROM audio_studio WHERE canonical_name = 'Dragon Money Studio'")
+            val dublageshId = statement.executeQuery(
+                "SELECT id FROM audio_studio WHERE canonical_name = 'Дубляж'",
+            ).use { rows ->
+                rows.next()
+                rows.getLong(1)
+            }
+            statement.executeUpdate(
+                "INSERT INTO studio_alias (studio_id, alias, normalized_key) " +
+                    "VALUES ($dublageshId, 'Дубляж от Dragon Money Studio', 'дубляж от dragon money studio')",
+            )
+
+            val script = requireNotNull(
+                javaClass.classLoader.getResourceAsStream("db/changelog/audio_seed_dragon_money_studio.sql"),
+            ).bufferedReader().use { it.readText() }
+            script.split(";").map { it.trim() }.filter { it.isNotEmpty() }.forEach { sql ->
+                statement.executeUpdate(sql)
+            }
+
+            val (studioId, rating) = statement.executeQuery(
+                "SELECT id, rating FROM audio_studio WHERE canonical_name = 'Dragon Money Studio'",
+            ).use { rows ->
+                rows.next()
+                rows.getLong(1) to rows.getInt(2)
+            }
+            assertEquals(5, rating)
+
+            val owners = statement.executeQuery(
+                "SELECT studio_id FROM studio_alias " +
+                    "WHERE normalized_key = 'дубляж от dragon money studio'",
+            ).use { rows ->
+                buildList { while (rows.next()) add(rows.getLong(1)) }
+            }
+            assertEquals(listOf(studioId), owners)
         }
     }
 
