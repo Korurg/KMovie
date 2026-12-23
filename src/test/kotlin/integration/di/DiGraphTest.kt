@@ -1,6 +1,7 @@
 package com.github.korurg.integration.di
 
 import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.configuration.model.AppProfile
 import com.github.korurg.di.collectionWiringModule
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.coroutineModule
@@ -70,6 +71,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * The Koin graph must resolve as a whole.
@@ -89,14 +91,17 @@ class DiGraphTest {
         directory.toFile().deleteRecursively()
     }
 
-    private fun applicationModules(configPath: Path = directory.resolve("config.json")): List<Module> = listOf(
+    private fun applicationModules(
+        configPath: Path = directory.resolve("config.json"),
+        profile: AppProfile = AppProfile.MAIN,
+    ): List<Module> = listOf(
         loggingModule(),
         databaseModule(
             databasePath = {
                 directory.resolve(ConfigurationService.DATABASE_FILE_NAME)
             },
         ),
-        configurationModule(configurationPath = configPath),
+        configurationModule(profile = profile, configurationPath = configPath),
         coroutineModule(),
         httpClientModule(),
         posterStoreModule(),
@@ -172,6 +177,18 @@ class DiGraphTest {
             Language.RU,
             koin.get<ConfigurationService>().appConfig.generalConfig.language,
         )
+    }
+
+    @Test
+    fun `the dev profile writes its config with the dev data root`() {
+        val configPath = directory.resolve("dev").resolve("config.json")
+        startKoin {
+            modules(applicationModules(configPath = configPath, profile = AppProfile.DEV))
+        }
+        val configuration = KoinPlatform.getKoin().get<ConfigurationService>()
+
+        assertTrue(Files.exists(configPath))
+        assertEquals(AppProfile.DEV.dataRoot, configuration.appConfig.paths.root)
     }
 
     @Test
