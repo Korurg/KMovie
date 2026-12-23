@@ -16,9 +16,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The changelog runs more than once over the same database. This matters because
- * `id` is part of a changeset's identity, so renaming files must not break a
- * database that already has the old rows.
+ * The changelog runs more than once over the same database. The baseline is the only
+ * migration, so a clean database gets the whole schema from that one changeset.
  */
 class LiquibaseIdempotencyTest {
 
@@ -49,15 +48,15 @@ class LiquibaseIdempotencyTest {
         }
 
     @Test
-    fun `every changeset is named yyyy-mm-dd-description`() {
+    fun `the baseline is the only changeset and uses the versioned name`() {
         update()
 
         val ids = appliedIds()
-        val pattern = Regex("""\d{4}-\d{2}-\d{2}-[a-z0-9-]+""")
+        val pattern = Regex("""\d{14}-[a-z0-9-]+""")
 
-        assertEquals(42, ids.size, "expected forty-two changesets, got $ids")
+        assertEquals(1, ids.size, "expected one baseline changeset, got $ids")
         ids.forEach { id ->
-            assertTrue(pattern.matches(id), "changeset id does not follow yyyy-mm-dd-description: $id")
+            assertTrue(pattern.matches(id), "changeset id does not follow the versioned name: $id")
         }
     }
 
@@ -72,16 +71,18 @@ class LiquibaseIdempotencyTest {
     }
 
     @Test
-    fun `one changeset per file`() {
+    fun `one changeset per yaml migration with a versioned file name`() {
         val changelogDir = File(
             requireNotNull(javaClass.classLoader.getResource("db/changelog/changelogs")) { "changelogs dir" }.toURI(),
         )
         val files = changelogDir.listFiles { file -> file.extension == "yaml" }.orEmpty()
+        val namePattern = Regex("""V\d{14}__[a-z0-9_]+\.yaml""")
 
         assertTrue(files.isNotEmpty())
         files.forEach { file ->
-            val occurrences = file.readText().split("changeSet:").size - 1
-            assertEquals(1, occurrences, "${file.name} holds $occurrences changesets")
+            assertTrue(namePattern.matches(file.name), "unexpected migration file name: ${file.name}")
+            val changesets = file.readText().split("changeSet:").size - 1
+            assertEquals(1, changesets, "${file.name} holds $changesets changesets")
         }
     }
 }

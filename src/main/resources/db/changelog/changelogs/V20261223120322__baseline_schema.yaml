@@ -1,0 +1,1452 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261223120322-baseline-schema
+      author: Korurg
+      changes:
+        - createTable:
+            tableName: jackett_release
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: release_key
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tracker
+                  type: TEXT
+              - column:
+                  name: category
+                  type: TEXT
+              - column:
+                  name: size_bytes
+                  type: BIGINT
+              - column:
+                  name: quality
+                  type: TEXT
+              - column:
+                  name: seeders
+                  type: INTEGER
+              - column:
+                  name: peers
+                  type: INTEGER
+              - column:
+                  name: published_at
+                  type: TEXT
+              - column:
+                  name: release_link
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: jackett_release
+            indexName: ux_jackett_release_key
+            unique: true
+            columns:
+              - column:
+                  name: release_key
+        - createTable:
+            tableName: torrserver_torrent
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: hash
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: category
+                  type: TEXT
+              - column:
+                  name: size_bytes
+                  type: BIGINT
+              - column:
+                  name: poster
+                  type: TEXT
+              - column:
+                  name: added_at
+                  type: BIGINT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: torrserver_torrent
+            indexName: ux_torrserver_torrent_hash
+            unique: true
+            columns:
+              - column:
+                  name: hash
+        - createTable:
+            tableName: release_torrent
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: jackett_release_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_release_torrent_jackett
+                    references: jackett_release(id)
+                    deleteCascade: true
+              - column:
+                  name: torrserver_torrent_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_release_torrent_torrserver
+                    references: torrserver_torrent(id)
+                    deleteCascade: true
+        - createIndex:
+            tableName: release_torrent
+            indexName: ux_release_torrent_pair
+            unique: true
+            columns:
+              - column:
+                  name: jackett_release_id
+              - column:
+                  name: torrserver_torrent_id
+        - createTable:
+            tableName: tmdb_title
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: media_type
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: original_language
+                  type: TEXT
+              - column:
+                  name: poster_path
+                  type: TEXT
+              - column:
+                  name: backdrop_path
+                  type: TEXT
+              - column:
+                  name: release_date
+                  type: TEXT
+              - column:
+                  name: first_air_date
+                  type: TEXT
+              - column:
+                  name: last_air_date
+                  type: TEXT
+              - column:
+                  name: status
+                  type: TEXT
+              - column:
+                  name: runtime_minutes
+                  type: INTEGER
+              - column:
+                  name: episode_run_time_minutes
+                  type: INTEGER
+              - column:
+                  name: number_of_seasons
+                  type: INTEGER
+              - column:
+                  name: number_of_episodes
+                  type: INTEGER
+              - column:
+                  name: homepage
+                  type: TEXT
+              - column:
+                  name: imdb_id
+                  type: TEXT
+              - column:
+                  name: tvdb_id
+                  type: BIGINT
+              - column:
+                  name: budget
+                  type: BIGINT
+              - column:
+                  name: revenue
+                  type: BIGINT
+              - column:
+                  name: vote_average
+                  type: DOUBLE
+              - column:
+                  name: vote_count
+                  type: INTEGER
+              - column:
+                  name: popularity
+                  type: DOUBLE
+              - column:
+                  name: adult
+                  type: BOOLEAN
+              - column:
+                  name: details_fetched_at
+                  type: BIGINT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_title
+            indexName: ux_tmdb_title_key
+            unique: true
+            columns:
+              - column:
+                  name: media_type
+              - column:
+                  name: tmdb_id
+        - createTable:
+            tableName: tmdb_title_translation
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_translation_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: language
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: title
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: original_title
+                  type: TEXT
+              - column:
+                  name: overview
+                  type: TEXT
+              - column:
+                  name: tagline
+                  type: TEXT
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_title_translation
+            indexName: ux_tmdb_title_translation_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: language
+        - createTable:
+            tableName: tmdb_genre
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_genre_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: media
+                  type: TEXT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_genre
+            indexName: ux_tmdb_genre_catalog_key
+            unique: true
+            columns:
+              - column:
+                  name: media
+              - column:
+                  name: tmdb_genre_id
+        - createTable:
+            tableName: tmdb_genre_translation
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: genre_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_genre_translation_genre
+                    references: tmdb_genre(id)
+                    deleteCascade: true
+              - column:
+                  name: language
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_genre_translation
+            indexName: ux_tmdb_genre_translation_key
+            unique: true
+            columns:
+              - column:
+                  name: genre_id
+              - column:
+                  name: language
+        - createTable:
+            tableName: tmdb_title_genre
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_genre_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: genre_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_genre_genre
+                    references: tmdb_genre(id)
+                    deleteCascade: true
+        - createIndex:
+            tableName: tmdb_title_genre
+            indexName: ux_tmdb_title_genre_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: genre_id
+        - createIndex:
+            tableName: tmdb_title_genre
+            indexName: ix_tmdb_title_genre_genre
+            columns:
+              - column:
+                  name: genre_id
+        - createTable:
+            tableName: tmdb_season
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_season_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: tmdb_season_id
+                  type: BIGINT
+              - column:
+                  name: season_number
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: episode_count
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: air_date
+                  type: TEXT
+              - column:
+                  name: poster_path
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_season
+            indexName: ux_tmdb_season_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: season_number
+        - createTable:
+            tableName: tmdb_season_translation
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: season_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_season_translation_season
+                    references: tmdb_season(id)
+                    deleteCascade: true
+              - column:
+                  name: language
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: overview
+                  type: TEXT
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_season_translation
+            indexName: ux_tmdb_season_translation_key
+            unique: true
+            columns:
+              - column:
+                  name: season_id
+              - column:
+                  name: language
+        - createTable:
+            tableName: tmdb_episode
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: season_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_episode_season
+                    references: tmdb_season(id)
+                    deleteCascade: true
+              - column:
+                  name: tmdb_episode_id
+                  type: BIGINT
+              - column:
+                  name: episode_number
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: air_date
+                  type: TEXT
+              - column:
+                  name: runtime_minutes
+                  type: INTEGER
+              - column:
+                  name: still_path
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_episode
+            indexName: ux_tmdb_episode_key
+            unique: true
+            columns:
+              - column:
+                  name: season_id
+              - column:
+                  name: episode_number
+        - createTable:
+            tableName: tmdb_episode_translation
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: episode_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_episode_translation_episode
+                    references: tmdb_episode(id)
+                    deleteCascade: true
+              - column:
+                  name: language
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+              - column:
+                  name: overview
+                  type: TEXT
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_episode_translation
+            indexName: ux_tmdb_episode_translation_key
+            unique: true
+            columns:
+              - column:
+                  name: episode_id
+              - column:
+                  name: language
+        - createTable:
+            tableName: tmdb_person
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_person_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: profile_path
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_person
+            indexName: ux_tmdb_person_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_person_id
+        - createTable:
+            tableName: tmdb_title_cast
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_cast_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: person_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_cast_person
+                    references: tmdb_person(id)
+                    deleteCascade: true
+              - column:
+                  name: character
+                  type: TEXT
+              - column:
+                  name: cast_order
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_title_cast
+            indexName: ux_tmdb_title_cast_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: person_id
+              - column:
+                  name: cast_order
+        - createIndex:
+            tableName: tmdb_title_cast
+            indexName: ix_tmdb_title_cast_person
+            columns:
+              - column:
+                  name: person_id
+        - createTable:
+            tableName: tmdb_title_crew
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_crew_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: person_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_crew_person
+                    references: tmdb_person(id)
+                    deleteCascade: true
+              - column:
+                  name: job
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: department
+                  type: TEXT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_title_crew
+            indexName: ux_tmdb_title_crew_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: person_id
+              - column:
+                  name: job
+              - column:
+                  name: department
+        - createIndex:
+            tableName: tmdb_title_crew
+            indexName: ix_tmdb_title_crew_person
+            columns:
+              - column:
+                  name: person_id
+        - createTable:
+            tableName: tmdb_country
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: iso_code
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_country
+            indexName: ux_tmdb_country_key
+            unique: true
+            columns:
+              - column:
+                  name: iso_code
+        - createTable:
+            tableName: tmdb_title_country
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_country_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: country_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_country_country
+                    references: tmdb_country(id)
+                    deleteCascade: true
+              - column:
+                  name: position
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_title_country
+            indexName: ux_tmdb_title_country_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: country_id
+        - createIndex:
+            tableName: tmdb_title_country
+            indexName: ix_tmdb_title_country_country
+            columns:
+              - column:
+                  name: country_id
+        - createTable:
+            tableName: tmdb_company
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_company_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: logo_path
+                  type: TEXT
+              - column:
+                  name: origin_country
+                  type: TEXT
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_company
+            indexName: ux_tmdb_company_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_company_id
+        - createTable:
+            tableName: tmdb_title_company
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_company_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: company_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_company_company
+                    references: tmdb_company(id)
+                    deleteCascade: true
+              - column:
+                  name: position
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_title_company
+            indexName: ux_tmdb_title_company_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: company_id
+        - createIndex:
+            tableName: tmdb_title_company
+            indexName: ix_tmdb_title_company_company
+            columns:
+              - column:
+                  name: company_id
+        - createTable:
+            tableName: tmdb_spoken_language
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: iso_code
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_spoken_language
+            indexName: ux_tmdb_spoken_language_key
+            unique: true
+            columns:
+              - column:
+                  name: iso_code
+        - createTable:
+            tableName: tmdb_title_spoken_language
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_spoken_language_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: language_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_title_spoken_language_language
+                    references: tmdb_spoken_language(id)
+                    deleteCascade: true
+              - column:
+                  name: position
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_title_spoken_language
+            indexName: ux_tmdb_title_spoken_language_key
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+              - column:
+                  name: language_id
+        - createIndex:
+            tableName: tmdb_title_spoken_language
+            indexName: ix_tmdb_title_spoken_language_language
+            columns:
+              - column:
+                  name: language_id
+        - createTable:
+            tableName: tmdb_popular
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_tmdb_popular_title
+                    references: tmdb_title(id)
+                    deleteCascade: true
+              - column:
+                  name: media
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: language
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: position
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: fetched_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: tmdb_popular
+            indexName: ux_tmdb_popular_key
+            unique: true
+            columns:
+              - column:
+                  name: media
+              - column:
+                  name: language
+              - column:
+                  name: tmdb_title_id
+        - createIndex:
+            tableName: tmdb_popular
+            indexName: ix_tmdb_popular_order
+            columns:
+              - column:
+                  name: media
+              - column:
+                  name: language
+              - column:
+                  name: position
+        - createTable:
+            tableName: title
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: media_type
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: origin
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name_key
+                  type: TEXT
+              - column:
+                  name: tmdb_title_id
+                  type: INTEGER
+                  constraints:
+                    foreignKeyName: fk_title_tmdb_title
+                    references: tmdb_title(id)
+              - column:
+                  name: fallback_name
+                  type: TEXT
+              - column:
+                  name: release_year
+                  type: INTEGER
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: title
+            indexName: ix_title_name_key
+            columns:
+              - column:
+                  name: media_type
+              - column:
+                  name: name_key
+        - createIndex:
+            tableName: title
+            indexName: ux_title_tmdb_title_id
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_title_id
+        - createTable:
+            tableName: title_status
+            columns:
+              - column:
+                  name: title_id
+                  type: INTEGER
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+                    foreignKeyName: fk_title_status_title
+                    references: title(id)
+                    deleteCascade: true
+              - column:
+                  name: status
+                  type: TEXT
+              - column:
+                  name: favorite
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createTable:
+            tableName: title_release
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_title_release_title
+                    references: title(id)
+                    deleteCascade: true
+              - column:
+                  name: jackett_release_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_title_release_jackett
+                    references: jackett_release(id)
+                    deleteCascade: true
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: title_release
+            indexName: ux_title_release_key
+            unique: true
+            columns:
+              - column:
+                  name: title_id
+              - column:
+                  name: jackett_release_id
+        - createIndex:
+            tableName: title_release
+            indexName: ix_title_release_jackett
+            columns:
+              - column:
+                  name: jackett_release_id
+        # Liquibase's createTable cannot express ON DELETE SET NULL, so the two
+        # tables with nullable links use raw CREATE TABLE statements.
+        - sql:
+            sql: |
+              CREATE TABLE episode (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                  title_id INTEGER NOT NULL,
+                  season_number INTEGER NOT NULL,
+                  episode_number INTEGER,
+                  episode_end_number INTEGER,
+                  tmdb_episode_id INTEGER,
+                  created_at BIGINT NOT NULL,
+                  updated_at BIGINT NOT NULL,
+                  CONSTRAINT fk_episode_title FOREIGN KEY (title_id)
+                      REFERENCES title (id) ON DELETE CASCADE,
+                  CONSTRAINT fk_episode_tmdb_episode FOREIGN KEY (tmdb_episode_id)
+                      REFERENCES tmdb_episode (id) ON DELETE SET NULL
+              )
+        - createIndex:
+            tableName: episode
+            indexName: ix_episode_title
+            columns:
+              - column:
+                  name: title_id
+              - column:
+                  name: season_number
+        - createIndex:
+            tableName: episode
+            indexName: ux_episode_tmdb_episode_id
+            unique: true
+            columns:
+              - column:
+                  name: tmdb_episode_id
+        - createTable:
+            tableName: episode_file
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: episode_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_episode_file_episode
+                    references: episode(id)
+                    deleteCascade: true
+              - column:
+                  name: torrent_hash
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_path
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: file_index
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: resolver_version
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: episode_file
+            indexName: ux_episode_file_key
+            unique: true
+            columns:
+              - column:
+                  name: torrent_hash
+              - column:
+                  name: file_path
+        - createIndex:
+            tableName: episode_file
+            indexName: ix_episode_file_episode
+            columns:
+              - column:
+                  name: episode_id
+        - createTable:
+            tableName: audio_studio
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: canonical_name
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rating
+                  type: INTEGER
+                  defaultValueNumeric: 3
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: audio_studio
+            indexName: ux_audio_studio_name
+            unique: true
+            columns:
+              - column:
+                  name: canonical_name
+        - createIndex:
+            tableName: audio_studio
+            indexName: ix_audio_studio_rating
+            columns:
+              - column:
+                  name: rating
+        - createTable:
+            tableName: studio_alias
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: studio_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_studio_alias_studio
+                    references: audio_studio(id)
+                    deleteCascade: true
+              - column:
+                  name: alias
+                  type: TEXT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: normalized_key
+                  type: TEXT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: studio_alias
+            indexName: ux_studio_alias_key
+            unique: true
+            columns:
+              - column:
+                  name: studio_id
+              - column:
+                  name: normalized_key
+        - createIndex:
+            tableName: studio_alias
+            indexName: ix_studio_alias_key
+            columns:
+              - column:
+                  name: normalized_key
+        - createTable:
+            tableName: title_audio_preference
+            columns:
+              - column:
+                  name: id
+                  type: INTEGER
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: title_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_title_audio_preference_title
+                    references: title(id)
+                    deleteCascade: true
+              - column:
+                  name: studio_id
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_title_audio_preference_studio
+                    references: audio_studio(id)
+                    deleteCascade: true
+              - column:
+                  name: updated_at
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: title_audio_preference
+            indexName: ux_title_audio_preference_title
+            unique: true
+            columns:
+              - column:
+                  name: title_id
+        - createIndex:
+            tableName: title_audio_preference
+            indexName: ix_title_audio_preference_studio
+            columns:
+              - column:
+                  name: studio_id
+        - sql:
+            sql: |
+              CREATE TABLE watch_progress (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                  torrent_hash TEXT NOT NULL,
+                  file_path TEXT NOT NULL,
+                  file_index INTEGER NOT NULL DEFAULT 0,
+                  episode_id INTEGER,
+                  audio_studio_id INTEGER,
+                  audio_track_index INTEGER,
+                  position_seconds INTEGER NOT NULL DEFAULT 0,
+                  duration_seconds INTEGER NOT NULL DEFAULT 0,
+                  finished BOOLEAN NOT NULL DEFAULT 0,
+                  watch_count INTEGER NOT NULL DEFAULT 0,
+                  first_watched_at BIGINT NOT NULL,
+                  last_watched_at BIGINT NOT NULL,
+                  CONSTRAINT fk_watch_progress_episode FOREIGN KEY (episode_id)
+                      REFERENCES episode (id) ON DELETE SET NULL,
+                  CONSTRAINT fk_watch_progress_audio_studio FOREIGN KEY (audio_studio_id)
+                      REFERENCES audio_studio (id) ON DELETE SET NULL
+              )
+        - createIndex:
+            tableName: watch_progress
+            indexName: ux_watch_progress_file
+            unique: true
+            columns:
+              - column:
+                  name: torrent_hash
+              - column:
+                  name: file_path
+        - createIndex:
+            tableName: watch_progress
+            indexName: ix_watch_progress_last
+            columns:
+              - column:
+                  name: last_watched_at
+        - createIndex:
+            tableName: watch_progress
+            indexName: ix_watch_progress_episode
+            columns:
+              - column:
+                  name: episode_id
+        - createIndex:
+            tableName: watch_progress
+            indexName: ix_watch_progress_audio_studio
+            columns:
+              - column:
+                  name: audio_studio_id

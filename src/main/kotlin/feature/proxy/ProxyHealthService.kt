@@ -152,7 +152,7 @@ class ProxyHealthService(
     }
 
     /** Only remote connections take part in proxy checks; Docker ones are local and lazy. */
-    private fun jackettUrls(): List<String> = configuration.appConfig.jackettConfig.normalized().ordered
+    private fun jackettUrls(): List<String> = configuration.appConfig.jackettConfig.ordered
         .filterIsInstance<RemoteJackettInstance>()
         .map { it.url }
         .filter { it.isNotBlank() }
