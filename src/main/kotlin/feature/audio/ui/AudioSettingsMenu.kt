@@ -1,7 +1,12 @@
 package com.github.korurg.feature.audio.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.audio.domain.AudioSettingsSort
 import com.github.korurg.feature.audio.ui.components.AudioSettingsSearchBar
@@ -43,36 +49,7 @@ fun AudioSettingsMenu() {
     ) {
         SettingsErrorMessage(pageMessage)
         SettingsSection(title = localizedText("audioSettingsList")) {
-            AudioSettingsSearchBar(
-                query = state.query,
-                sort = state.sort,
-                onQueryChanged = actions::onQueryChanged,
-                onSortChanged = actions::onSortChanged,
-            )
-            SettingsDivider()
-            AudioStudioAddRow(onStudioAdded = actions::onStudioAdded)
-            SettingsDivider()
-            if (state.studios.isEmpty()) {
-                Text(
-                    text = localizedText("audioSettingsNoStudios"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-            }
-            Column {
-                state.studios.forEachIndexed { index, studio ->
-                    if (index > 0) SettingsDivider()
-                    key(studio.id) {
-                        AudioStudioAccordion(
-                            studio = studio,
-                            messageKey = if (state.messageStudioId == studio.id) state.messageKey else null,
-                            actions = actions,
-                            onDeleteRequested = { deleting = studio },
-                        )
-                    }
-                }
-            }
+            AudioStudioList(state, actions, onDeleteRequested = { deleting = it })
         }
     }
     deleting?.let { studio ->
@@ -84,6 +61,56 @@ fun AudioSettingsMenu() {
             },
             onDismiss = { deleting = null },
         )
+    }
+}
+
+@Composable
+private fun AudioStudioList(
+    state: AudioSettingsUiState,
+    actions: AudioSettingsActions,
+    onDeleteRequested: (AudioStudioSettingsItem) -> Unit,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f), shape)
+            .padding(12.dp),
+    ) {
+        AudioSettingsSearchBar(
+            query = state.query,
+            sort = state.sort,
+            onQueryChanged = actions::onQueryChanged,
+            onSortChanged = actions::onSortChanged,
+        )
+        SettingsDivider()
+        if (state.studios.isEmpty()) {
+            Text(
+                text = localizedText("audioSettingsNoStudios"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+        Column {
+            state.studios.forEachIndexed { index, studio ->
+                if (index > 0) SettingsDivider()
+                key(studio.id) {
+                    AudioStudioAccordion(
+                        studio = studio,
+                        messageKey = if (state.messageStudioId == studio.id) state.messageKey else null,
+                        actions = actions,
+                        onDeleteRequested = { onDeleteRequested(studio) },
+                    )
+                }
+            }
+        }
+        SettingsDivider()
+        Box {
+            AudioStudioAddRow(onStudioAdded = actions::onStudioAdded)
+        }
     }
 }
 
