@@ -3,6 +3,8 @@ package com.github.korurg.feature.audio
 import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.database.domain.application.AudioStudioAliasesRecord
 import com.github.korurg.database.domain.application.AudioStudioRecord
+import com.github.korurg.feature.audio.domain.AudioAliasDetails
+import com.github.korurg.feature.audio.domain.AudioStudioDetails
 import com.github.korurg.shared.audio.isGenericAudioName
 import com.github.korurg.shared.audio.normalizeAudioName
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -23,7 +25,7 @@ class AudioStudioSettingsService(private val studios: AudioStudioRepository) {
         /** Studio with its aliases after the edit. */
         data class Updated(
             /** Studio and every spelling it now has. */
-            val studio: AudioStudioAliasesRecord,
+            val studio: AudioStudioDetails,
         ) : Outcome
 
         /** Studio was removed with its aliases and preferences. */
@@ -49,7 +51,7 @@ class AudioStudioSettingsService(private val studios: AudioStudioRepository) {
     }
 
     /** Every studio with its aliases, most wanted first. */
-    fun studioSettings(): List<AudioStudioAliasesRecord> = studios.allWithAliases()
+    fun studioSettings(): List<AudioStudioDetails> = studios.allWithAliases().map { it.toDetails() }
 
     /** Creates a studio by hand. */
     fun createStudio(name: String): Outcome {
@@ -110,10 +112,27 @@ class AudioStudioSettingsService(private val studios: AudioStudioRepository) {
     /** Stores the global priority of a studio, 1 (last resort) to 5 (most wanted). */
     fun setRating(studioId: Long, rating: Int): AudioStudioRecord? = studios.setRating(studioId, rating)
 
-    private fun requireStudio(studioId: Long): AudioStudioAliasesRecord = AudioStudioAliasesRecord(
-        studio = checkNotNull(studios.findById(studioId)),
-        aliases = studios.allAliases()
+    private fun requireStudio(studioId: Long): AudioStudioDetails {
+        val studio = checkNotNull(studios.findById(studioId))
+        val aliases = studios.allAliases()
             .filter { it.studioId == studioId }
-            .sortedBy { it.alias.lowercase() },
-    )
+            .sortedBy { it.alias.lowercase() }
+        return AudioStudioAliasesRecord(studio, aliases).toDetails()
+    }
+
+    private fun AudioStudioAliasesRecord.toDetails(): AudioStudioDetails {
+        val canonicalKey = normalizeAudioName(studio.canonicalName)
+        return AudioStudioDetails(
+            id = studio.id,
+            name = studio.canonicalName,
+            rating = studio.rating,
+            aliases = aliases.map { alias ->
+                AudioAliasDetails(
+                    alias = alias.alias,
+                    normalizedKey = alias.normalizedKey,
+                    removable = alias.normalizedKey != canonicalKey,
+                )
+            },
+        )
+    }
 }

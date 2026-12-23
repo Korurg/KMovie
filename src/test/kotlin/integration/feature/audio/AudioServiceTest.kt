@@ -158,7 +158,7 @@ class AudioServiceTest {
     @Test
     fun `manual studio edits validate names and aliases`() {
         val created = assertIs<Outcome.Updated>(settings.createStudio("Yakuza"))
-        val yakuzaId = created.studio.studio.id
+        val yakuzaId = created.studio.id
         assertEquals(listOf("yakuza"), created.studio.aliases.map { it.normalizedKey })
 
         assertEquals(Outcome.NameTaken, settings.createStudio("  YAKUZA! "))
@@ -166,7 +166,7 @@ class AudioServiceTest {
         assertEquals(Outcome.InvalidName, settings.addAlias(yakuzaId, "Audio"))
 
         val other = assertIs<Outcome.Updated>(settings.createStudio("LostFilm"))
-        val lostfilmId = other.studio.studio.id
+        val lostfilmId = other.studio.id
 
         val withAlias = assertIs<Outcome.Updated>(settings.addAlias(yakuzaId, "Yakuza HD"))
         assertTrue(withAlias.studio.aliases.any { it.normalizedKey == "yakuza hd" })
@@ -180,7 +180,7 @@ class AudioServiceTest {
 
         assertEquals(Outcome.NameTaken, settings.renameStudio(lostfilmId, "Yakuza"))
         val renamed = assertIs<Outcome.Updated>(settings.renameStudio(yakuzaId, "Yakuza Reloaded"))
-        assertEquals("Yakuza Reloaded", renamed.studio.studio.canonicalName)
+        assertEquals("Yakuza Reloaded", renamed.studio.name)
         assertEquals(
             setOf("yakuza", "yakuza reloaded"),
             renamed.studio.aliases.map { it.normalizedKey }.toSet(),
