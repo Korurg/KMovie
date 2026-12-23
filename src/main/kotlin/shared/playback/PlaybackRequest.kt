@@ -9,7 +9,10 @@ import com.github.korurg.shared.torrent.TorrentFile
  * preference is read from and written through it. [audioStudioId] and
  * [audioTrackIndex] are the picker's explicit choice and win over the
  * remembered per-file and per-title ones; the index counts audio streams only,
- * 0-based, the same number VLC accepts as `--audio-track`.
+ * 0-based, the same number VLC accepts as `--audio-track`. [seasonNumber] is the
+ * season the started file belongs to, when known, so the season preference is
+ * consulted and saved; [rememberForSeason] asks playback to remember the chosen
+ * studio for that season.
  * [restartFromBeginning] is set when a watched episode is clicked again: the stored
  * end position must not be resumed in that case.
  */
@@ -25,5 +28,7 @@ data class PlaybackRequest(
     val titleId: Long? = null,
     val audioStudioId: Long? = null,
     val audioTrackIndex: Int? = null,
+    val seasonNumber: Int? = null,
+    val rememberForSeason: Boolean = false,
     val restartFromBeginning: Boolean = false,
 )

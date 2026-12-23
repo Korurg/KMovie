@@ -1,6 +1,7 @@
 package com.github.korurg.di
 
 import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.feature.audio.AudioStudioSettingsService
 import com.github.korurg.feature.recommendation.domain.AudioRatingPort
 import com.github.korurg.feature.recommendation.domain.SpeedMeasurePort
 import com.github.korurg.feature.speedtest.SpeedTestService
@@ -12,8 +13,9 @@ import org.koin.dsl.module
 fun recommendationWiringModule() = module {
     single<AudioRatingPort> {
         val audio = get<AudioService>()
+        val studioSettings = get<AudioStudioSettingsService>()
         object : AudioRatingPort {
-            override fun studios(): List<StudioPriority> = audio.studios().map { studio ->
+            override fun studios(): List<StudioPriority> = studioSettings.studios().map { studio ->
                 StudioPriority(studio.id, studio.canonicalName, studio.rating)
             }
 

@@ -2,8 +2,10 @@ package com.github.korurg.integration.feature.recommendation
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.database.AudioStudioRepository
+import com.github.korurg.database.SeasonAudioPreferenceRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.feature.audio.AudioStudioSettingsService
 import com.github.korurg.shared.serialization.AppJson
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -35,6 +37,7 @@ open class RecommendationDatabaseFixture {
     )
 
     protected val audioService: AudioService
+    protected val audioSettingsService: AudioStudioSettingsService
     protected val configurationService: ConfigurationService
 
     init {
@@ -48,10 +51,13 @@ open class RecommendationDatabaseFixture {
             setDialect(SQLiteDialect())
             setConnectionManager(ConnectionManager.simpleConnectionManager(dataSource))
         }
+        val studios = AudioStudioRepository(client)
         audioService = AudioService(
-            AudioStudioRepository(client),
+            studios,
             TitleAudioPreferenceRepository(client),
+            SeasonAudioPreferenceRepository(client),
         )
+        audioSettingsService = AudioStudioSettingsService(studios)
         configurationService = ConfigurationService(
             AppJson.file,
             directory.resolve("config.json"),

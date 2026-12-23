@@ -4,6 +4,7 @@ import com.github.korurg.feature.search.domain.SearchAudioEvent
 import com.github.korurg.feature.search.domain.SearchWatchOutcome
 import com.github.korurg.feature.search.ui.SearchStateHolder
 import com.github.korurg.feature.search.ui.mapper.toMessageKey
+import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.release.SearchResult
@@ -14,7 +15,7 @@ internal fun SearchStateHolder.watchResult(result: SearchResult) {
     if (result.torrentLink == null) return
     currentAudioResult = result
     scope.launch {
-        val outcome = service.watch(result) { options -> audioChoice.await(options) }
+        val outcome = service.watch(result) { request -> audioChoice.await(request) }
         val message = when (outcome) {
             SearchWatchOutcome.Watching -> MessageKey.WATCHING
             is SearchWatchOutcome.Failed -> outcome.reason.toMessageKey()
@@ -25,7 +26,7 @@ internal fun SearchStateHolder.watchResult(result: SearchResult) {
 
 internal fun SearchStateHolder.handleAudioEvent(event: SearchAudioEvent) {
     when (event) {
-        is SearchAudioEvent.Picked -> audioChoice.answer(event.option)
+        is SearchAudioEvent.Picked -> audioChoice.answer(AudioChoiceResult(event.option))
         SearchAudioEvent.Dismissed -> audioChoice.cancel()
         is SearchAudioEvent.Rated -> rateAudio(event.option, event.rating)
     }

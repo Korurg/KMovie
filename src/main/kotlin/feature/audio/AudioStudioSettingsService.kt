@@ -53,6 +53,9 @@ class AudioStudioSettingsService(private val studios: AudioStudioRepository) {
     /** Every studio with its aliases, most wanted first. */
     fun studioSettings(): List<AudioStudioDetails> = studios.allWithAliases().map { it.toDetails() }
 
+    /** Every known studio, most wanted first. */
+    fun studios(): List<AudioStudioRecord> = studios.all()
+
     /** Creates a studio by hand. */
     fun createStudio(name: String): Outcome {
         val trimmed = name.trim()

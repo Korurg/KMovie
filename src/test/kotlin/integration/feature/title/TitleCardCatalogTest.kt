@@ -38,6 +38,8 @@ import com.github.korurg.feature.tmdb.domain.TmdbSpokenLanguage
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.client.TorrServerClient
+import com.github.korurg.shared.audio.AudioChoiceRequest
+import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.error.TmdbUnreachableException
@@ -197,7 +199,8 @@ class TitleCardCatalogTest {
                 result: SearchResult,
                 titleId: Long?,
                 continued: EpisodeRef?,
-                pickAudio: suspend (List<AudioOption>) -> AudioOption?,
+                pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+                seasonNumber: Int?,
             ): TitleWatchOutcome = error("Watch is not used")
         },
         audio = object : TitleAudioPort {

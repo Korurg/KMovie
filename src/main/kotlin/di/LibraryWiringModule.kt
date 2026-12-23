@@ -34,7 +34,13 @@ fun libraryWiringModule() = module {
 
             override suspend fun preferredStudioForTitle(titleId: Long): Long? = audio.preferredForTitle(titleId)?.id
 
+            override suspend fun preferredStudioForSeason(titleId: Long, seasonNumber: Int): Long? =
+                audio.preferredForSeason(titleId, seasonNumber)?.id
+
             override suspend fun ensureStudio(name: String): Long? = audio.ensureStudio(name)?.id
+
+            override suspend fun rememberSeasonChoice(titleId: Long, seasonNumber: Int, studioId: Long) =
+                audio.rememberSeasonChoice(titleId, seasonNumber, studioId)
         }
     }
     single<LibraryPlaybackPort> {

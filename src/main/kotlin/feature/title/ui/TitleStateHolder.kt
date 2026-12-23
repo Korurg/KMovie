@@ -11,6 +11,8 @@ import com.github.korurg.feature.title.session.reloadBlocks
 import com.github.korurg.feature.title.session.startCatalogUpdates
 import com.github.korurg.feature.title.session.startSearch
 import com.github.korurg.feature.title.ui.mapper.toMessageKey
+import com.github.korurg.shared.audio.AudioChoiceRequest
+import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioChoiceSession
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.coroutines.runCatchingCancellable
@@ -47,8 +49,8 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
     internal var catalogKey: String? = null
     internal var latestCatalogUpdate: String? = null
     private var audioReleaseKey: String? = null
-    private val audioChoice = AudioChoiceSession { options ->
-        mutableState.update { it.copy(pendingAudio = options) }
+    private val audioChoice = AudioChoiceSession { request ->
+        mutableState.update { it.copy(pendingAudio = request?.options) }
     }
 
     init {
@@ -138,15 +140,18 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
         val generation = loadGeneration
         audioReleaseKey = release.key
         scope.launch {
-            val pickAudio: suspend (List<AudioOption>) -> AudioOption? = { options ->
-                audioChoice.await(options)
+            val continued = snapshot.episodes.upNext?.ref ?: snapshot.episodes.continueWatching?.ref
+            val seasonNumber = snapshot.selectedSeason ?: continued?.season
+            val pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult? = { request ->
+                audioChoice.await(request)
             }
             val outcome = runCatchingCancellable {
                 screen.watch(
                     releaseKey = release.key,
                     titleId = snapshot.storedTitleId,
-                    continued = snapshot.episodes.upNext?.ref ?: snapshot.episodes.continueWatching?.ref,
+                    continued = continued,
                     pickAudio = pickAudio,
+                    seasonNumber = seasonNumber,
                 )
             }.onFailure { logger.error(it) { "title: cannot watch the release" } }
                 .getOrNull()
@@ -227,7 +232,7 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
 
     /** Picks an audio option, or dismisses the dialog with `null`. */
     fun onAudioPicked(option: AudioOption?) {
-        audioChoice.answer(option)
+        audioChoice.answer(option?.let { AudioChoiceResult(it) })
     }
 
     /** Updates the rating of an audio option and refreshes the dialog and ranking. */

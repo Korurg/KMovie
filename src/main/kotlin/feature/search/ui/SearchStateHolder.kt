@@ -45,8 +45,10 @@ class SearchStateHolder(internal val service: SearchScreenService, internal val 
     internal val searchGeneration = AtomicLong(0)
     internal val suggestionGeneration = AtomicLong(0)
     internal var currentAudioResult: SearchResult? = null
-    internal val audioChoice = AudioChoiceSession { options ->
-        mutableState.update { it.copy(audioPicker = options?.let(::SearchAudioPickerUiState)) }
+    internal val audioChoice = AudioChoiceSession { request ->
+        mutableState.update { state ->
+            state.copy(audioPicker = request?.let { choice -> SearchAudioPickerUiState(choice.options) })
+        }
     }
 
     /** Starts the screen-scoped pipelines; repeated calls while active are ignored. */

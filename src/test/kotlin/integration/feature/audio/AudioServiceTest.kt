@@ -1,6 +1,7 @@
 package com.github.korurg.integration.feature.audio
 
 import com.github.korurg.database.AudioStudioRepository
+import com.github.korurg.database.SeasonAudioPreferenceRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.database.TitleRepository
 import com.github.korurg.feature.audio.AudioService
@@ -74,7 +75,11 @@ class AudioServiceTest {
         }
         studios = AudioStudioRepository(client)
         titles = TitleRepository(client)
-        service = AudioService(studios, TitleAudioPreferenceRepository(client))
+        service = AudioService(
+            studios,
+            TitleAudioPreferenceRepository(client),
+            SeasonAudioPreferenceRepository(client),
+        )
         settings = AudioStudioSettingsService(studios)
     }
 
@@ -109,7 +114,7 @@ class AudioServiceTest {
 
         assertEquals(2, options.size)
         assertEquals(true, options.all { it.studioId == null })
-        assertEquals(emptyList(), service.studios())
+        assertEquals(emptyList(), settings.studios())
     }
 
     @Test
@@ -152,7 +157,7 @@ class AudioServiceTest {
         val short = assertNotNull(service.ensureStudio("LostFilm"))
 
         assertNotEquals(mvo.id, short.id)
-        assertEquals(2, service.studios().size)
+        assertEquals(2, settings.studios().size)
     }
 
     @Test
@@ -220,8 +225,8 @@ class AudioServiceTest {
     fun `a single generic track takes the best-rated tracker voice`() {
         val lostfilm = assertNotNull(service.ensureStudio("LostFilm"))
         val yakuza = assertNotNull(service.ensureStudio("Yakuza"))
-        service.setRating(lostfilm.id, 5)
-        service.setRating(yakuza.id, 1)
+        settings.setRating(lostfilm.id, 5)
+        settings.setRating(yakuza.id, 1)
 
         val options = service.optionsFor(
             result(
@@ -286,7 +291,7 @@ class AudioServiceTest {
     fun `a generic stream title remembers nothing`() {
         assertNull(service.rememberStreamTitle("Русский"))
         assertNull(service.findStudioForTitle("Audio"))
-        assertEquals(emptyList(), service.studios())
+        assertEquals(emptyList(), settings.studios())
     }
 
     @Test
@@ -300,14 +305,31 @@ class AudioServiceTest {
     }
 
     @Test
+    fun `a season keeps its own preferred studio`() {
+        val title = titles.saveReleaseTitle(MediaType.TV, "Sintel Series", 2020)
+        val lostfilm = assertNotNull(service.ensureStudio("LostFilm"))
+        val yakuza = assertNotNull(service.ensureStudio("Yakuza"))
+
+        assertNull(service.preferredForSeason(title.id, 1))
+
+        service.rememberSeasonChoice(title.id, 1, lostfilm.id)
+        service.rememberSeasonChoice(title.id, 2, yakuza.id)
+        assertEquals(lostfilm.id, service.preferredForSeason(title.id, 1)?.id)
+        assertEquals(yakuza.id, service.preferredForSeason(title.id, 2)?.id)
+
+        service.rememberSeasonChoice(title.id, 1, yakuza.id)
+        assertEquals(yakuza.id, service.preferredForSeason(title.id, 1)?.id)
+    }
+
+    @Test
     fun `rating travels with the studio and orders the list`() {
         val lostfilm = assertNotNull(service.ensureStudio("LostFilm"))
         val yakuza = assertNotNull(service.ensureStudio("Yakuza"))
 
-        service.setRating(lostfilm.id, 1)
-        service.setRating(yakuza.id, 5)
+        settings.setRating(lostfilm.id, 1)
+        settings.setRating(yakuza.id, 5)
 
-        val ordered = service.studios()
+        val ordered = settings.studios()
         assertEquals(yakuza.id, ordered.first().id)
         assertEquals(lostfilm.id, ordered.last().id)
     }

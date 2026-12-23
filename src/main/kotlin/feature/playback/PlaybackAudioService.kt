@@ -33,7 +33,7 @@ class PlaybackAudioService(
     ): PreferredAudio = when {
         request.audioStudioId != null -> PreferredAudio(request.audioStudioId, request.audioTrackIndex)
         resumed?.audioStudioId != null -> PreferredAudio(resumed.audioStudioId, resumed.audioTrackIndex)
-        titleId != null -> PreferredAudio(loadPreferredStudio(titleId), null)
+        titleId != null -> PreferredAudio(loadPreferredStudio(titleId, request.seasonNumber), null)
         else -> PreferredAudio(null, null)
     }
 
@@ -58,6 +58,8 @@ class PlaybackAudioService(
                             filePath = target.request.filePath,
                             fileIndex = target.file.id,
                             titleId = target.titleId,
+                            seasonNumber = target.request.seasonNumber,
+                            rememberForSeason = target.request.rememberForSeason,
                             stream = match,
                             audioStreams = streams,
                         ),
@@ -78,11 +80,19 @@ class PlaybackAudioService(
             val audioIndex = choice.audioStreams.indexOf(choice.stream).takeIf { it >= 0 }
             progress.saveAudioChoice(choice.hash, choice.filePath, choice.fileIndex, studioId, audioIndex)
             choice.titleId?.let { hooks.audio.rememberTitleChoice(it, studioId) }
+            if (choice.rememberForSeason && choice.titleId != null && choice.seasonNumber != null) {
+                hooks.audio.rememberSeasonChoice(choice.titleId, choice.seasonNumber, studioId)
+            }
         }.onFailure { logger.error(it) { "database: cannot save chosen dubbing" } }
     }
 
-    private suspend fun loadPreferredStudio(titleId: Long): Long? = withContext(ioDispatcher) {
-        runCatchingCancellable { hooks.audio.preferredStudioForTitle(titleId) }
+    private suspend fun loadPreferredStudio(titleId: Long, seasonNumber: Int?): Long? = withContext(ioDispatcher) {
+        val seasonStudio = seasonNumber?.let { season ->
+            runCatchingCancellable { hooks.audio.preferredStudioForSeason(titleId, season) }
+                .onFailure { logger.error(it) { "database: cannot read dubbing preference" } }
+                .getOrNull()
+        }
+        seasonStudio ?: runCatchingCancellable { hooks.audio.preferredStudioForTitle(titleId) }
             .onFailure { logger.error(it) { "database: cannot read dubbing preference" } }
             .getOrNull()
     }

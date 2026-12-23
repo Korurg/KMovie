@@ -1,6 +1,7 @@
 package com.github.korurg.feature.title.domain
 
-import com.github.korurg.shared.audio.AudioOption
+import com.github.korurg.shared.audio.AudioChoiceRequest
+import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.release.SearchResult
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ interface TitleWatchPort {
         result: SearchResult,
         titleId: Long?,
         continued: EpisodeRef?,
-        pickAudio: suspend (List<AudioOption>) -> AudioOption?,
+        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+        seasonNumber: Int?,
     ): TitleWatchOutcome
 }

@@ -12,6 +12,9 @@ interface AudioSelectionPort {
     /** Studio id of the title-wide preference, or `null` when none was chosen. */
     suspend fun preferredStudioForTitle(titleId: Long): Long?
 
+    /** Studio id preferred for one season of a series, or `null` when none was chosen. */
+    suspend fun preferredStudioForSeason(titleId: Long, seasonNumber: Int): Long?
+
     /** Studio id a bare stream name resolves to, without learning it. */
     suspend fun studioForStreamTitle(title: String?): Long?
 
@@ -24,6 +27,9 @@ interface AudioSelectionPort {
 
     /** Stores the title-wide choice for the title the session plays. */
     suspend fun rememberTitleChoice(titleId: Long, studioId: Long)
+
+    /** Stores the season-wide choice for the series the session plays. */
+    suspend fun rememberSeasonChoice(titleId: Long, seasonNumber: Int, studioId: Long)
 }
 
 /** Convenience for the player: the stream's own [VlcAudioStream.title]. */

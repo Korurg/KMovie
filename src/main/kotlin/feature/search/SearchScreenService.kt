@@ -11,6 +11,8 @@ import com.github.korurg.feature.search.mapper.toJackettSort
 import com.github.korurg.feature.search.mapper.toReleaseSort
 import com.github.korurg.feature.search.mapper.toSearchResponse
 import com.github.korurg.feature.search.mapper.toSearchSuggestion
+import com.github.korurg.shared.audio.AudioChoiceRequest
+import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.ranking.RecommendationProfile
@@ -131,7 +133,7 @@ class SearchScreenService(
     /** Runs the watch pipeline for [result]. */
     suspend fun watch(
         result: SearchResult,
-        pickAudio: suspend (List<AudioOption>) -> AudioOption?,
+        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
     ): SearchWatchOutcome = runCatchingCancellable { ports.watchPort.watch(result, pickAudio) }
         .onFailure { logger.error(it) { "library: watch failed unexpectedly" } }
         .getOrElse { SearchWatchOutcome.Failed(SearchWatchFailure.UNEXPECTED) }

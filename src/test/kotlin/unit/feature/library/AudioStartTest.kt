@@ -21,10 +21,11 @@ class AudioStartTest {
     )
 
     @Test
-    fun `the file's remembered choice wins over the title-wide one`() {
+    fun `the file's remembered choice wins over the season and title-wide ones`() {
         val decision = AudioStart.decide(
             rememberedStudioId = 11,
             rememberedTrackIndex = 2,
+            seasonStudioId = 33,
             titleStudioId = 22,
             options = listOf(option("LostFilm")),
         )
@@ -33,10 +34,24 @@ class AudioStartTest {
     }
 
     @Test
-    fun `a title-wide choice applies when the file remembers nothing`() {
+    fun `a season choice wins over the title-wide one`() {
         val decision = AudioStart.decide(
             rememberedStudioId = null,
             rememberedTrackIndex = null,
+            seasonStudioId = 33,
+            titleStudioId = 22,
+            options = listOf(option("LostFilm")),
+        )
+
+        assertEquals(AudioStart.SeasonWide(33), decision)
+    }
+
+    @Test
+    fun `a title-wide choice applies when the file and season remember nothing`() {
+        val decision = AudioStart.decide(
+            rememberedStudioId = null,
+            rememberedTrackIndex = null,
+            seasonStudioId = null,
             titleStudioId = 22,
             options = listOf(option("LostFilm")),
         )
@@ -47,7 +62,7 @@ class AudioStartTest {
     @Test
     fun `with neither choice the options go to the picker`() {
         val options = listOf(option("A"), option("B"))
-        val decision = AudioStart.decide(null, null, null, options)
+        val decision = AudioStart.decide(null, null, null, null, options)
 
         assertIs<AudioStart.Options>(decision)
         assertEquals(options, decision.options)
@@ -55,7 +70,7 @@ class AudioStartTest {
 
     @Test
     fun `a remembered studio without a track still starts at the remembered studio`() {
-        val decision = AudioStart.decide(11, null, null, emptyList())
+        val decision = AudioStart.decide(11, null, null, null, emptyList())
 
         assertEquals(AudioStart.Remembered(11, null), decision)
     }

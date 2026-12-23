@@ -32,6 +32,8 @@ import com.github.korurg.feature.title.mapper.toTmdbSeasons
 import com.github.korurg.feature.tmdb.TmdbCatalogService
 import com.github.korurg.feature.tmdb.domain.TmdbCatalogUpdate
 import com.github.korurg.feature.torrserver.TorrServerService
+import com.github.korurg.shared.audio.AudioChoiceRequest
+import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.episode.EpisodeRef
@@ -207,10 +209,11 @@ class TitleScreenScenarioService internal constructor(
         releaseKey: String,
         titleId: Long?,
         continued: EpisodeRef?,
-        pickAudio: suspend (List<AudioOption>) -> AudioOption?,
+        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+        seasonNumber: Int? = null,
     ): TitleWatchOutcome {
         val result = resultsByKey[releaseKey] ?: return TitleWatchOutcome.Failed(TitleWatchFailure.UNEXPECTED)
-        return runCatchingCancellable { watchPort.watch(result, titleId, continued, pickAudio) }
+        return runCatchingCancellable { watchPort.watch(result, titleId, continued, pickAudio, seasonNumber) }
             .onFailure { logger.error(it) { "library: watch failed unexpectedly" } }
             .getOrDefault(TitleWatchOutcome.Failed(TitleWatchFailure.UNEXPECTED))
     }
@@ -257,6 +260,7 @@ class TitleScreenScenarioService internal constructor(
                 fileIndex = file.id,
                 fallbackFile = file,
                 titleId = titleId,
+                seasonNumber = episode.ref.season,
                 restartFromBeginning = episode.progress?.watchedToEnd == true,
             ),
         )
@@ -271,6 +275,7 @@ class TitleScreenScenarioService internal constructor(
                 fileIndex = resumeFileIndex,
                 fallbackFile = TorrentFile(resumeFileIndex, file.filePath),
                 titleId = titleId,
+                seasonNumber = file.season,
             ),
         )
     }
