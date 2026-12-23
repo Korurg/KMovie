@@ -17,6 +17,7 @@ import com.github.korurg.feature.collection.ui.CollectionPage
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.feature.home.domain.HomePopularTitle
 import com.github.korurg.feature.home.ui.HomePage
+import com.github.korurg.feature.playback.domain.PlaybackAudioPromptEvent
 import com.github.korurg.feature.search.domain.SearchOpenTarget
 import com.github.korurg.feature.search.ui.HomeSearchHost
 import com.github.korurg.feature.taste.ui.TasteSurveyHost
@@ -27,6 +28,7 @@ import com.github.korurg.shared.format.formatSize
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.window.MonitorSize
 import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.widgets.AudioChoiceDialog
 import com.github.korurg.ui.widgets.UpdateNotification
 import com.github.korurg.ui.widgets.UpdateNotificationModel
 
@@ -69,6 +71,18 @@ fun ShellContent(state: ShellUiState, monitorSize: MonitorSize?, actions: ShellA
             text = { Text(localizedText(notice.key)) },
             confirmButton = {
                 TextButton(onClick = actions.onNoticeDismissed) { Text(localizedText("close")) }
+            },
+        )
+    }
+    state.pendingAudio?.let { request ->
+        AudioChoiceDialog(
+            request = request,
+            onPick = { option, rememberForSeason ->
+                actions.onAudioPromptEvent(PlaybackAudioPromptEvent.Picked(option, rememberForSeason))
+            },
+            onDismiss = { actions.onAudioPromptEvent(PlaybackAudioPromptEvent.Dismissed) },
+            onRatingChange = { option, rating ->
+                actions.onAudioPromptEvent(PlaybackAudioPromptEvent.Rated(option, rating))
             },
         )
     }

@@ -38,6 +38,7 @@ fun MainWindow(onCloseRequest: () -> Unit) {
             onUpdateRetryRequested = stateHolder::onUpdateRetryRequested,
             onUpdateNoticeDismissed = stateHolder::onUpdateNoticeDismissed,
             onUpdateNoticeHoverChanged = stateHolder::onUpdateNoticeHoverChanged,
+            onAudioPromptEvent = stateHolder::onAudioPromptEvent,
         )
     }
 
