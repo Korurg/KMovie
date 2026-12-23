@@ -1,20 +1,29 @@
 package com.github.korurg.ui.widgets
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -26,6 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -65,7 +76,11 @@ fun AudioChoiceDialog(
         onDismissRequest = onDismiss,
         title = { Text(localizedText("chooseAudio")) },
         text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 AudioChoiceHint()
                 AudioChoiceOptions(
                     options = ordered,
@@ -96,7 +111,7 @@ fun AudioChoiceDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(localizedText("cancel")) }
         },
-        modifier = modifier,
+        modifier = modifier.widthIn(min = 480.dp, max = 560.dp),
     )
 }
 
@@ -157,19 +172,23 @@ private fun AudioOptionRow(
     onSelect: () -> Unit,
     onRatingChange: (Int) -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .hoverable(interaction)
+            .background(
+                color = if (hovered) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                shape = RoundedCornerShape(6.dp),
+            )
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
-            .padding(vertical = 2.dp),
+            .padding(vertical = 6.dp),
     ) {
         RadioButton(selected = selected, onClick = null)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(option.displayName, style = MaterialTheme.typography.titleSmall)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(option.displayName, style = MaterialTheme.typography.bodyLarge)
             AudioRatingStars(option, onRatingChange)
         }
     }
@@ -177,16 +196,23 @@ private fun AudioOptionRow(
 
 @Composable
 private fun AudioRatingStars(option: AudioOption, onRatingChange: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.offset(x = (-12).dp),
+    ) {
         for (star in 1..AUDIO_RATING_MAX) {
             val description = localizedText(
                 "audioChoiceSetRating",
                 "rating" to star,
                 "name" to option.displayName,
             )
-            IconButton(
-                onClick = { onRatingChange(star) },
-                modifier = Modifier.semantics { contentDescription = description },
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = { onRatingChange(star) })
+                    .semantics { contentDescription = description },
             ) {
                 Text(
                     text = if (star <= option.rating) "★" else "☆",
