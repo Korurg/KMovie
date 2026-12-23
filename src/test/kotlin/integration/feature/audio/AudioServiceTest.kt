@@ -305,6 +305,20 @@ class AudioServiceTest {
     }
 
     @Test
+    fun `a stream name maps to one picker option`() {
+        val lostfilm = assertNotNull(service.ensureStudio("LostFilm"))
+
+        val option = assertNotNull(service.optionForName("LostFilm", 1))
+
+        assertEquals(lostfilm.id, option.studioId)
+        assertEquals("LostFilm", option.displayName)
+        assertEquals(lostfilm.rating, option.rating)
+        assertEquals(1, option.audioTrackIndex)
+        assertNull(service.optionForName(null, 1))
+        assertNull(service.optionForName("  ", 1))
+    }
+
+    @Test
     fun `a season keeps its own preferred studio`() {
         val title = titles.saveReleaseTitle(MediaType.TV, "Sintel Series", 2020)
         val lostfilm = assertNotNull(service.ensureStudio("LostFilm"))

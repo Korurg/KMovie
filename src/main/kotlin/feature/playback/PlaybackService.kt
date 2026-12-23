@@ -1,9 +1,10 @@
 package com.github.korurg.feature.playback
 
 import com.github.korurg.database.WatchProgressRepository
-import com.github.korurg.feature.playback.client.AudioApplyTarget
+import com.github.korurg.feature.playback.client.AudioStartupTarget
 import com.github.korurg.feature.playback.client.PlaybackHooks
 import com.github.korurg.feature.playback.client.PlaybackSession
+import com.github.korurg.feature.playback.domain.PlaybackAudioPromptEvent
 import com.github.korurg.feature.playback.domain.PlaybackChoice
 import com.github.korurg.feature.playback.domain.PlaybackEvent
 import com.github.korurg.feature.playback.domain.PlaybackSessionOptions
@@ -12,6 +13,7 @@ import com.github.korurg.feature.playback.domain.VlcAudioStream
 import com.github.korurg.feature.playback.domain.VlcLaunch
 import com.github.korurg.feature.playback.domain.startPosition
 import com.github.korurg.feature.torrserver.TorrServerService
+import com.github.korurg.shared.audio.AudioChoiceRequest
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.playback.PlaybackRequest
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -67,8 +69,11 @@ class PlaybackService(
 
     private var tracking: Job? = null
 
-    /** One-shot application of a preferred studio that had no track index at launch. */
-    private var audioApply: Job? = null
+    /** One-shot settlement of the dubbing once VLC reports its real audio tracks. */
+    private var audioStartup: Job? = null
+
+    /** Post-start dubbing dialog waiting for the user, if any. */
+    val pendingAudio: StateFlow<AudioChoiceRequest?> get() = audio.pendingAudio
 
     /**
      * The running player. An atomic reference, not a coroutine-local value: [terminate]
@@ -80,7 +85,7 @@ class PlaybackService(
     private var terminated = false
 
     private val files = PlaybackFileService(torrServer, progress, hooks, ioDispatcher, ::publishEvent)
-    private val audio = PlaybackAudioService(progress, hooks, ioDispatcher)
+    private val audio = PlaybackAudioService(progress, hooks, ioDispatcher, scope)
 
     /** Takes the last user-visible outcome, if any. */
     fun consumeEvent(): PlaybackEvent? {
@@ -91,6 +96,15 @@ class PlaybackService(
 
     private fun publishEvent(event: PlaybackEvent) {
         _events.value = event
+    }
+
+    /** Handles a user action in the post-start dubbing dialog. */
+    fun onAudioPromptEvent(event: PlaybackAudioPromptEvent) {
+        when (event) {
+            is PlaybackAudioPromptEvent.Picked -> audio.onPendingPicked(event.option, event.rememberForSeason)
+            is PlaybackAudioPromptEvent.Rated -> audio.onPendingRatingChanged(event.option, event.rating)
+            PlaybackAudioPromptEvent.Dismissed -> audio.onPendingDismissed()
+        }
     }
 
     /**
@@ -108,6 +122,9 @@ class PlaybackService(
         val previous = tracking
         tracking = scope.launch {
             previous?.cancelAndJoin()
+            audioStartup?.cancelAndJoin()
+            audioStartup = null
+            audio.cancelPending()
             stopCurrent()
             if (terminated) return@launch
             runSession(request, executable)
@@ -118,8 +135,9 @@ class PlaybackService(
     fun terminate() {
         terminated = true
         tracking?.cancel()
-        audioApply?.cancel()
-        audioApply = null
+        audioStartup?.cancel()
+        audioStartup = null
+        audio.cancelPending()
         tracking = null
         val running = session.getAndSet(null)
         if (running != null) {
@@ -131,8 +149,9 @@ class PlaybackService(
     suspend fun terminateAndSave() {
         terminated = true
         tracking?.cancel()
-        audioApply?.cancel()
-        audioApply = null
+        audioStartup?.cancel()
+        audioStartup = null
+        audio.cancelPending()
         tracking = null
         val running = session.getAndSet(null)
         if (running != null) {
@@ -170,6 +189,7 @@ class PlaybackService(
         )
         logger.info { "vlc: starting ${launch.safeCommand().joinToString(" ")}" }
         val process = startProcess(launch, executable) ?: return
+        audio.beginStartup()
         val initial = Playhead(position = startSeconds, duration = resumed?.durationSeconds ?: 0, finished = false)
         val finishNotified = AtomicBoolean(false)
         val running = PlaybackSession(
@@ -184,14 +204,13 @@ class PlaybackService(
         )
         session.set(running)
         _active.value = request
-        val audioTarget = preferred.studioId
-            ?.takeIf { preferred.trackIndex == null }
-            ?.let { studioId -> AudioApplyTarget(running, launch, request, file, titleId, studioId) }
-        val ownAudioJob = audioTarget?.let { startAudioApply(it) }
+        val audioTarget = AudioStartupTarget(running, launch, request, file, titleId, preferred)
+        val ownAudioJob = scope.launch { audio.handleStartup(audioTarget) }.also { audioStartup = it }
         try {
             running.track(scope)
         } finally {
-            ownAudioJob?.cancel()
+            ownAudioJob.cancel()
+            audio.cancelPending()
             session.compareAndSet(running, null)
             running.stop()
             _active.compareAndSet(request, null)
@@ -230,11 +249,6 @@ class PlaybackService(
         if (playhead.finished && titleId != null && finishNotified.compareAndSet(false, true)) {
             hooks.status.onFinished(titleId)
         }
-    }
-
-    private fun startAudioApply(target: AudioApplyTarget): Job {
-        audioApply?.cancel()
-        return scope.launch { audio.applyPreferredAudio(target) }.also { audioApply = it }
     }
 
     private fun startProcess(launch: VlcLaunch, executable: String): Process? = try {
