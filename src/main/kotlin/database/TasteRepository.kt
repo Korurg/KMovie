@@ -24,6 +24,7 @@ import com.github.korurg.database.entity.application.shownAt
 import com.github.korurg.database.entity.application.slot
 import com.github.korurg.database.entity.application.statement
 import com.github.korurg.database.entity.application.title
+import com.github.korurg.database.entity.application.titleId
 import com.github.korurg.database.entity.application.tmdbTitle
 import com.github.korurg.database.entity.application.updatedAt
 import com.github.korurg.database.entity.tmdb.TmdbGenre
@@ -53,6 +54,33 @@ private const val MAX_RATING = 10
 
 /** Read side of the taste survey: card state, candidates, statements and preferences. */
 class TasteRepository(private val sql: KSqlClient) {
+
+    /** Card title data by title id, even when the title is not an eligible candidate. */
+    fun candidate(titleId: Long, language: Language): TasteCandidateRecord? = logged("candidate") {
+        val title = sql.createQuery(Title::class) {
+            where(table.id eq titleId)
+            select(
+                table.fetchBy {
+                    allScalarFields()
+                    tmdbTitle { allScalarFields() }
+                },
+            )
+        }.fetchOneOrNull() ?: return@logged null
+        val status = sql.createQuery(TitleStatusEntity::class) {
+            where(table.titleId eq titleId)
+            select(table)
+        }.fetchOneOrNull()?.status
+        val tmdbTitle = title.tmdbTitle
+        val name = titleNames(sql, listOf(title), language)[title.id]
+            ?: title.fallbackName
+            ?: title.nameKey.orEmpty()
+        title.toCandidateRecord(
+            name = name,
+            status = status,
+            posterPath = tmdbTitle?.posterPath,
+            genres = tmdbTitle?.id?.let { tmdbGenres(sql, listOf(title))[it] }.orEmpty(),
+        )
+    }
 
     /** Review row of [titleId], or `null` when the title has never been shown. */
     fun reviewByTitle(titleId: Long): TasteReviewRecord? = logged("reviewByTitle") {
@@ -253,17 +281,7 @@ class TasteRepository(private val sql: KSqlClient) {
                 },
             )
         }.execute()
-        val tmdbIds = titles.mapNotNull { it.tmdbTitle?.id }.distinct()
-        val translations = if (tmdbIds.isEmpty()) {
-            emptyMap()
-        } else {
-            sql.createQuery(TmdbTitleTranslation::class) {
-                where(table.tmdbTitleRef.tmdbId valueIn tmdbIds)
-                where(table.tmdbLanguage valueIn listOf(language, Language.FALLBACK).distinct())
-                select(table)
-            }.execute().groupBy({ it.tmdbTitle.id }, { it.language to it.title })
-                .mapValues { (_, rows) -> pickTranslation(rows.toMap(), language) }
-        }
+        val translations = titleNames(sql, titles, language)
         val genres = tmdbGenres(sql, titles)
         titles.map { title ->
             val tmdbTitle = title.tmdbTitle
@@ -330,6 +348,22 @@ private fun statementTexts(sql: KSqlClient, statementIds: Collection<Long>, lang
     }.execute()
     return rows.groupBy({ it.statement.id }, { it.language to it.text })
         .mapValues { (_, translations) -> pickTranslation(translations.toMap(), language).orEmpty() }
+}
+
+private fun titleNames(sql: KSqlClient, titles: List<Title>, language: Language): Map<Long, String> {
+    val tmdbIds = titles.mapNotNull { it.tmdbTitle?.id }.distinct()
+    if (tmdbIds.isEmpty()) return emptyMap()
+    val translations = sql.createQuery(TmdbTitleTranslation::class) {
+        where(table.tmdbTitleRef.tmdbId valueIn tmdbIds)
+        where(table.tmdbLanguage valueIn listOf(language, Language.FALLBACK).distinct())
+        select(table)
+    }.execute().groupBy({ it.tmdbTitle.id }, { it.language to it.title })
+        .mapValues { (_, rows) -> pickTranslation(rows.toMap(), language) }
+    return titles.mapNotNull { title ->
+        val tmdbId = title.tmdbTitle?.id ?: return@mapNotNull null
+        val name = translations[tmdbId] ?: return@mapNotNull null
+        title.id to name
+    }.toMap()
 }
 
 private fun tmdbGenres(sql: KSqlClient, titles: List<Title>): Map<Long, Set<Int>> {
