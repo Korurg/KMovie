@@ -14,8 +14,8 @@ import kotlin.test.assertTrue
 
 /**
  * The TMDB section of `config.json`: it must appear with defaults on a fresh install,
- * be added to an older file, and the "configured" flag must require both a switched-on
- * integration and a key.
+ * fall back to defaults when absent, and the "configured" flag must require both a
+ * switched-on integration and a key.
  */
 class TmdbConfigTest {
 
@@ -40,12 +40,15 @@ class TmdbConfigTest {
     }
 
     @Test
-    fun `an older config gains the tmdb section`() {
-        Files.writeString(path, """{"jackettConfig":{"connections":[]}}""")
+    fun `a current config without the tmdb section uses its defaults`() {
+        Files.writeString(path, """{"version":1,"jackettConfig":{"connections":[]}}""")
 
         val service = ConfigurationService(json, path)
 
-        assertTrue(path.readText().contains("tmdbConfig"), "tmdbConfig must be written back")
+        assertEquals(
+            TmdbConfig.DEFAULT_POSTER_CACHE_LIMIT_BYTES,
+            service.appConfig.tmdbConfig.posterCacheLimitBytes,
+        )
         assertFalse(service.appConfig.tmdbConfig.configured)
     }
 

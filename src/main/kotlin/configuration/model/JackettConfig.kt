@@ -1,6 +1,5 @@
 package com.github.korurg.configuration.model
 
-import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,17 +10,16 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class JackettConfig(
     /** Ordered Jackett connections, highest priority first. */
-    @EncodeDefault(EncodeDefault.Mode.NEVER)
-    val connections: List<JackettConnection>? = null,
+    val connections: List<JackettConnection> = listOf(defaultDockerConnection()),
 ) {
-    /** Connections in priority order; a config without the list starts with one Docker connection. */
+    /** Connections in priority order. */
     val ordered: List<JackettConnection>
-        get() = connections ?: listOf(defaultDockerConnection())
+        get() = connections
 
     companion object {
         fun defaultDockerConnection(): DockerJackettConnection = DockerJackettConnection(id = "default")
 
         /** Config used on a fresh install: one Docker connection with defaults. */
-        fun default(): JackettConfig = JackettConfig(connections = listOf(defaultDockerConnection()))
+        fun default(): JackettConfig = JackettConfig()
     }
 }

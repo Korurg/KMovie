@@ -4,6 +4,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class AppConfig(
+    /** Schema version of this file, bumped with every incompatible config change. */
+    val version: Int = CURRENT_VERSION,
     /** Data root the other paths are relative to. */
     val paths: AppPaths = AppPaths(),
     /** General config. */
@@ -22,4 +24,9 @@ data class AppConfig(
     val recommendationConfig: RecommendationConfig = RecommendationConfig(),
     /** Application update config. */
     val updateConfig: UpdateConfig = UpdateConfig(),
-)
+) {
+    companion object {
+        /** Schema version written by this build. */
+        const val CURRENT_VERSION = 1
+    }
+}

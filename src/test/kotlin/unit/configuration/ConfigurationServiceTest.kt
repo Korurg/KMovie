@@ -1,5 +1,7 @@
 package com.github.korurg.unit.configuration
 
+import com.github.korurg.configuration.ConfigMigration
+import com.github.korurg.configuration.ConfigMigrator
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
@@ -18,9 +20,13 @@ import com.github.korurg.configuration.model.UpdateConfig
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.shared.video.VideoQuality
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.io.path.readText
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -49,6 +55,7 @@ class ConfigurationServiceTest {
 
         assertTrue(Files.exists(path))
         val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertEquals(AppConfig.CURRENT_VERSION, written.getValue("version").jsonPrimitive.int)
         assertTrue(written.containsKey("jackettConfig"))
         assertTrue(written.containsKey("torrServerConfig"))
         val torr = written.getValue("torrServerConfig").jsonObject
@@ -127,17 +134,14 @@ class ConfigurationServiceTest {
     }
 
     @Test
-    fun `a section missing from an older file is added on load`() {
-        // Simulates a config written before TorrServer support existed.
-        Files.writeString(path, """{"jackettConfig":{}}""")
+    fun `a current config missing a section uses defaults without rewriting the file`() {
+        Files.writeString(path, """{"version":1,"jackettConfig":{"connections":[]}}""")
 
         val service = ConfigurationService(json, path)
 
-        val written = json.parseToJsonElement(path.readText()).jsonObject
-        assertTrue(written.containsKey("torrServerConfig"), "torrServerConfig must be written back")
         assertEquals(TorrServerConfig.DEFAULT_PORT, service.appConfig.torrServerConfig.port)
-        // The old data survives the rewrite.
-        assertTrue(written.containsKey("jackettConfig"))
+        val stored = json.parseToJsonElement(path.readText()).jsonObject
+        assertFalse(stored.containsKey("torrServerConfig"), "load does not rewrite a current config")
     }
 
     @Test
@@ -168,14 +172,14 @@ class ConfigurationServiceTest {
     }
 
     @Test
-    fun `a config without general options falls back to English`() {
-        Files.writeString(path, """{"paths":{"root":"/data"}}""")
+    fun `a current config without general options falls back to English`() {
+        Files.writeString(path, """{"version":1,"paths":{"root":"/data"}}""")
 
         val service = ConfigurationService(json, path)
 
         assertEquals(Language.EN, service.appConfig.generalConfig.language)
         assertEquals(LogLevel.INFO, service.appConfig.generalConfig.logLevel)
-        assertTrue(json.parseToJsonElement(path.readText()).jsonObject.containsKey("generalConfig"))
+        assertEquals("/data", service.appConfig.paths.root)
     }
 
     @Test
@@ -215,17 +219,57 @@ class ConfigurationServiceTest {
     }
 
     @Test
-    fun `unknown fields of a newer config survive the rewrite`() {
-        Files.writeString(
-            path,
-            """{"jackettConfig":{},"futureFeature":{"enabled":true}}""",
-        )
+    fun `an unversioned config is backed up and replaced with defaults`() {
+        val original = """{"paths":{"root":"/old"},"jacketConfig":{}}"""
+        Files.writeString(path, original)
 
-        ConfigurationService(json, path)
+        val service = ConfigurationService(json, path)
 
+        assertEquals(AppPaths.DEFAULT_ROOT, service.appConfig.paths.root)
         val written = json.parseToJsonElement(path.readText()).jsonObject
-        assertTrue(written.containsKey("torrServerConfig"), "known sections are written back")
-        assertTrue(written.containsKey("futureFeature"), "an unknown section is not erased")
+        assertEquals(AppConfig.CURRENT_VERSION, written.getValue("version").jsonPrimitive.int)
+        assertFalse(written.containsKey("jacketConfig"))
+        val backup = backups("legacy").single()
+        assertEquals(original, Files.readString(backup))
+    }
+
+    @Test
+    fun `a future schema version is backed up and replaced with defaults`() {
+        val original = """{"version":2,"paths":{"root":"/future"}}"""
+        Files.writeString(path, original)
+
+        val service = ConfigurationService(json, path)
+
+        assertEquals(AppPaths.DEFAULT_ROOT, service.appConfig.paths.root)
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertEquals(AppConfig.CURRENT_VERSION, written.getValue("version").jsonPrimitive.int)
+        val backup = backups("future").single()
+        assertEquals(original, Files.readString(backup))
+    }
+
+    @Test
+    fun `an older versioned config is migrated and written with the new version`() {
+        val migrator = ConfigMigrator(
+            currentVersion = 2,
+            migrations = mapOf(
+                1 to ConfigMigration { source ->
+                    JsonObject(
+                        source + ("updateConfig" to JsonObject(mapOf("checkOnStartup" to JsonPrimitive(false)))),
+                    )
+                },
+            ),
+        )
+        val original = """{"version":1,"generalConfig":{"language":"ru"}}"""
+        Files.writeString(path, original)
+
+        val service = ConfigurationService(json, path, AppConfig(), migrator)
+
+        assertEquals(Language.RU, service.appConfig.generalConfig.language)
+        assertFalse(service.appConfig.updateConfig.checkOnStartup)
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+        assertEquals(2, written.getValue("version").jsonPrimitive.int)
+        val backup = backups("backup").single()
+        assertEquals(original, Files.readString(backup))
     }
 
     @Test
@@ -271,6 +315,10 @@ class ConfigurationServiceTest {
         assertTrue(reloaded.indexerPriority.enabled)
         assertEquals(4, reloaded.indexerPriority.batchSize)
         assertEquals(listOf("1337x", "yts"), reloaded.indexerPriority.order)
+    }
+
+    private fun backups(reason: String): List<Path> = Files.list(directory).use { stream ->
+        stream.filter { it.fileName.toString().startsWith("config.json.$reason-") }.toList()
     }
 
     @Test

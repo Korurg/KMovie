@@ -167,7 +167,7 @@ class DiGraphTest {
     @Test
     fun `the language starts from the persisted config`() {
         val configPath = directory.resolve("config.json")
-        Files.writeString(configPath, """{"generalConfig":{"language":"ru"}}""")
+        Files.writeString(configPath, """{"version":1,"generalConfig":{"language":"ru"}}""")
         startKoin {
             modules(applicationModules(configPath))
         }
