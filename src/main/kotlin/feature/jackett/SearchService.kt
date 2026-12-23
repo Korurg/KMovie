@@ -39,7 +39,7 @@ class SearchService(
         client: JackettNativeClient,
         docker: JackettDockerService,
     ) : this(
-        connectionsProvider = { configuration.appConfig.jackettConfig.normalized().ordered },
+        connectionsProvider = { configuration.appConfig.jackettConfig.ordered },
         prepare = { connection ->
             when (connection) {
                 is RemoteJackettInstance -> {

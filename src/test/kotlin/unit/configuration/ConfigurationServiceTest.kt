@@ -106,7 +106,7 @@ class ConfigurationServiceTest {
     @Test
     fun `a section missing from an older file is added on load`() {
         // Simulates a config written before TorrServer support existed.
-        Files.writeString(path, """{"jackettConfig":{"remoteJackettInstances":[]}}""")
+        Files.writeString(path, """{"jackettConfig":{}}""")
 
         val service = ConfigurationService(json, path)
 
@@ -195,7 +195,7 @@ class ConfigurationServiceTest {
     fun `unknown fields of a newer config survive the rewrite`() {
         Files.writeString(
             path,
-            """{"jackettConfig":{"remoteJackettInstances":[]},"futureFeature":{"enabled":true}}""",
+            """{"jackettConfig":{},"futureFeature":{"enabled":true}}""",
         )
 
         ConfigurationService(json, path)
@@ -203,24 +203,6 @@ class ConfigurationServiceTest {
         val written = json.parseToJsonElement(path.readText()).jsonObject
         assertTrue(written.containsKey("torrServerConfig"), "known sections are written back")
         assertTrue(written.containsKey("futureFeature"), "an unknown section is not erased")
-    }
-
-    @Test
-    fun `the old jacketConfig key is read and rewritten under the new name`() {
-        Files.writeString(
-            path,
-            """{"jacketConfig":{"remoteJackettInstance":{"url":"https://jac.red","apiKey":"k"}}}""",
-        )
-
-        val service = ConfigurationService(json, path)
-
-        val connection = service.appConfig.jackettConfig.ordered.single()
-        val remote = connection as RemoteJackettInstance
-        assertEquals("https://jac.red", remote.url)
-        assertEquals("k", remote.apiKey)
-        val written = json.parseToJsonElement(path.readText()).jsonObject
-        assertTrue(written.containsKey("jackettConfig"), "the section is written under the new name")
-        assertFalse(written.containsKey("jacketConfig"), "the old spelling is not carried over")
     }
 
     @Test

@@ -45,7 +45,7 @@ internal class JackettSettingsEngine(
             configurationService.config.collect { config ->
                 _state.update { current ->
                     current.copy(
-                        connections = config.jackettConfig.normalized().ordered.map { it.toUi() },
+                        connections = config.jackettConfig.ordered.map { it.toUi() },
                         proxyServers = config.proxyConfig.usableServers.map { it.toChoice() },
                     )
                 }

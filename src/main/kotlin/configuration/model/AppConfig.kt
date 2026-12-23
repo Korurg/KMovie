@@ -1,8 +1,6 @@
 package com.github.korurg.configuration.model
 
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonNames
 
 @Serializable
 data class AppConfig(
@@ -10,12 +8,7 @@ data class AppConfig(
     val paths: AppPaths = AppPaths(),
     /** General config. */
     val generalConfig: GeneralConfig = GeneralConfig(),
-    /**
-     * The old spelling of the section, kept for reading a config written before the
-     * rename. It is folded into [jackettConfig] on load and never written back.
-     */
-    @OptIn(ExperimentalSerializationApi::class)
-    @JsonNames("jacketConfig")
+    /** Jackett config. */
     val jackettConfig: JackettConfig = JackettConfig.default(),
     /** Torr server config. */
     val torrServerConfig: TorrServerConfig = TorrServerConfig(),

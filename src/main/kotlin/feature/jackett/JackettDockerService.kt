@@ -169,7 +169,7 @@ class JackettDockerService(
         restartJobs.remove(connectionId)?.cancel()
         restartJobs[connectionId] = scope.launch {
             delay(RESTART_DELAY_MILLIS)
-            val connection = configuration.appConfig.jackettConfig.normalized().ordered
+            val connection = configuration.appConfig.jackettConfig.ordered
                 .filterIsInstance<DockerJackettConnection>()
                 .firstOrNull { it.id == connectionId }
             if (connection == null) {
@@ -252,7 +252,7 @@ class JackettDockerService(
 
         /** The Docker connection that should warm up on application start: only the first priority one. */
         internal fun startupDockerConnection(config: JackettConfig): DockerJackettConnection? =
-            config.normalized().ordered.firstOrNull() as? DockerJackettConnection
+            config.ordered.firstOrNull() as? DockerJackettConnection
 
         /** Network, Docker and Jackett-unavailable failures are expected; anything else is a bug or broken data. */
         internal fun isExpectedFailure(error: Throwable): Boolean = error is JackettDockerException ||

@@ -41,7 +41,7 @@ class TmdbConfigTest {
 
     @Test
     fun `an older config gains the tmdb section`() {
-        Files.writeString(path, """{"jackettConfig":{"remoteJackettInstances":[]}}""")
+        Files.writeString(path, """{"jackettConfig":{"connections":[]}}""")
 
         val service = ConfigurationService(json, path)
 

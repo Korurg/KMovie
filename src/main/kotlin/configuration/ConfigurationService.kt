@@ -81,8 +81,7 @@ class ConfigurationService(
     @Synchronized
     fun loadOrCreateDefault(path: Path = configPath): AppConfig {
         if (!Files.exists(path)) {
-            val defaults = AppConfig().copy(jackettConfig = AppConfig().jackettConfig.normalized())
-            return persist(path, defaults)
+            return persist(path, AppConfig())
         }
         val text = try {
             Files.readString(path)
@@ -95,8 +94,8 @@ class ConfigurationService(
         } catch (e: SerializationException) {
             logger.error(e) { "configuration: cannot decode $path" }
             logger.error { "configuration: the original was kept at ${brokenCopy(path)}" }
-            return persist(path, AppConfig().copy(jackettConfig = AppConfig().jackettConfig.normalized()))
-        }.let { config -> config.copy(jackettConfig = config.jackettConfig.normalized()) }
+            return persist(path, AppConfig())
+        }
         // Rewrite when the file predates a section: serialization fills defaults for
         // missing keys in memory, but the file itself should show them too. Fields of
         // a newer version that this one does not declare are kept by [persist].
@@ -185,10 +184,7 @@ class ConfigurationService(
      */
     private fun unknownOf(stored: JsonObject, loaded: AppConfig): JsonObject {
         val known = json.encodeToJsonElement(AppConfig.serializer(), loaded).jsonObject
-        // An old spelling that `@JsonNames` still reads is not an unknown field: it
-        // was folded into the current one and must not be written back forever.
-        val aliases = setOf("jacketConfig")
-        return JsonObject(stored.filterKeys { it !in known && it !in aliases })
+        return JsonObject(stored.filterKeys { it !in known })
     }
 
     /** A copy of an undecodable file next to the original; never overwritten. */
