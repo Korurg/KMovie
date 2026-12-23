@@ -2,6 +2,7 @@ package com.github.korurg.configuration
 
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
+import com.github.korurg.configuration.model.AppProfile
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +27,8 @@ private val logger = KotlinLogging.logger {}
  * Path layout: the config file lives at `<root>/config.json`, and the database and
  * the caches are stored relative to `AppConfig.paths.root`. [configPath] may be given
  * explicitly (tests, a portable install); otherwise it defaults to the root from
- * `AppPaths.DEFAULT_ROOT`.
+ * `AppPaths.DEFAULT_ROOT`. [defaultConfig] supplies the config for a missing or
+ * undecodable file, so a profile can start with its own data root.
  *
  * The file is always written with every section expanded, not only after the user
  * edits something: a fresh install gets a readable file with all defaults, and a
@@ -48,10 +50,12 @@ class ConfigurationService(
     /** JSON serializer. */
     val json: Json,
     val configPath: Path = defaultConfigPath(),
+    /** Config written when the file is missing or cannot be decoded. */
+    private val defaultConfig: AppConfig = AppConfig(),
 ) {
     /** Last config known to be good; replaced only after a successful write. */
     @Volatile
-    var appConfig: AppConfig = AppConfig()
+    var appConfig: AppConfig = defaultConfig
         private set
 
     private val configState = MutableStateFlow(appConfig)
@@ -81,7 +85,7 @@ class ConfigurationService(
     @Synchronized
     fun loadOrCreateDefault(path: Path = configPath): AppConfig {
         if (!Files.exists(path)) {
-            return persist(path, AppConfig())
+            return persist(path, defaultConfig)
         }
         val text = try {
             Files.readString(path)
@@ -94,7 +98,7 @@ class ConfigurationService(
         } catch (e: SerializationException) {
             logger.error(e) { "configuration: cannot decode $path" }
             logger.error { "configuration: the original was kept at ${brokenCopy(path)}" }
-            return persist(path, AppConfig())
+            return persist(path, defaultConfig)
         }
         // Rewrite when the file predates a section: serialization fills defaults for
         // missing keys in memory, but the file itself should show them too. Fields of
@@ -206,8 +210,9 @@ class ConfigurationService(
     }
 
     companion object {
-        /** `<data root>/config.json`, e.g. `~/.kmovie/config.json`. */
-        fun defaultConfigPath(): Path = Path.of(AppPaths.expandHome(AppPaths.DEFAULT_ROOT), CONFIG_FILE_NAME)
+        /** `<profile data root>/config.json`, e.g. `~/.kmovie/config.json` or `~/.kmovie-dev/config.json`. */
+        fun defaultConfigPath(profile: AppProfile = AppProfile.MAIN): Path =
+            Path.of(AppPaths.expandHome(profile.dataRoot), CONFIG_FILE_NAME)
 
         /** Config file name. */
         const val CONFIG_FILE_NAME = "config.json"
