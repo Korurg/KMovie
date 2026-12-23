@@ -20,6 +20,7 @@ import org.babyfish.jimmer.sql.dialect.SQLiteDialect
 import org.babyfish.jimmer.sql.kt.newKSqlClient
 import org.babyfish.jimmer.sql.runtime.ConnectionManager
 import java.nio.file.Files
+import java.sql.DriverManager
 import kotlin.io.path.absolutePathString
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -54,6 +55,12 @@ class AudioServiceTest {
                 .findCorrectDatabaseImplementation(JdbcConnection(connection))
             Liquibase("db/changelog/db.changelog-master.yaml", ClassLoaderResourceAccessor(), database)
                 .use { it.update(Contexts(), LabelExpression()) }
+        }
+        DriverManager.getConnection("jdbc:sqlite:${databasePath.absolutePathString()}").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeUpdate("DELETE FROM studio_alias")
+                statement.executeUpdate("DELETE FROM audio_studio")
+            }
         }
         val client = newKSqlClient {
             setDialect(SQLiteDialect())

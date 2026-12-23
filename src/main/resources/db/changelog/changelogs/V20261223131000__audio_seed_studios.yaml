@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261223131000-audio-seed-studios
+      author: Korurg
+      changes:
+        - sqlFile:
+            path: db/changelog/audio_seed_studios.sql

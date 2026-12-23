@@ -88,7 +88,7 @@ class WatchProgressForeignKeyTest {
             )
             statement.executeUpdate(
                 "INSERT INTO audio_studio (id, canonical_name, created_at, updated_at) " +
-                    "VALUES (20, 'LostFilm', 1, 1)",
+                    "VALUES (20, 'Test Studio', 1, 1)",
             )
             statement.executeUpdate(
                 "INSERT INTO watch_progress (id, torrent_hash, file_path, episode_id, audio_studio_id, " +
