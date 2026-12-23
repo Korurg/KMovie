@@ -2,6 +2,7 @@ package com.github.korurg.integration.di
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppProfile
+import com.github.korurg.database.TasteRepository
 import com.github.korurg.di.collectionWiringModule
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.coroutineModule
@@ -43,6 +44,9 @@ import com.github.korurg.feature.settings.di.settingsModule
 import com.github.korurg.feature.settings.ui.GeneralSettingsStateHolder
 import com.github.korurg.feature.speedtest.SpeedTestService
 import com.github.korurg.feature.speedtest.di.speedTestModule
+import com.github.korurg.feature.taste.TasteSurveyService
+import com.github.korurg.feature.taste.di.tasteModule
+import com.github.korurg.feature.taste.ui.TasteSurveyStateHolder
 import com.github.korurg.feature.title.di.titleModule
 import com.github.korurg.feature.title.ui.TitleStateHolder
 import com.github.korurg.feature.tmdb.TmdbCatalogService
@@ -119,6 +123,7 @@ class DiGraphTest {
         searchModule(),
         recommendationModule(),
         speedTestModule(),
+        tasteModule(),
         homeModule(),
         libraryModule(),
         libraryWiringModule(),
@@ -162,6 +167,9 @@ class DiGraphTest {
         assertNotNull(koin.get<WatchReleaseService>())
         assertNotNull(koin.get<CollectionService>())
         assertNotNull(koin.get<CollectionStateHolder>())
+        assertNotNull(koin.get<TasteRepository>())
+        assertNotNull(koin.get<TasteSurveyService>())
+        assertNotNull(koin.get<TasteSurveyStateHolder>())
     }
 
     @Test
