@@ -29,6 +29,7 @@ import com.github.korurg.feature.recommendation.di.recommendationModule
 import com.github.korurg.feature.search.di.searchModule
 import com.github.korurg.feature.settings.di.settingsModule
 import com.github.korurg.feature.speedtest.di.speedTestModule
+import com.github.korurg.feature.taste.di.tasteModule
 import com.github.korurg.feature.title.di.titleModule
 import com.github.korurg.feature.tmdb.TmdbGenreService
 import com.github.korurg.feature.tmdb.di.tmdbModule
@@ -114,6 +115,7 @@ private fun applicationModules(logging: LoggingService, profile: AppProfile): Li
     searchModule(),
     recommendationModule(),
     speedTestModule(),
+    tasteModule(),
     homeModule(),
     libraryModule(),
     libraryWiringModule(),
