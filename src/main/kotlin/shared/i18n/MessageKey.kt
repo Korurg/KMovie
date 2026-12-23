@@ -176,6 +176,20 @@ enum class MessageKey(
 
     /** The JAR directory is not writable. */
     UPDATE_NOT_WRITABLE("updateNotWritable"),
+
+    // Audio settings
+
+    /** The studio or alias name is blank or generic. */
+    AUDIO_SETTINGS_INVALID_NAME("audioSettingsInvalidName"),
+
+    /** Another alias or studio already owns the name. */
+    AUDIO_SETTINGS_NAME_TAKEN("audioSettingsNameTaken"),
+
+    /** The studio or alias no longer exists. */
+    AUDIO_SETTINGS_NOT_FOUND("audioSettingsNotFound"),
+
+    /** The canonical studio name cannot be removed. */
+    AUDIO_SETTINGS_PROTECTED_ALIAS("audioSettingsProtectedAlias"),
     ;
 
     /** i18n key of the message. */
