@@ -12,6 +12,8 @@ import com.github.korurg.feature.search.domain.SearchLibraryPort
 import com.github.korurg.feature.search.domain.SearchWatchFailure
 import com.github.korurg.feature.search.domain.SearchWatchOutcome
 import com.github.korurg.feature.search.domain.SearchWatchPort
+import com.github.korurg.shared.audio.AudioChoiceRequest
+import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.error.JackettAllUnavailableException
 import com.github.korurg.shared.error.JackettNotConfiguredException
@@ -26,7 +28,7 @@ fun searchWiringModule() = module {
         object : SearchWatchPort {
             override suspend fun watch(
                 result: SearchResult,
-                pickAudio: suspend (List<AudioOption>) -> AudioOption?,
+                pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
             ): SearchWatchOutcome = when (val outcome = watch.watch(result, pickAudio = pickAudio)) {
                 WatchOutcome.Watching -> SearchWatchOutcome.Watching
                 is WatchOutcome.Failed -> SearchWatchOutcome.Failed(outcome.reason.toSearchFailure())

@@ -11,6 +11,12 @@ interface LibraryAudioPort {
     /** Studio id preferred for [titleId], when one was chosen. */
     suspend fun preferredStudioForTitle(titleId: Long): Long?
 
+    /** Studio id preferred for one season of [titleId], when one was chosen. */
+    suspend fun preferredStudioForSeason(titleId: Long, seasonNumber: Int): Long?
+
     /** Learns a studio by name and answers its id. */
     suspend fun ensureStudio(name: String): Long?
+
+    /** Stores a studio as the preference for one season of [titleId]. */
+    suspend fun rememberSeasonChoice(titleId: Long, seasonNumber: Int, studioId: Long)
 }

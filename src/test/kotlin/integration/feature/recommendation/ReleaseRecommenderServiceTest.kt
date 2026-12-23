@@ -37,7 +37,7 @@ class ReleaseRecommenderServiceTest : RecommendationDatabaseFixture() {
     }
 
     private fun audioRatingPort(): AudioRatingPort = object : AudioRatingPort {
-        override fun studios(): List<StudioPriority> = audioService.studios().map { studio ->
+        override fun studios(): List<StudioPriority> = audioSettingsService.studios().map { studio ->
             StudioPriority(studio.id, studio.canonicalName, studio.rating)
         }
 
@@ -46,7 +46,7 @@ class ReleaseRecommenderServiceTest : RecommendationDatabaseFixture() {
 
     private fun recommender(): ReleaseRecommenderService {
         val studio = checkNotNull(audioService.ensureStudio("LostFilm"))
-        audioService.setRating(studio.id, 5)
+        audioSettingsService.setRating(studio.id, 5)
         return ReleaseRecommenderService(configurationService, audioRatingPort())
     }
 

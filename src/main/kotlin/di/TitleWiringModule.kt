@@ -20,6 +20,8 @@ import com.github.korurg.feature.title.screen.TitleCardCollaborators
 import com.github.korurg.feature.title.screen.TitleScreenScenarioService
 import com.github.korurg.feature.tmdb.TmdbCatalogService
 import com.github.korurg.feature.torrserver.TorrServerService
+import com.github.korurg.shared.audio.AudioChoiceRequest
+import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.playback.PlaybackRequest
@@ -59,9 +61,16 @@ fun titleWiringModule() = module {
                         result: SearchResult,
                         titleId: Long?,
                         continued: EpisodeRef?,
-                        pickAudio: suspend (List<AudioOption>) -> AudioOption?,
+                        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+                        seasonNumber: Int?,
                     ): TitleWatchOutcome = when (
-                        val outcome = watchService.watch(result, titleId, continued, pickAudio)
+                        val outcome = watchService.watch(
+                            result = result,
+                            titleId = titleId,
+                            continued = continued,
+                            pickAudio = pickAudio,
+                            seasonNumber = seasonNumber,
+                        )
                     ) {
                         WatchOutcome.Watching -> TitleWatchOutcome.Watching
                         is WatchOutcome.Failed -> TitleWatchOutcome.Failed(outcome.reason.toTitleFailure())

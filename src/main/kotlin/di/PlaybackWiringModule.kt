@@ -39,6 +39,9 @@ fun playbackWiringModule() = module {
                 override suspend fun preferredStudioForTitle(titleId: Long): Long? =
                     audio.preferredForTitle(titleId)?.id
 
+                override suspend fun preferredStudioForSeason(titleId: Long, seasonNumber: Int): Long? =
+                    audio.preferredForSeason(titleId, seasonNumber)?.id
+
                 override suspend fun studioForStreamTitle(title: String?): Long? = audio.findStudioForTitle(title)?.id
 
                 override suspend fun rememberStudioForStreamTitle(title: String?): Long? =
@@ -46,6 +49,9 @@ fun playbackWiringModule() = module {
 
                 override suspend fun rememberTitleChoice(titleId: Long, studioId: Long) =
                     audio.rememberTitleChoice(titleId, studioId)
+
+                override suspend fun rememberSeasonChoice(titleId: Long, seasonNumber: Int, studioId: Long) =
+                    audio.rememberSeasonChoice(titleId, seasonNumber, studioId)
             },
             titleResolver = { request ->
                 runCatchingCancellable { history.titleOfFile(request.torrentHash, request.filePath)?.id }

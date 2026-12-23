@@ -1,5 +1,7 @@
 package com.github.korurg.unit.shared.audio
 
+import com.github.korurg.shared.audio.AudioChoiceRequest
+import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioChoiceSession
 import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.unit.shared.coroutines.testDefaultDispatcher
@@ -29,72 +31,76 @@ class AudioChoiceSessionTest {
 
     @Test
     fun `answer returns the picked option and clears the dialog`() = runBlocking {
-        val published = Collections.synchronizedList(mutableListOf<List<AudioOption>?>())
+        val published = Collections.synchronizedList(mutableListOf<AudioChoiceRequest?>())
         val shown = CompletableDeferred<Unit>()
-        val session = AudioChoiceSession { options ->
-            published += options
-            if (options != null) shown.complete(Unit)
+        val session = AudioChoiceSession { request ->
+            published += request
+            if (request != null) shown.complete(Unit)
         }
         val first = option(1, "Дубляж")
+        val request = AudioChoiceRequest(listOf(first), canRememberForSeason = true)
 
-        val result = async(testDefaultDispatcher()) { session.await(listOf(first)) }
+        val result = async(testDefaultDispatcher()) { session.await(request) }
         withTimeout(5_000) { shown.await() }
 
-        assertTrue(session.answer(first))
-        assertEquals(first, result.await())
-        assertEquals(listOf(listOf(first), null), published)
+        assertTrue(session.answer(AudioChoiceResult(first, rememberForSeason = true)))
+        assertEquals(AudioChoiceResult(first, rememberForSeason = true), result.await())
+        assertEquals(listOf(request, null), published)
     }
 
     @Test
     fun `a new choice replaces the pending dialog and clears only itself`() = runBlocking {
         val first = option(1, "Первый")
         val second = option(2, "Второй")
+        val firstRequest = AudioChoiceRequest(listOf(first))
+        val secondRequest = AudioChoiceRequest(listOf(second))
         val firstShown = CompletableDeferred<Unit>()
         val secondShown = CompletableDeferred<Unit>()
-        val session = AudioChoiceSession { options ->
-            when (options?.singleOrNull()?.displayName) {
+        val session = AudioChoiceSession { request ->
+            when (request?.options?.singleOrNull()?.displayName) {
                 first.displayName -> firstShown.complete(Unit)
                 second.displayName -> secondShown.complete(Unit)
             }
         }
 
-        val firstChoice = async(testDefaultDispatcher()) { session.await(listOf(first)) }
+        val firstChoice = async(testDefaultDispatcher()) { session.await(firstRequest) }
         withTimeout(5_000) { firstShown.await() }
-        val secondChoice = async(testDefaultDispatcher()) { session.await(listOf(second)) }
+        val secondChoice = async(testDefaultDispatcher()) { session.await(secondRequest) }
         withTimeout(5_000) { secondShown.await() }
 
         assertNull(firstChoice.await())
-        assertTrue(session.answer(second))
-        assertEquals(second, secondChoice.await())
-        assertFalse(session.answer(first))
+        assertTrue(session.answer(AudioChoiceResult(second)))
+        assertEquals(AudioChoiceResult(second), secondChoice.await())
+        assertFalse(session.answer(AudioChoiceResult(first)))
     }
 
     @Test
     fun `cancel releases the waiter with null`() = runBlocking {
         val shown = CompletableDeferred<Unit>()
         val option = option(1, "Дубляж")
-        val session = AudioChoiceSession { options -> if (options != null) shown.complete(Unit) }
+        val request = AudioChoiceRequest(listOf(option))
+        val session = AudioChoiceSession { current -> if (current != null) shown.complete(Unit) }
 
-        val choice = async(testDefaultDispatcher()) { session.await(listOf(option)) }
+        val choice = async(testDefaultDispatcher()) { session.await(request) }
         withTimeout(5_000) { shown.await() }
 
         session.cancel()
         assertNull(choice.await())
-        assertFalse(session.answer(option))
+        assertFalse(session.answer(AudioChoiceResult(option)))
     }
 
     @Test
     fun `cancel during publication does not leave stale options shown`() {
-        val first = listOf(option(1, "Первый"))
+        val first = AudioChoiceRequest(listOf(option(1, "Первый")))
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val published = Collections.synchronizedList(mutableListOf<List<AudioOption>?>())
-        val session = AudioChoiceSession { options ->
-            if (options === first) {
+        val published = Collections.synchronizedList(mutableListOf<AudioChoiceRequest?>())
+        val session = AudioChoiceSession { request ->
+            if (request === first) {
                 entered.countDown()
                 release.await(5, TimeUnit.SECONDS)
             }
-            published += options
+            published += request
         }
 
         val waiter = thread(start = false, name = "audio-wait") { runBlocking { session.await(first) } }

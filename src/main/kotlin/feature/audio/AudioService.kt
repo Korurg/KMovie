@@ -1,6 +1,7 @@
 package com.github.korurg.feature.audio
 
 import com.github.korurg.database.AudioStudioRepository
+import com.github.korurg.database.SeasonAudioPreferenceRepository
 import com.github.korurg.database.TitleAudioPreferenceRepository
 import com.github.korurg.database.domain.application.AudioStudioRecord
 import com.github.korurg.database.domain.application.DEFAULT_AUDIO_STUDIO_RATING
@@ -46,6 +47,7 @@ private fun bestJackettOption(
 class AudioService(
     private val studios: AudioStudioRepository,
     private val preferences: TitleAudioPreferenceRepository,
+    private val seasons: SeasonAudioPreferenceRepository,
 ) {
 
     /**
@@ -95,7 +97,7 @@ class AudioService(
         }
         if (probeTracks.isNotEmpty()) {
             val byKey = LinkedHashMap<String, AudioOption>()
-            probeTracks.forEach { (index, raw) -> addCandidate(byKey, raw, index) }
+            probeTracks.forEach { (index, raw) -> addCandidate(byKey, raw, index, ::resolve) }
             val options = byKey.values.toList()
             val single = options.singleOrNull()
             if (probeTracks.size == 1 && single != null && single.studioId == null) {
@@ -105,7 +107,7 @@ class AudioService(
         }
         val byKey = LinkedHashMap<String, AudioOption>()
         result.audio.forEach { raw ->
-            if (raw.isNotBlank()) addCandidate(byKey, raw, null)
+            if (raw.isNotBlank()) addCandidate(byKey, raw, null, ::resolve)
         }
         return byKey.values.toList()
     }
@@ -127,11 +129,16 @@ class AudioService(
         preferences.remember(titleId, studioId)
     }
 
-    /** Every known studio, most wanted first, for the settings list. */
-    fun studios(): List<AudioStudioRecord> = studios.all()
+    /** The studio preferred for one season of a series, if any choice was remembered. */
+    fun preferredForSeason(titleId: Long, seasonNumber: Int): AudioStudioRecord? {
+        val preference = seasons.find(titleId, seasonNumber) ?: return null
+        return studios.findById(preference.studioId)
+    }
 
-    /** Stores the global priority of a studio, 1 (last resort) to 5 (most wanted). */
-    fun setRating(studioId: Long, rating: Int): AudioStudioRecord? = studios.setRating(studioId, rating)
+    /** Stores the season-wide choice; every episode of the season inherits it. */
+    fun rememberSeasonChoice(titleId: Long, seasonNumber: Int, studioId: Long) {
+        seasons.remember(titleId, seasonNumber, studioId)
+    }
 
     /**
      * Rates the studio behind a picker option, learning the studio when it is new.
@@ -145,25 +152,30 @@ class AudioService(
             ?: return null
         return studios.setRating(studio.id, rating)
     }
+}
 
-    private fun addCandidate(byKey: MutableMap<String, AudioOption>, raw: String, audioTrackIndex: Int?) {
-        val studio = resolve(raw)
-        val key = studio?.id?.let { "id:$it" } ?: "key:${normalizeAudioName(raw)}"
-        val existing = byKey[key]
-        if (existing != null) {
-            // The same studio under a second spelling: keep the track order,
-            // which only the probe spelling carries.
-            if (existing.audioTrackIndex == null && audioTrackIndex != null) {
-                byKey[key] = existing.copy(audioTrackIndex = audioTrackIndex)
-            }
-            return
+private fun addCandidate(
+    byKey: MutableMap<String, AudioOption>,
+    raw: String,
+    audioTrackIndex: Int?,
+    resolve: (String) -> AudioStudioRecord?,
+) {
+    val studio = resolve(raw)
+    val key = studio?.id?.let { "id:$it" } ?: "key:${normalizeAudioName(raw)}"
+    val existing = byKey[key]
+    if (existing != null) {
+        // The same studio under a second spelling: keep the track order,
+        // which only the probe spelling carries.
+        if (existing.audioTrackIndex == null && audioTrackIndex != null) {
+            byKey[key] = existing.copy(audioTrackIndex = audioTrackIndex)
         }
-        byKey[key] = AudioOption(
-            studioId = studio?.id,
-            displayName = studio?.canonicalName ?: raw.trim(),
-            rating = studio?.rating ?: DEFAULT_AUDIO_STUDIO_RATING,
-            audioTrackIndex = audioTrackIndex,
-            matchedName = raw.trim(),
-        )
+        return
     }
+    byKey[key] = AudioOption(
+        studioId = studio?.id,
+        displayName = studio?.canonicalName ?: raw.trim(),
+        rating = studio?.rating ?: DEFAULT_AUDIO_STUDIO_RATING,
+        audioTrackIndex = audioTrackIndex,
+        matchedName = raw.trim(),
+    )
 }

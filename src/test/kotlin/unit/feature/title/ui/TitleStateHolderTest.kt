@@ -114,7 +114,7 @@ class TitleStateHolderTest {
             on { this.catalogUpdates } doReturn updates
             on { load(any()) } doSuspendableAnswer { invocation -> loadResult(invocation.getArgument(0)) }
             on { search(any()) } doReturn searchOutcome
-            on { watch(any(), anyOrNull(), anyOrNull(), any()) } doReturn watchOutcome
+            on { watch(any(), anyOrNull(), anyOrNull(), any(), anyOrNull()) } doReturn watchOutcome
             on { reload(any(), any(), anyOrNull(), any()) } doReturn TitleReloadResult(
                 TitleEpisodesModel.EMPTY,
                 emptyList(),

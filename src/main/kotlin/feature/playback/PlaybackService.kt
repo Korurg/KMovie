@@ -8,6 +8,7 @@ import com.github.korurg.feature.playback.domain.PlaybackChoice
 import com.github.korurg.feature.playback.domain.PlaybackEvent
 import com.github.korurg.feature.playback.domain.PlaybackSessionOptions
 import com.github.korurg.feature.playback.domain.Playhead
+import com.github.korurg.feature.playback.domain.VlcAudioStream
 import com.github.korurg.feature.playback.domain.VlcLaunch
 import com.github.korurg.feature.playback.domain.startPosition
 import com.github.korurg.feature.torrserver.TorrServerService
@@ -178,20 +179,7 @@ class PlaybackService(
             storage = sessionStorage(request, file.id, episodeId, titleId, finishNotified),
             options = PlaybackSessionOptions(
                 initialAudioTrackIndex = preferred.trackIndex,
-                audioStorage = { stream ->
-                    if (stream != null) {
-                        audio.persistChoice(
-                            PlaybackChoice(
-                                hash = hash,
-                                filePath = request.filePath,
-                                fileIndex = file.id,
-                                titleId = titleId,
-                                stream = stream,
-                                audioStreams = session.get()?.audioStreams.orEmpty(),
-                            ),
-                        )
-                    }
-                },
+                audioStorage = audioStorage(request, file.id, titleId),
             ),
         )
         session.set(running)
@@ -207,6 +195,27 @@ class PlaybackService(
             session.compareAndSet(running, null)
             running.stop()
             _active.compareAndSet(request, null)
+        }
+    }
+
+    private fun audioStorage(
+        request: PlaybackRequest,
+        fileId: Int,
+        titleId: Long?,
+    ): suspend (VlcAudioStream?) -> Unit = { stream ->
+        if (stream != null) {
+            audio.persistChoice(
+                PlaybackChoice(
+                    hash = request.torrentHash.lowercase(),
+                    filePath = request.filePath,
+                    fileIndex = fileId,
+                    titleId = titleId,
+                    seasonNumber = request.seasonNumber,
+                    rememberForSeason = request.rememberForSeason,
+                    stream = stream,
+                    audioStreams = session.get()?.audioStreams.orEmpty(),
+                ),
+            )
         }
     }
 

@@ -10,6 +10,10 @@ data class PlaybackChoice(
     val fileIndex: Int,
     /** Title id, when known. */
     val titleId: Long?,
+    /** Season number, when known. */
+    val seasonNumber: Int?,
+    /** Whether to remember the choice for [seasonNumber]. */
+    val rememberForSeason: Boolean,
     /** Chosen stream. */
     val stream: VlcAudioStream,
     /** Streams of the current session. */

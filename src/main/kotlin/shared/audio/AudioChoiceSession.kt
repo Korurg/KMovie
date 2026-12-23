@@ -6,19 +6,19 @@ import kotlinx.coroutines.CompletableDeferred
  * One pending audio-choice handshake shared by search, title card and any watch flow.
  *
  * [await] suspends until a dialog answers through [answer] or [cancel]; starting a new
- * choice dismisses the previous one. [onPendingChanged] publishes the options currently
+ * choice dismisses the previous one. [onPendingChanged] publishes the question currently
  * shown, or `null` when no dialog is waiting, so each holder only maps it to its state.
  */
-class AudioChoiceSession(private val onPendingChanged: (List<AudioOption>?) -> Unit) {
+class AudioChoiceSession(private val onPendingChanged: (AudioChoiceRequest?) -> Unit) {
     private val lock = Any()
-    private var pending: CompletableDeferred<AudioOption?>? = null
+    private var pending: CompletableDeferred<AudioChoiceResult?>? = null
 
-    suspend fun await(options: List<AudioOption>): AudioOption? {
-        val answer = CompletableDeferred<AudioOption?>()
+    suspend fun await(request: AudioChoiceRequest): AudioChoiceResult? {
+        val answer = CompletableDeferred<AudioChoiceResult?>()
         val previous = synchronized(lock) {
             val previous = pending
             pending = answer
-            onPendingChanged(options)
+            onPendingChanged(request)
             previous
         }
         previous?.complete(null)
@@ -34,15 +34,15 @@ class AudioChoiceSession(private val onPendingChanged: (List<AudioOption>?) -> U
         }
     }
 
-    /** Answers the waiting dialog with [option], or cancels it with `null`. */
-    fun answer(option: AudioOption?): Boolean {
+    /** Answers the waiting dialog with [result], or cancels it with `null`. */
+    fun answer(result: AudioChoiceResult?): Boolean {
         val current = synchronized(lock) {
             val current = pending ?: return false
             pending = null
             onPendingChanged(null)
             current
         }
-        current.complete(option)
+        current.complete(result)
         return true
     }
 
