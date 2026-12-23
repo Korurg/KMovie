@@ -112,6 +112,12 @@ class AudioService(
         return byKey.values.toList()
     }
 
+    /** One picker option for a bare stream name or probe title, without creating a studio. */
+    fun optionForName(name: String?, audioTrackIndex: Int?): AudioOption? {
+        val raw = name?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return resolvedOption(raw, audioTrackIndex, ::resolve)
+    }
+
     /** Remembers a bare stream name the player reported (VLC, probe). */
     fun rememberStreamTitle(title: String?): AudioStudioRecord? = title?.let(::ensureStudio)
 
@@ -154,6 +160,17 @@ class AudioService(
     }
 }
 
+private fun resolvedOption(raw: String, audioTrackIndex: Int?, resolve: (String) -> AudioStudioRecord?): AudioOption {
+    val studio = resolve(raw)
+    return AudioOption(
+        studioId = studio?.id,
+        displayName = studio?.canonicalName ?: raw.trim(),
+        rating = studio?.rating ?: DEFAULT_AUDIO_STUDIO_RATING,
+        audioTrackIndex = audioTrackIndex,
+        matchedName = raw.trim(),
+    )
+}
+
 private fun addCandidate(
     byKey: MutableMap<String, AudioOption>,
     raw: String,
@@ -171,11 +188,5 @@ private fun addCandidate(
         }
         return
     }
-    byKey[key] = AudioOption(
-        studioId = studio?.id,
-        displayName = studio?.canonicalName ?: raw.trim(),
-        rating = studio?.rating ?: DEFAULT_AUDIO_STUDIO_RATING,
-        audioTrackIndex = audioTrackIndex,
-        matchedName = raw.trim(),
-    )
+    byKey[key] = resolvedOption(raw, audioTrackIndex, resolve)
 }

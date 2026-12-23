@@ -1,5 +1,7 @@
 package com.github.korurg.feature.playback.domain
 
+import com.github.korurg.shared.audio.AudioOption
+
 /**
  * What the player needs from the audio feature, as a port.
  *
@@ -30,6 +32,12 @@ interface AudioSelectionPort {
 
     /** Stores the season-wide choice for the series the session plays. */
     suspend fun rememberSeasonChoice(titleId: Long, seasonNumber: Int, studioId: Long)
+
+    /** Real-track options of a playing session, keyed by their 0-based audio position. */
+    suspend fun optionsForStreams(streams: List<VlcAudioStream>): List<AudioOption>
+
+    /** Stores a rating of one studio option from the post-start dialog. */
+    suspend fun rateOption(option: AudioOption, rating: Int)
 }
 
 /** Convenience for the player: the stream's own [VlcAudioStream.title]. */

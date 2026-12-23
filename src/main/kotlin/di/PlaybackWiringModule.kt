@@ -9,7 +9,10 @@ import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.playback.client.PlaybackHooks
 import com.github.korurg.feature.playback.client.PlaybackStatusHooks
 import com.github.korurg.feature.playback.domain.AudioSelectionPort
+import com.github.korurg.feature.playback.domain.VlcAudioStream
 import com.github.korurg.feature.torrserver.TorrServerService
+import com.github.korurg.shared.audio.AUDIO_RATING_DEFAULT
+import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.koin.dsl.module
@@ -52,6 +55,23 @@ fun playbackWiringModule() = module {
 
                 override suspend fun rememberSeasonChoice(titleId: Long, seasonNumber: Int, studioId: Long) =
                     audio.rememberSeasonChoice(titleId, seasonNumber, studioId)
+
+                override suspend fun optionsForStreams(streams: List<VlcAudioStream>): List<AudioOption> =
+                    streams.mapIndexed { index, stream ->
+                        val name = stream.title?.takeIf { it.isNotBlank() }
+                            ?: stream.language?.takeIf { it.isNotBlank() }
+                        audio.optionForName(name, index) ?: AudioOption(
+                            studioId = null,
+                            displayName = name ?: "Track ${index + 1}",
+                            rating = AUDIO_RATING_DEFAULT,
+                            audioTrackIndex = index,
+                            matchedName = name.orEmpty(),
+                        )
+                    }
+
+                override suspend fun rateOption(option: AudioOption, rating: Int) {
+                    audio.rate(option, rating)
+                }
             },
             titleResolver = { request ->
                 runCatchingCancellable { history.titleOfFile(request.torrentHash, request.filePath)?.id }

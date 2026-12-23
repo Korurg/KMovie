@@ -199,5 +199,7 @@ private fun AudioRatingStars(option: AudioOption, onRatingChange: (Int) -> Unit)
     }
 }
 
-private fun audioOptionKey(option: AudioOption): String =
-    option.studioId?.let { "id:$it" } ?: "name:${option.matchedName.lowercase()}"
+private fun audioOptionKey(option: AudioOption): String {
+    val studioKey = option.studioId?.let { "id:$it" } ?: "name:${option.matchedName.lowercase()}"
+    return "$studioKey|track:${option.audioTrackIndex}"
+}
