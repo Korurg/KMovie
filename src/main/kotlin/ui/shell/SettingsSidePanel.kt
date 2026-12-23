@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocalMovies
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -29,6 +30,7 @@ import com.github.korurg.ui.widgets.SidePanelItemModel
 
 private val navItems = listOf(
     SettingsNavItem(ActiveSettingsMenu.GENERAL, Icons.Default.Settings, "generalSettings"),
+    SettingsNavItem(ActiveSettingsMenu.AUDIO, Icons.Default.Mic, "audioSettings"),
     SettingsNavItem(ActiveSettingsMenu.AI, Icons.Default.DeveloperBoard, "aiSettings"),
     SettingsNavItem(ActiveSettingsMenu.RECOMMENDATION, Icons.Default.Speed, "recommendationSettings"),
     SettingsNavItem(ActiveSettingsMenu.JACKETT, Icons.Default.Dns, "jackettSettings"),

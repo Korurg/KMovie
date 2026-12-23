@@ -1,4 +1,4 @@
-package com.github.korurg.feature.audio.ui
+package com.github.korurg.feature.audio.domain
 
 /** Order of the audio settings list. */
 enum class AudioSettingsSort {

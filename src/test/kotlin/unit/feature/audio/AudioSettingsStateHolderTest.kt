@@ -3,7 +3,7 @@ package com.github.korurg.unit.feature.audio
 import com.github.korurg.database.AudioStudioRepository
 import com.github.korurg.feature.audio.AudioStudioSettingsService
 import com.github.korurg.feature.audio.AudioStudioSettingsService.Outcome
-import com.github.korurg.feature.audio.ui.AudioSettingsSort
+import com.github.korurg.feature.audio.domain.AudioSettingsSort
 import com.github.korurg.feature.audio.ui.AudioSettingsStateHolder
 import com.github.korurg.shared.i18n.MessageKey
 import com.zaxxer.hikari.HikariConfig
@@ -171,9 +171,11 @@ class AudioSettingsStateHolderTest {
 
         holder.onStudioAdded("")
         assertEquals(MessageKey.AUDIO_SETTINGS_INVALID_NAME, holder.state.value.messageKey)
+        assertNull(holder.state.value.messageStudioId)
 
         holder.onAliasAdded(id, "Audio")
         assertEquals(MessageKey.AUDIO_SETTINGS_INVALID_NAME, holder.state.value.messageKey)
+        assertEquals(id, holder.state.value.messageStudioId)
 
         holder.onAliasRemoved(id, "yakuza")
         assertEquals(MessageKey.AUDIO_SETTINGS_PROTECTED_ALIAS, holder.state.value.messageKey)

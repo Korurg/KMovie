@@ -5,6 +5,9 @@ enum class ActiveSettingsMenu {
     /** General. */
     GENERAL,
 
+    /** Audio studios and dubbing preferences. */
+    AUDIO,
+
     /** AI. */
     AI,
 
