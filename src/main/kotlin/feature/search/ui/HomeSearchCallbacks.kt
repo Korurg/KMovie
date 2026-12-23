@@ -34,8 +34,8 @@ data class HomeSearchCallbacks(
     val onWatch: (SearchResult) -> Unit,
     /** Notice dismissed. */
     val onNoticeDismissed: () -> Unit,
-    /** Dubbing option picked. */
-    val onAudioOptionPicked: (AudioOption) -> Unit,
+    /** Dubbing option picked; the flag asks to remember it for the season. */
+    val onAudioOptionPicked: (AudioOption, Boolean) -> Unit,
     /** Dubbing picker dismissed. */
     val onAudioPickerDismissed: () -> Unit,
     /** Dubbing studio rating changed. */

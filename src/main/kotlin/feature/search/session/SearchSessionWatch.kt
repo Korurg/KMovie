@@ -26,7 +26,7 @@ internal fun SearchStateHolder.watchResult(result: SearchResult) {
 
 internal fun SearchStateHolder.handleAudioEvent(event: SearchAudioEvent) {
     when (event) {
-        is SearchAudioEvent.Picked -> audioChoice.answer(AudioChoiceResult(event.option))
+        is SearchAudioEvent.Picked -> audioChoice.answer(AudioChoiceResult(event.option, event.rememberForSeason))
         SearchAudioEvent.Dismissed -> audioChoice.cancel()
         is SearchAudioEvent.Rated -> rateAudio(event.option, event.rating)
     }
@@ -40,7 +40,7 @@ private fun SearchStateHolder.rateAudio(option: AudioOption, rating: Int) {
         mutableState.update { current ->
             val picker = current.audioPicker
             current.copy(
-                audioPicker = picker?.copy(options = updated),
+                audioPicker = picker?.copy(request = picker.request.copy(options = updated)),
                 rankingRevision = current.rankingRevision + 1,
             )
         }

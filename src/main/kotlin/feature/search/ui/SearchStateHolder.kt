@@ -47,7 +47,7 @@ class SearchStateHolder(internal val service: SearchScreenService, internal val 
     internal var currentAudioResult: SearchResult? = null
     internal val audioChoice = AudioChoiceSession { request ->
         mutableState.update { state ->
-            state.copy(audioPicker = request?.let { choice -> SearchAudioPickerUiState(choice.options) })
+            state.copy(audioPicker = request?.let(::SearchAudioPickerUiState))
         }
     }
 
