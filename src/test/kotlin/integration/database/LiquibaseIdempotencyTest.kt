@@ -16,8 +16,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The changelog runs more than once over the same database. The baseline is the only
- * migration, so a clean database gets the whole schema from that one changeset.
+ * The changelog runs more than once over the same database. Every migration is its
+ * own changeset with a versioned id, so a clean database gets the whole schema.
  */
 class LiquibaseIdempotencyTest {
 
@@ -48,13 +48,13 @@ class LiquibaseIdempotencyTest {
         }
 
     @Test
-    fun `the baseline is the only changeset and uses the versioned name`() {
+    fun `every applied changeset uses the versioned name`() {
         update()
 
         val ids = appliedIds()
         val pattern = Regex("""\d{14}-[a-z0-9-]+""")
 
-        assertEquals(1, ids.size, "expected one baseline changeset, got $ids")
+        assertTrue(ids.isNotEmpty(), "expected applied changesets")
         ids.forEach { id ->
             assertTrue(pattern.matches(id), "changeset id does not follow the versioned name: $id")
         }
