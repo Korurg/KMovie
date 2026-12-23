@@ -13,8 +13,8 @@ data class TasteCandidateRecord(
     val posterPath: String?,
     /** Media type. */
     val mediaType: MediaType,
-    /** Collection status. */
-    val status: TitleStatus,
+    /** Collection status, or `null` when the title has no collection mark. */
+    val status: TitleStatus?,
     /** TMDB genre identifiers for [mediaType]. */
     val genres: Set<Int>,
 )

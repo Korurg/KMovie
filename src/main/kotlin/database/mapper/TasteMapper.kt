@@ -29,7 +29,7 @@ internal fun TastePreference.toRecord(code: String): TastePreferenceRecord = Tas
 
 internal fun Title.toCandidateRecord(
     name: String,
-    status: TitleStatus,
+    status: TitleStatus?,
     posterPath: String?,
     genres: Set<Int>,
 ): TasteCandidateRecord = TasteCandidateRecord(
