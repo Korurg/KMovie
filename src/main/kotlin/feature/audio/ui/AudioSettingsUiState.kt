@@ -1,5 +1,6 @@
 package com.github.korurg.feature.audio.ui
 
+import com.github.korurg.feature.audio.domain.AudioSettingsSort
 import com.github.korurg.shared.i18n.MessageKey
 
 /** Immutable state of the audio settings page. */
@@ -12,4 +13,6 @@ data class AudioSettingsUiState(
     val sort: AudioSettingsSort = AudioSettingsSort.RATING,
     /** User-visible error of the last edit, if any. */
     val messageKey: MessageKey? = null,
+    /** Studio the last error belongs to, or `null` for a page-wide error such as adding a studio. */
+    val messageStudioId: Long? = null,
 )

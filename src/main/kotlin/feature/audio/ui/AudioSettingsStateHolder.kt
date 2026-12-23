@@ -2,7 +2,9 @@ package com.github.korurg.feature.audio.ui
 
 import com.github.korurg.feature.audio.AudioStudioSettingsService
 import com.github.korurg.feature.audio.AudioStudioSettingsService.Outcome
+import com.github.korurg.feature.audio.domain.AudioSettingsSort
 import com.github.korurg.feature.audio.domain.AudioStudioDetails
+import com.github.korurg.feature.audio.domain.arrangeAudioStudios
 import com.github.korurg.shared.i18n.MessageKey
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,7 +14,7 @@ import kotlinx.coroutines.flow.update
 /** Hoisted state and actions of the audio settings screen. */
 class AudioSettingsStateHolder(private val settings: AudioStudioSettingsService) {
 
-    private var allStudios: List<AudioStudioSettingsItem> = emptyList()
+    private var allStudios: List<AudioStudioDetails> = emptyList()
 
     private val _state = MutableStateFlow(AudioSettingsUiState())
 
@@ -21,7 +23,7 @@ class AudioSettingsStateHolder(private val settings: AudioStudioSettingsService)
 
     /** Loads the studios each time the page opens. */
     fun onScreenEntered() {
-        reload(messageKey = null)
+        reload()
     }
 
     /** Filters the list by studio names and aliases. */
@@ -29,7 +31,7 @@ class AudioSettingsStateHolder(private val settings: AudioStudioSettingsService)
         _state.update { current ->
             current.copy(
                 query = query,
-                studios = allStudios.arranged(query, current.sort),
+                studios = allStudios.arrangeAudioStudios(query, current.sort).map { it.toItem() },
             )
         }
     }
@@ -39,7 +41,7 @@ class AudioSettingsStateHolder(private val settings: AudioStudioSettingsService)
         _state.update { current ->
             current.copy(
                 sort = sort,
-                studios = allStudios.arranged(current.query, sort),
+                studios = allStudios.arrangeAudioStudios(current.query, sort).map { it.toItem() },
             )
         }
     }
@@ -47,29 +49,36 @@ class AudioSettingsStateHolder(private val settings: AudioStudioSettingsService)
     /** Stores the priority of a studio. */
     fun onRatingChanged(studioId: Long, rating: Int) {
         if (settings.setRating(studioId, rating) == null) {
-            _state.update { it.copy(messageKey = MessageKey.AUDIO_SETTINGS_NOT_FOUND) }
+            _state.update {
+                it.copy(
+                    messageKey = MessageKey.AUDIO_SETTINGS_NOT_FOUND,
+                    messageStudioId = studioId,
+                )
+            }
             return
         }
-        reload(messageKey = null)
+        reload()
     }
 
-    /** Creates a studio by hand. */
-    fun onStudioAdded(name: String) = applyOutcome(settings.createStudio(name))
+    /** Creates a studio by hand; returns whether the edit succeeded. */
+    fun onStudioAdded(name: String): Boolean = applyOutcome(settings.createStudio(name), studioId = null)
 
-    /** Renames a studio. */
-    fun onStudioRenamed(studioId: Long, name: String) = applyOutcome(settings.renameStudio(studioId, name))
+    /** Renames a studio; returns whether the edit succeeded. */
+    fun onStudioRenamed(studioId: Long, name: String): Boolean =
+        applyOutcome(settings.renameStudio(studioId, name), studioId)
 
-    /** Adds a spelling to a studio. */
-    fun onAliasAdded(studioId: Long, alias: String) = applyOutcome(settings.addAlias(studioId, alias))
+    /** Adds a spelling to a studio; returns whether the edit succeeded. */
+    fun onAliasAdded(studioId: Long, alias: String): Boolean =
+        applyOutcome(settings.addAlias(studioId, alias), studioId)
 
-    /** Removes a spelling from a studio. */
-    fun onAliasRemoved(studioId: Long, normalizedKey: String) =
-        applyOutcome(settings.removeAlias(studioId, normalizedKey))
+    /** Removes a spelling from a studio; returns whether the edit succeeded. */
+    fun onAliasRemoved(studioId: Long, normalizedKey: String): Boolean =
+        applyOutcome(settings.removeAlias(studioId, normalizedKey), studioId)
 
-    /** Deletes a studio with its aliases and preferences. */
-    fun onStudioDeleted(studioId: Long) = applyOutcome(settings.deleteStudio(studioId))
+    /** Deletes a studio with its aliases and preferences; returns whether the edit succeeded. */
+    fun onStudioDeleted(studioId: Long): Boolean = applyOutcome(settings.deleteStudio(studioId), studioId)
 
-    private fun applyOutcome(outcome: Outcome) {
+    private fun applyOutcome(outcome: Outcome, studioId: Long?): Boolean {
         val message: MessageKey? = when (outcome) {
             is Outcome.Updated, is Outcome.Deleted -> null
             is Outcome.InvalidName -> MessageKey.AUDIO_SETTINGS_INVALID_NAME
@@ -78,18 +87,20 @@ class AudioSettingsStateHolder(private val settings: AudioStudioSettingsService)
             is Outcome.ProtectedAlias -> MessageKey.AUDIO_SETTINGS_PROTECTED_ALIAS
         }
         if (message == null) {
-            reload(messageKey = null)
-        } else {
-            _state.update { it.copy(messageKey = message) }
+            reload()
+            return true
         }
+        _state.update { it.copy(messageKey = message, messageStudioId = studioId) }
+        return false
     }
 
-    private fun reload(messageKey: MessageKey?) {
-        allStudios = settings.studioSettings().map { it.toItem() }
+    private fun reload() {
+        allStudios = settings.studioSettings()
         _state.update { current ->
             current.copy(
-                studios = allStudios.arranged(current.query, current.sort),
-                messageKey = messageKey,
+                studios = allStudios.arrangeAudioStudios(current.query, current.sort).map { it.toItem() },
+                messageKey = null,
+                messageStudioId = null,
             )
         }
     }
@@ -107,27 +118,3 @@ private fun AudioStudioDetails.toItem(): AudioStudioSettingsItem = AudioStudioSe
         )
     },
 )
-
-private fun List<AudioStudioSettingsItem>.arranged(
-    query: String,
-    sort: AudioSettingsSort,
-): List<AudioStudioSettingsItem> {
-    val needle = query.trim().lowercase()
-    val filtered = if (needle.isEmpty()) {
-        this
-    } else {
-        filter { item ->
-            item.name.lowercase().contains(needle) ||
-                item.aliases.any { it.alias.lowercase().contains(needle) }
-        }
-    }
-    return when (sort) {
-        AudioSettingsSort.RATING -> filtered.sortedWith(
-            compareByDescending<AudioStudioSettingsItem> { it.rating }.thenBy { it.name.lowercase() },
-        )
-
-        AudioSettingsSort.NAME -> filtered.sortedWith(
-            compareBy<AudioStudioSettingsItem> { it.name.lowercase() }.thenByDescending { it.rating },
-        )
-    }
-}
