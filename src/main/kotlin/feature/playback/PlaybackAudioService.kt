@@ -2,14 +2,16 @@ package com.github.korurg.feature.playback
 
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.application.WatchProgressRecord
+import com.github.korurg.feature.audio.AudioService
 import com.github.korurg.feature.playback.client.AudioStartupTarget
-import com.github.korurg.feature.playback.client.PlaybackHooks
 import com.github.korurg.feature.playback.client.VlcTrackSwitcher
 import com.github.korurg.feature.playback.domain.PlaybackChoice
 import com.github.korurg.feature.playback.domain.PreferredAudio
 import com.github.korurg.feature.playback.domain.VlcAudioStream
 import com.github.korurg.feature.playback.domain.VlcLaunch
-import com.github.korurg.feature.playback.domain.studioFor
+import com.github.korurg.feature.playback.mapper.audioName
+import com.github.korurg.feature.playback.mapper.studioId
+import com.github.korurg.feature.playback.mapper.toAudioOption
 import com.github.korurg.shared.audio.AudioChoiceRequest
 import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioOption
@@ -34,7 +36,7 @@ private const val APPLY_PREFERRED_POLL_MS = 500L
 /** Dubbing preference resolution, storage, post-start choice and one-shot audio application. */
 class PlaybackAudioService(
     private val progress: WatchProgressRepository,
-    private val hooks: PlaybackHooks,
+    private val audio: AudioService,
     private val ioDispatcher: CoroutineDispatcher,
     private val scope: CoroutineScope,
     private val switchTrack: suspend (VlcLaunch, Int) -> Boolean = VlcTrackSwitcher::selectAudioTrack,
@@ -59,7 +61,16 @@ class PlaybackAudioService(
         resumed?.audioStudioId != null -> PreferredAudio(resumed.audioStudioId, resumed.audioTrackIndex)
 
         titleId != null -> PreferredAudio(
-            loadPreferredStudio(hooks, ioDispatcher, titleId, request.seasonNumber),
+            withContext(ioDispatcher) {
+                val seasonStudio = request.seasonNumber?.let { season ->
+                    runCatchingCancellable { audio.preferredForSeason(titleId, season).studioId() }
+                        .onFailure { logger.error(it) { "database: cannot read dubbing preference" } }
+                        .getOrNull()
+                }
+                seasonStudio ?: runCatchingCancellable { audio.preferredForTitle(titleId).studioId() }
+                    .onFailure { logger.error(it) { "database: cannot read dubbing preference" } }
+                    .getOrNull()
+            },
             null,
         )
 
@@ -87,12 +98,12 @@ class PlaybackAudioService(
         withContext(ioDispatcher) {
             runCatchingCancellable {
                 val name = choice.stream.title?.takeIf { it.isNotBlank() } ?: choice.stream.language
-                val studioId = hooks.audio.rememberStudioForStreamTitle(name) ?: return@runCatchingCancellable
+                val studioId = audio.rememberStreamTitle(name).studioId() ?: return@runCatchingCancellable
                 val audioIndex = choice.audioStreams.indexOf(choice.stream).takeIf { it >= 0 }
                 progress.saveAudioChoice(choice.hash, choice.filePath, choice.fileIndex, studioId, audioIndex)
-                choice.titleId?.let { hooks.audio.rememberTitleChoice(it, studioId) }
+                choice.titleId?.let { audio.rememberTitleChoice(it, studioId) }
                 if (choice.rememberForSeason && choice.titleId != null && choice.seasonNumber != null) {
-                    hooks.audio.rememberSeasonChoice(choice.titleId, choice.seasonNumber, studioId)
+                    audio.rememberSeasonChoice(choice.titleId, choice.seasonNumber, studioId)
                 }
             }.onFailure { logger.error(it) { "database: cannot save chosen dubbing" } }
         }
@@ -104,11 +115,15 @@ class PlaybackAudioService(
             val (token, streams) = synchronized(lock) { pendingDeferred to pendingStreams }
             if (token == null || streams.isEmpty()) return@launch
             withContext(ioDispatcher) {
-                runCatchingCancellable { hooks.audio.rateOption(option, rating) }
+                runCatchingCancellable { audio.rate(option, rating) }
                     .onFailure { logger.error(it) { "database: cannot save the audio rating" } }
             }
             val updated = withContext(ioDispatcher) {
-                runCatchingCancellable { hooks.audio.optionsForStreams(streams) }
+                runCatchingCancellable {
+                    streams.mapIndexed { index, stream ->
+                        stream.toAudioOption(index, audio.optionForName(stream.audioName(), index))
+                    }
+                }
                     .onFailure { logger.error(it) { "audio: cannot read the audio options" } }
                     .getOrDefault(emptyList())
             }
@@ -164,7 +179,16 @@ class PlaybackAudioService(
         }
         val preferred = target.preferred
         val match = preferred.studioId?.let { studioId ->
-            matchingStream(hooks, ioDispatcher, studioId, streams)
+            withContext(ioDispatcher) {
+                streams.firstOrNull { stream ->
+                    val resolved = runCatchingCancellable {
+                        audio.findStudioForTitle(stream.title).studioId()
+                    }
+                        .onFailure { logger.error(it) { "database: cannot resolve the studio of a VLC stream" } }
+                        .getOrNull()
+                    resolved == studioId
+                }
+            }
         }
         if (preferred.studioId != null && match != null) {
             if (preferred.trackIndex == null) {
@@ -184,7 +208,11 @@ class PlaybackAudioService(
             return
         }
         val options = withContext(ioDispatcher) {
-            runCatchingCancellable { hooks.audio.optionsForStreams(streams) }
+            runCatchingCancellable {
+                streams.mapIndexed { index, stream ->
+                    stream.toAudioOption(index, audio.optionForName(stream.audioName(), index))
+                }
+            }
                 .onFailure { logger.error(it) { "audio: cannot read the audio options" } }
                 .getOrDefault(emptyList())
         }
@@ -260,21 +288,6 @@ private suspend fun awaitAudioStreams(target: AudioStartupTarget): List<VlcAudio
     return target.running.audioStreams
 }
 
-private suspend fun matchingStream(
-    hooks: PlaybackHooks,
-    ioDispatcher: CoroutineDispatcher,
-    studioId: Long,
-    streams: List<VlcAudioStream>,
-): VlcAudioStream? = withContext(ioDispatcher) {
-    for (stream in streams) {
-        val resolved = runCatchingCancellable { hooks.audio.studioFor(stream) }
-            .onFailure { logger.error(it) { "database: cannot resolve the studio of a VLC stream" } }
-            .getOrNull()
-        if (resolved == studioId) return@withContext stream
-    }
-    null
-}
-
 private fun playbackChoiceFor(
     target: AudioStartupTarget,
     stream: VlcAudioStream,
@@ -290,19 +303,3 @@ private fun playbackChoiceFor(
     stream = stream,
     audioStreams = streams,
 )
-
-private suspend fun loadPreferredStudio(
-    hooks: PlaybackHooks,
-    ioDispatcher: CoroutineDispatcher,
-    titleId: Long,
-    seasonNumber: Int?,
-): Long? = withContext(ioDispatcher) {
-    val seasonStudio = seasonNumber?.let { season ->
-        runCatchingCancellable { hooks.audio.preferredStudioForSeason(titleId, season) }
-            .onFailure { logger.error(it) { "database: cannot read dubbing preference" } }
-            .getOrNull()
-    }
-    seasonStudio ?: runCatchingCancellable { hooks.audio.preferredStudioForTitle(titleId) }
-        .onFailure { logger.error(it) { "database: cannot read dubbing preference" } }
-        .getOrNull()
-}

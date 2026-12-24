@@ -1,15 +1,11 @@
 package com.github.korurg.feature.playback.client
 
-import com.github.korurg.feature.playback.domain.AudioSelectionPort
-import com.github.korurg.feature.playback.domain.NoAudioSelection
 import com.github.korurg.shared.playback.PlaybackRequest
 
 /** Side-effect hooks the player uses without depending on title or episode models. */
 class PlaybackHooks(
     /** Callback invoked on executable provider. */
     val executableProvider: () -> String,
-    /** Audio. */
-    val audio: AudioSelectionPort = NoAudioSelection,
     /** Command builder. */
     val commandBuilder: VlcCommandBuilder = VlcCommandBuilder(),
     /**
