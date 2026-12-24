@@ -44,6 +44,9 @@ class TorrentsStateHolder(private val service: TorrentsService, private val scop
         scope.launch {
             service.serverState.collect { serverState -> updateState { it.copy(serverState = serverState) } }
         }
+        scope.launch {
+            service.loading.collect { loading -> updateState { it.copy(loading = loading) } }
+        }
     }
 
     /** Starts polling when the screen becomes visible. */

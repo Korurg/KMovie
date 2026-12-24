@@ -46,4 +46,6 @@ data class TorrentsUiState(
     val notice: MessageKey? = null,
     /** Resume positions by hash and file path. */
     val progressByHash: Map<String, Map<String, Int>> = emptyMap(),
+    /** Whether the initial torrent list is still loading or TorrServer is preparing. */
+    val loading: Boolean = true,
 )

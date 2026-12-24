@@ -5,6 +5,7 @@ import com.github.korurg.feature.torrents.domain.TorrentItem
 import com.github.korurg.feature.torrents.domain.TorrentLinkData
 import com.github.korurg.feature.torrents.domain.TorrentStorage
 import com.github.korurg.feature.torrents.domain.TorrentsError
+import com.github.korurg.feature.torrents.domain.TorrentsLoadingState
 import com.github.korurg.feature.torrents.domain.TorrentsServerState
 import com.github.korurg.feature.torrents.mapper.toLinkData
 import com.github.korurg.feature.torrents.mapper.toTorrentAddOutcome
@@ -72,18 +73,27 @@ class TorrentsService(
     /** Current TorrServer lifecycle. */
     val serverState: StateFlow<TorrentsServerState> = _serverState.asStateFlow()
 
+    private val _loading = MutableStateFlow(true)
+
+    /** Whether the first list is still pending or TorrServer is preparing. */
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+
     /** Cache limit per torrent from the current configuration. */
     val cacheLimitBytes: Long get() = torrServer.config.cachePerTorrentBytes
 
     private var snapshots: List<TorrentSnapshot> = emptyList()
     private var polling: Job? = null
+    private val loadingState = TorrentsLoadingState()
 
     /** `null` after a success, otherwise whether the last poll failed with unavailability. */
     private var lastUnavailable: Boolean? = null
 
     init {
         scope.launch {
-            torrServer.state.collect { state -> _serverState.value = state.toTorrentsServerState() }
+            torrServer.state.collect { state ->
+                _serverState.value = state.toTorrentsServerState()
+                _loading.value = loadingState.isLoading(_serverState.value)
+            }
         }
     }
 
@@ -136,6 +146,8 @@ class TorrentsService(
                 lastUnavailable = unavailable
                 _error.value = if (unavailable) TorrentsError.UNAVAILABLE else TorrentsError.LIST_FAILED
             }
+        loadingState.onInitialListFinished()
+        _loading.value = loadingState.isLoading(_serverState.value)
     }
 
     /** Release rows for the current torrents; a failure here must not break the list. */
