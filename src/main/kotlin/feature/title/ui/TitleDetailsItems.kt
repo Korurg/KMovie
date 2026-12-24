@@ -4,10 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -102,13 +100,7 @@ internal fun LazyListScope.releaseListItems(
     adding: Set<String>,
 ) {
     when {
-        model.loading -> item(key = "loading") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(localizedText("searching"), color = MaterialTheme.colorScheme.primary)
-            }
-        }
+        model.loading -> items(RELEASE_SKELETON_COUNT) { ReleaseRowSkeleton() }
 
         model.error != null -> item(key = "error") {
             Text(localizedText(model.error), color = MaterialTheme.colorScheme.error)

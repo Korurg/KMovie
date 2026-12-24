@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.github.korurg.feature.title.domain.TitleOpenTarget
+import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.window.MonitorSize
 import com.github.korurg.ui.widgets.AudioChoiceDialog
 import org.koin.compose.koinInject
@@ -28,8 +29,7 @@ fun TitlePageHost(target: TitleOpenTarget?, monitorSize: MonitorSize? = null, on
     LaunchedEffect(monitorSize) {
         holder.onMonitorSizeChanged(monitorSize)
     }
-    if (state.target == null) return
-    val model = TitleDetailsModel.from(state) ?: return
+    val openTarget = state.target ?: return
     val actions = remember(holder, onBack) {
         TitleDetailsActions(
             onSeasonSelected = holder::onSeasonSelected,
@@ -47,6 +47,16 @@ fun TitlePageHost(target: TitleOpenTarget?, monitorSize: MonitorSize? = null, on
             onFavoriteToggle = holder.onFavoriteToggle,
         )
     }
+    val model = TitleDetailsModel.from(state)
+    if (model == null) {
+        if (state.detailsLoading) {
+            TitleDetailsSkeleton(
+                isSeries = openTarget.isSeries(),
+                onBack = actions.onBack,
+            )
+        }
+        return
+    }
     TitleDetailsPage(
         model = model,
         actions = actions,
@@ -60,4 +70,10 @@ fun TitlePageHost(target: TitleOpenTarget?, monitorSize: MonitorSize? = null, on
             onRatingChange = holder::onAudioRatingChanged,
         )
     }
+}
+
+private fun TitleOpenTarget.isSeries(): Boolean = when (this) {
+    is TitleOpenTarget.Tmdb -> type == MediaType.TV
+    is TitleOpenTarget.Release -> type == MediaType.TV
+    is TitleOpenTarget.Resume -> type == MediaType.TV
 }
