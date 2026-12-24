@@ -1,5 +1,6 @@
 package com.github.korurg.feature.title.domain
 
+import com.github.korurg.feature.torrserver.domain.extractInfohash
 import com.github.korurg.shared.episode.EpisodeNameParser
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.ranking.ReleaseEvaluation
@@ -50,6 +51,10 @@ fun pickEpisodeRelease(
     bestKey = bestKey,
     evaluations = evaluations,
 )
+
+/** Whether this release is the torrent with [hash]. */
+fun SearchResult.matchesTorrentHash(hash: String): Boolean =
+    torrentLink?.let(::extractInfohash)?.equals(hash, ignoreCase = true) == true
 
 /**
  * A release title has no file extension, while the shared parser expects a path and

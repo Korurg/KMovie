@@ -2,6 +2,7 @@ package com.github.korurg.feature.title.session
 
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleWatchOutcome
+import com.github.korurg.feature.title.domain.matchesTorrentHash
 import com.github.korurg.feature.title.ui.TitleStateHolder
 import com.github.korurg.feature.title.ui.mapper.toMessageKey
 import com.github.korurg.shared.audio.AudioChoiceRequest
@@ -16,10 +17,21 @@ import kotlinx.coroutines.launch
 private val logger = KotlinLogging.logger {}
 
 internal fun TitleStateHolder.playEpisodeFile(episode: TitleEpisodeRow) {
-    val titleId = mutableState.value.storedTitleId
+    val snapshot = mutableState.value
+    val generation = loadGeneration
+    audioReleaseKey = episode.torrentHash?.let { hash ->
+        snapshot.response.items.firstOrNull { it.matchesTorrentHash(hash) }?.key
+    }
+    val titleId = snapshot.storedTitleId
     scope.launch {
-        runCatchingCancellable { screen.playEpisode(titleId, episode) }
-            .onFailure { logger.error(it) { "title: cannot play the episode" } }
+        val pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult? = { request ->
+            audioChoice.await(request)
+        }
+        val outcome = runCatchingCancellable {
+            screen.playEpisode(titleId, episode, pickAudio)
+        }.onFailure { logger.error(it) { "title: cannot play the episode" } }
+            .getOrNull()
+        finishWatch(outcome, generation)
     }
 }
 

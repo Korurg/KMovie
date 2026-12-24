@@ -7,6 +7,7 @@ import com.github.korurg.feature.title.domain.TitleReleaseQuery
 import com.github.korurg.feature.title.domain.TitleReleaseResponse
 import com.github.korurg.feature.title.domain.TitleTorrent
 import com.github.korurg.feature.title.domain.facts
+import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.ranking.ReleaseEvaluation
 import com.github.korurg.shared.status.TitleStatus
@@ -19,6 +20,8 @@ data class TitleDetailsModel(
     val episodes: TitleEpisodesModel,
     /** Selected season. */
     val selectedSeason: Int?,
+    /** What pressing play on each episode row does. */
+    val playActions: Map<EpisodeRef, EpisodePlayAction> = emptyMap(),
     /** Torrents. */
     val torrents: List<TitleTorrent> = emptyList(),
     /** Hash of the torrent the card is associated with: its resume file, else the newest. */
@@ -54,10 +57,14 @@ data class TitleDetailsModel(
         /** Projects the immutable screen state into the rendering model; `null` before the card exists. */
         fun from(state: TitleUiState): TitleDetailsModel? {
             val card = state.card ?: return null
+            val playActions = state.episodes.seasons
+                .flatMap { it.episodes }
+                .associate { row -> row.ref to state.episodePlayAction(row) }
             return TitleDetailsModel(
                 card = card,
                 episodes = state.episodes,
                 selectedSeason = state.selectedSeason,
+                playActions = playActions,
                 torrents = state.torrents,
                 currentTorrentHash = card.resumeFile?.torrentHash,
                 releaseQuery = state.releaseQuery ?: TitleReleaseQuery("", null),

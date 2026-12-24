@@ -1,17 +1,23 @@
 package com.github.korurg.unit.feature.title.ui
 
+import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
+import com.github.korurg.feature.title.domain.TitleEpisodesModel
 import com.github.korurg.feature.title.domain.TitleReleaseResponse
+import com.github.korurg.feature.title.domain.TitleSeasonRow
 import com.github.korurg.feature.title.ui.EpisodePlayAction
 import com.github.korurg.feature.title.ui.EpisodePlayBlock
+import com.github.korurg.feature.title.ui.TitleDetailsModel
 import com.github.korurg.feature.title.ui.TitleUiState
 import com.github.korurg.feature.title.ui.episodePlayAction
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.i18n.MessageKey
+import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /** What each episode row offers to play: its file, a suitable release, or a reason. */
 class EpisodePlayResolverTest {
@@ -159,5 +165,34 @@ class EpisodePlayResolverTest {
             EpisodePlayAction.Release(matching),
             state.episodePlayAction(row(season = 2, episode = 4)),
         )
+    }
+
+    @Test
+    fun `the details model maps a play action for every episode row`() {
+        val fileRow = row(episode = 1, filePath = "Show/S01E01.mkv")
+        val releaseRow = row(episode = 2)
+        val matching = release("Show S01E02")
+        val episodes = TitleEpisodesModel(
+            seasons = listOf(
+                TitleSeasonRow(
+                    season = 1,
+                    name = null,
+                    airYear = null,
+                    episodes = listOf(fileRow, releaseRow),
+                    knownEpisodes = 2,
+                    availableEpisodes = 1,
+                ),
+            ),
+            continueWatching = null,
+        )
+        val state = state(items = listOf(matching)).copy(
+            card = TitleCardModel(mediaType = MediaType.TV, title = "Show"),
+            episodes = episodes,
+        )
+
+        val model = assertNotNull(TitleDetailsModel.from(state))
+
+        assertEquals(EpisodePlayAction.File, model.playActions[fileRow.ref])
+        assertEquals(EpisodePlayAction.Release(matching), model.playActions[releaseRow.ref])
     }
 }

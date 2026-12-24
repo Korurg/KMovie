@@ -10,6 +10,7 @@ import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleCatalog
 import com.github.korurg.feature.title.domain.TitleCatalogUpdate
+import com.github.korurg.feature.title.domain.TitleEpisodePlayback
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleEpisodesModel
 import com.github.korurg.feature.title.domain.TitleLoadResult
@@ -21,6 +22,7 @@ import com.github.korurg.feature.title.domain.TitleSearchQuery
 import com.github.korurg.feature.title.domain.TitleTorrent
 import com.github.korurg.feature.title.domain.TitleWatchFailure
 import com.github.korurg.feature.title.domain.TitleWatchOutcome
+import com.github.korurg.feature.title.domain.matchesTorrentHash
 import com.github.korurg.feature.title.mapper.toCatalog
 import com.github.korurg.feature.title.mapper.toEpisodeResumeFile
 import com.github.korurg.feature.title.mapper.toEpisodeTarget
@@ -248,9 +250,14 @@ class TitleScreenScenarioService internal constructor(
                 .getOrDefault(emptyList())
         }
 
-    suspend fun playEpisode(titleId: Long?, episode: TitleEpisodeRow) {
-        val hash = episode.torrentHash ?: return
-        val path = episode.filePath ?: return
+    suspend fun playEpisode(
+        titleId: Long?,
+        episode: TitleEpisodeRow,
+        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+    ): TitleWatchOutcome {
+        val hash = episode.torrentHash ?: return TitleWatchOutcome.Failed(TitleWatchFailure.UNEXPECTED)
+        val path = episode.filePath ?: return TitleWatchOutcome.Failed(TitleWatchFailure.UNEXPECTED)
+        val release = resultsByKey.values.firstOrNull { it.matchesTorrentHash(hash) }
         // The mapping is the authority on the file; the index is only a hint, but it
         // saves a status round trip when it is known.
         val file = if (episode.fileIndex > 0) {
@@ -266,16 +273,17 @@ class TitleScreenScenarioService internal constructor(
                 }
                 .getOrNull() ?: TorrentFile(0, path)
         }
-        playbackPort.play(
-            PlaybackRequest(
-                torrentHash = hash,
-                filePath = path,
-                fileIndex = file.id,
-                fallbackFile = file,
-                titleId = titleId,
-                seasonNumber = episode.ref.season,
-                restartFromBeginning = episode.progress?.watchedToEnd == true,
-            ),
+        val playback = TitleEpisodePlayback(
+            torrentHash = hash,
+            filePath = path,
+            fileId = file.id,
+            release = release,
+            titleId = titleId,
+            seasonNumber = episode.ref.season,
+            restartFromBeginning = episode.progress?.watchedToEnd == true,
         )
+        return runCatchingCancellable { watchPort.playEpisodeFile(playback, pickAudio) }
+            .onFailure { logger.error(it) { "library: play episode failed unexpectedly" } }
+            .getOrDefault(TitleWatchOutcome.Failed(TitleWatchFailure.UNEXPECTED))
     }
 }

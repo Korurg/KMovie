@@ -126,7 +126,7 @@ class TitleStateHolderTest {
             on { search(any()) } doReturn searchOutcome
             on { watch(any(), anyOrNull(), anyOrNull(), any(), anyOrNull()) } doReturn watchOutcome
             on { watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull()) } doReturn watchOutcome
-            on { playEpisode(any(), any()) } doSuspendableAnswer { Unit }
+            on { playEpisode(any(), any(), any()) } doReturn watchOutcome
             on { reload(any(), any(), anyOrNull(), any()) } doReturn TitleReloadResult(
                 TitleEpisodesModel.EMPTY,
                 emptyList(),
@@ -435,7 +435,7 @@ class TitleStateHolderTest {
         state.onPlayEpisode(row)
 
         runBlocking {
-            verify(fixture.screen).playEpisode(42L, row)
+            verify(fixture.screen).playEpisode(eq(42L), eq(row), any())
             verify(fixture.screen, never()).watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull())
         }
     }
@@ -463,7 +463,7 @@ class TitleStateHolderTest {
             )
         }
         assertEquals(MessageKey.WATCHING, state.state.value.notice)
-        runBlocking { verify(fixture.screen, never()).playEpisode(any(), any()) }
+        runBlocking { verify(fixture.screen, never()).playEpisode(any(), any(), any()) }
     }
 
     @Test
@@ -494,7 +494,7 @@ class TitleStateHolderTest {
         state.onPlayEpisode(episodeRow(episode = 2))
 
         runBlocking {
-            verify(fixture.screen, never()).playEpisode(any(), any())
+            verify(fixture.screen, never()).playEpisode(any(), any(), any())
             verify(fixture.screen, never()).watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull())
         }
     }

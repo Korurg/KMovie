@@ -29,9 +29,10 @@ object EpisodeNameParser {
      * Version 2 added the number-first season folder and the `1-01` release index.
      * Version 3 added the `ep` spelling (`Sherlock.s01ep01`) that VLC-era packs use;
      * before it the file read as a season pack and every episode of a season pointed
-     * at one row.
+     * at one row. Version 4 added an episode number before a title inside a season
+     * folder (`Season_15/01. Title.mkv`).
      */
-    const val VERSION: Int = 3
+    const val VERSION: Int = 4
 
     private const val MAX_SEASON = 50
     private const val MAX_EPISODE = 2000
@@ -60,6 +61,13 @@ object EpisodeNameParser {
     /** The number-first folder of the same packs: `1 Сезон`, `2 Season`. */
     private val seasonFolderReverse = Regex("""(?iu)^(\d{1,2})[\s._-]*(?:season|сезон|сезоны)$""")
     private val bareNumber = Regex("""(?iu)^(?:ep?|e|серия|серии|сезон|s)?[\s._-]*(\d{1,4})$""")
+
+    /**
+     * An episode number at the start of a file name followed by a title:
+     * `01. Назад и в будущее`, `02 - Title`. Only read when a season is already known
+     * from the folder or fallback, so a film or a season-less file is not guessed.
+     */
+    private val leadingEpisode = Regex("""(?iu)^(?:ep?|e|серия|серии)?[\s._-]*(\d{1,4})[\s._-]+(?=[^\s\d])""")
 
     /**
      * Parses [path], which may include folders: `Show/Season 2/03.mkv`.
@@ -112,11 +120,17 @@ object EpisodeNameParser {
             return ParsedEpisode(season = pair.first, episode = pair.second, episodeEnd = null)
         }
         val episode = bareNumber.matchEntire(name)?.groupValues?.get(1)?.toIntOrNull()
-        return if (episode != null && episode.isValidEpisode() && knownSeason != null) {
-            ParsedEpisode(season = knownSeason, episode = episode, episodeEnd = null)
+        if (episode != null && episode.isValidEpisode() && knownSeason != null) {
+            return ParsedEpisode(season = knownSeason, episode = episode, episodeEnd = null)
+        }
+        val leading = if (knownSeason != null) {
+            leadingEpisode.find(name)?.groupValues?.get(1)?.toIntOrNull()
+                ?.takeIf { it.isValidEpisode() }
+                ?.let { ParsedEpisode(season = knownSeason, episode = it, episodeEnd = null) }
         } else {
             null
         }
+        return leading
     }
 
     private fun validPair(match: MatchResult): Pair<Int, Int>? {

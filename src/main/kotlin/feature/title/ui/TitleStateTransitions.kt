@@ -21,7 +21,7 @@ internal fun TitleUiState.withEpisodes(next: TitleEpisodesModel, card: TitleCard
     val upNext = next.upNext
     return copy(
         episodes = next,
-        season = if (upNext != null && !seasonFilterPinned) upNext.ref.season else season,
+        season = if (upNext != null && !seasonFilterPinned && !seasonListPinned) upNext.ref.season else season,
         selectedSeason = if (seasonListPinned) {
             selectedSeason
         } else {

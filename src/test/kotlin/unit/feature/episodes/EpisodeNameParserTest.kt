@@ -125,6 +125,21 @@ class EpisodeNameParserTest {
         assertParsed(path, season?.toIntOrNull(), episode?.toIntOrNull())
     }
 
+    @ParameterizedTest(name = "episode before a title: {0}")
+    @CsvSource(
+        delimiterString = "|",
+        value = [
+            "Supernatural/Season_15/01. Назад и в будущее.mkv|15|1",
+            "Show/Season 2/03 - Title.mkv|2|3",
+            "Show/Season 2/00. Special.mkv|2|0",
+            // Without a season the leading number is still not an episode.
+            "01. Title.mkv||",
+        ],
+    )
+    fun `an episode number before a title uses the folder season`(path: String, season: String?, episode: String?) {
+        assertParsed(path, season?.toIntOrNull(), episode?.toIntOrNull())
+    }
+
     @ParameterizedTest(name = "nearest season folder: {0}")
     @CsvSource(
         delimiterString = "|",

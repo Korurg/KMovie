@@ -36,7 +36,9 @@ import com.github.korurg.feature.title.domain.TitleEpisodeProgress
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleEpisodesModel
 import com.github.korurg.feature.title.domain.TitleSeasonRow
+import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.ui.i18n.localizedText
+import com.github.korurg.ui.theme.CardColor
 import com.github.korurg.ui.theme.EpisodeStillGradients
 import com.github.korurg.ui.theme.WatchedColor
 import com.github.korurg.ui.widgets.Poster
@@ -52,15 +54,16 @@ private const val PERCENT = 100
  * still listed, so the user sees what is missing rather than nothing.
  *
  * The card is the mockup's: one titled card, season chips inside it, rows with a
- * thumbnail, a name, a runtime and an air date, and one trailing control — a filled
- * play circle for a downloaded episode, a grey one for an episode that is missing.
+ * thumbnail, a name, a runtime and an air date, and one trailing control — an active
+ * play control for a downloaded episode or one with a suitable release, a muted
+ * non-clickable one with the reason when no release can start it.
  */
 @Composable
 fun SeasonEpisodes(
     episodes: TitleEpisodesModel,
     selectedSeason: Int?,
-    onSeasonSelected: (Int) -> Unit,
-    onPlay: (TitleEpisodeRow) -> Unit,
+    playActions: Map<EpisodeRef, EpisodePlayAction>,
+    actions: TitleDetailsActions,
     modifier: Modifier = Modifier,
 ) {
     if (episodes.seasons.isEmpty()) return
@@ -86,7 +89,9 @@ fun SeasonEpisodes(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(top = 10.dp),
         ) {
-            episodes.seasons.forEach { row -> SeasonChip(row, row.season == season.season, onSeasonSelected) }
+            episodes.seasons.forEach { row ->
+                SeasonChip(row, row.season == season.season, actions.onSeasonSelected)
+            }
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -109,8 +114,12 @@ fun SeasonEpisodes(
             )
         }
         val continueRef = episodes.continueWatching?.ref
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 6.dp)) {
-            season.episodes.forEach { row -> EpisodeLine(row, onPlay, isCurrent = row.ref == continueRef) }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 10.dp)) {
+            season.episodes.forEach { row ->
+                val playAction = playActions[row.ref]
+                    ?: EpisodePlayAction.Unavailable(EpisodePlayBlock.NO_RELEASE)
+                EpisodeLine(row, playAction, actions.onPlayEpisode, isCurrent = row.ref == continueRef)
+            }
         }
     }
 }
@@ -149,50 +158,61 @@ private fun SeasonChip(season: TitleSeasonRow, selected: Boolean, onSelect: (Int
  * One episode: number, still, name, runtime with air date, and its state.
  *
  * The state has three shapes and they are exclusive: watched (green tick), in
- * progress (percent and a bar), or not started. An episode with no file shows no
- * play button at all — pressing it could only fail. [isCurrent] is the episode
- * the card resumes from: its name turns primary so the row the hero names is
- * obvious in the list.
+ * progress (percent and a bar), or not started. A row without a file or a suitable
+ * release shows why it cannot start. [isCurrent] is the episode the card resumes
+ * from: its name turns primary so the row the hero names is obvious in the list.
  */
 @Composable
-fun EpisodeLine(row: TitleEpisodeRow, onPlay: (TitleEpisodeRow) -> Unit, isCurrent: Boolean = false) {
+fun EpisodeLine(
+    row: TitleEpisodeRow,
+    playAction: EpisodePlayAction,
+    onPlay: (TitleEpisodeRow) -> Unit,
+    isCurrent: Boolean = false,
+) {
     val progress = row.progress
     val watched = progress?.watchedToEnd == true
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        color = CardColor,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        EpisodeNumber(row, watched)
-        EpisodeThumb(row)
-        // The text column takes the rest of the row (`weight(1f)`), so every row's
-        // column is the same width and the play buttons line up in one column at the
-        // right edge. Sized by its content instead, the column widened with the
-        // length of the name and the button drifted from row to row.
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            EpisodeName(row, watched, isCurrent)
-            // The file name is what the user sees in TorrServer and on disk, so it sits
-            // under the episode name: the two are not always the same title.
-            row.fileName?.takeIf { it.isNotBlank() }?.let { name ->
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            EpisodeNumber(row, watched)
+            EpisodeThumb(row)
+            // The text column takes the rest of the row (`weight(1f)`), so every row's
+            // column is the same width and the play buttons line up in one column at the
+            // right edge. Sized by its content instead, the column widened with the
+            // length of the name and the button drifted from row to row.
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                EpisodeName(row, watched, isCurrent)
+                // The file name is what the user sees in TorrServer and on disk, so it sits
+                // under the episode name: the two are not always the same title.
+                row.fileName?.takeIf { it.isNotBlank() }?.let { name ->
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                EpisodeMetaRow(row, watched, progress, playAction)
+                if (!watched && progress?.started == true) {
+                    ProgressFraction(progress.fraction)
+                }
             }
-            EpisodeMetaRow(row, watched, progress)
-            if (!watched && progress?.started == true) {
-                ProgressFraction(progress.fraction)
-            }
+            EpisodeTrailing(row, watched, playAction, onPlay)
         }
-        EpisodeTrailing(row, watched, onPlay)
     }
 }
 
@@ -225,7 +245,12 @@ private fun EpisodeName(row: TitleEpisodeRow, watched: Boolean, isCurrent: Boole
 }
 
 @Composable
-private fun EpisodeMetaRow(row: TitleEpisodeRow, watched: Boolean, progress: TitleEpisodeProgress?) {
+private fun EpisodeMetaRow(
+    row: TitleEpisodeRow,
+    watched: Boolean,
+    progress: TitleEpisodeProgress?,
+    playAction: EpisodePlayAction,
+) {
     val colors = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         row.runtimeMinutes?.let {
@@ -239,6 +264,12 @@ private fun EpisodeMetaRow(row: TitleEpisodeRow, watched: Boolean, progress: Tit
             Text(it, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
         when {
+            !row.available && playAction is EpisodePlayAction.Unavailable -> Text(
+                localizedText(playAction.reason.toMessageKey()),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.outline,
+            )
+
             !row.available -> Text(
                 localizedText("episodeNotDownloaded"),
                 style = MaterialTheme.typography.labelSmall,
@@ -282,17 +313,21 @@ private fun EpisodeThumb(row: TitleEpisodeRow) {
 }
 
 /**
- * The trailing control: a play circle for every downloaded episode, including a
- * watched one (it can still be replayed after scrubbing to the end by mistake), and
- * a muted, non-clickable circle when nothing can be played. A watched episode keeps
- * its play button in the watched green instead of being disabled.
+ * The trailing control: an active play circle for a downloaded episode or one with
+ * a suitable release (including a watched one, which can be replayed after scrubbing
+ * to the end by mistake), and a muted, non-clickable circle when nothing can start.
  */
 @Composable
-private fun EpisodeTrailing(row: TitleEpisodeRow, watched: Boolean, onPlay: (TitleEpisodeRow) -> Unit) {
+private fun EpisodeTrailing(
+    row: TitleEpisodeRow,
+    watched: Boolean,
+    playAction: EpisodePlayAction,
+    onPlay: (TitleEpisodeRow) -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
-    val canPlay = row.available
+    val canPlay = playAction !is EpisodePlayAction.Unavailable
     val background = when {
-        !row.available -> colors.surfaceVariant
+        !canPlay -> colors.surfaceVariant
         watched -> WatchedColor
         else -> colors.primary
     }
@@ -307,7 +342,7 @@ private fun EpisodeTrailing(row: TitleEpisodeRow, watched: Boolean, onPlay: (Tit
         Icon(
             Icons.Default.PlayArrow,
             contentDescription = if (canPlay) localizedText("watch") else null,
-            tint = if (row.available) colors.onPrimary else colors.outline,
+            tint = if (canPlay) colors.onPrimary else colors.outline,
             modifier = Modifier.size(18.dp),
         )
     }
