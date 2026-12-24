@@ -13,7 +13,6 @@ import com.github.korurg.di.loggingModule
 import com.github.korurg.di.playbackWiringModule
 import com.github.korurg.di.posterStoreModule
 import com.github.korurg.di.shellModule
-import com.github.korurg.di.torrentsWiringModule
 import com.github.korurg.feature.audio.di.audioModule
 import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.collection.di.collectionModule
@@ -126,7 +125,6 @@ class DiGraphTest {
         homeModule(),
         libraryModule(),
         torrentsModule(),
-        torrentsWiringModule(),
         settingsModule(),
         updateModule(),
         shellModule(),
