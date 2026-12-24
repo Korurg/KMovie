@@ -4,20 +4,26 @@ import com.github.korurg.database.domain.application.TitleStatusRecord
 import com.github.korurg.feature.collection.catalog.CollectionCatalogService
 import com.github.korurg.feature.collection.domain.CollectionPage
 import com.github.korurg.feature.collection.domain.CollectionPlayOutcome
-import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.collection.domain.CollectionQuery
 import com.github.korurg.feature.collection.domain.CollectionStatusRules
 import com.github.korurg.feature.collection.domain.TitleStatusState
 import com.github.korurg.feature.collection.mapper.collectionItems
 import com.github.korurg.feature.collection.mapper.collectionPage
 import com.github.korurg.feature.collection.mapper.collectionPlaybackRequest
+import com.github.korurg.feature.collection.mapper.isPlaybackAvailable
+import com.github.korurg.feature.playback.PlaybackService
+import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.status.TitleStatus
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
 private val logger = KotlinLogging.logger {}
@@ -32,14 +38,18 @@ private val logger = KotlinLogging.logger {}
  */
 class CollectionService internal constructor(
     private val catalog: CollectionCatalogService,
-    private val playbackPort: CollectionPlaybackPort,
+    private val playback: PlaybackService,
+    torrServer: TorrServerService,
+    scope: CoroutineScope,
     language: () -> Language,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val languageProvider: () -> Language = language
 
     /** Whether TorrServer is running and collection playback can start now. */
-    internal val playbackAvailable: StateFlow<Boolean> get() = playbackPort.available
+    internal val playbackAvailable: StateFlow<Boolean> = torrServer.state
+        .map { state -> state.isPlaybackAvailable() }
+        .stateIn(scope, SharingStarted.Eagerly, torrServer.state.value.isPlaybackAvailable())
 
     /** Loads one section slice; `null` when the database read or status backfill failed. */
     internal suspend fun load(query: CollectionQuery): CollectionPage? = withContext(ioDispatcher) {
@@ -59,7 +69,7 @@ class CollectionService internal constructor(
      */
     internal suspend fun play(titleId: Long, restartFromBeginning: Boolean = false): CollectionPlayOutcome =
         withContext(ioDispatcher) {
-            if (!playbackPort.available.value) {
+            if (!playbackAvailable.value) {
                 logger.warn { "collection: cannot play title $titleId: TorrServer is unavailable" }
                 return@withContext CollectionPlayOutcome.UNAVAILABLE
             }
@@ -71,7 +81,7 @@ class CollectionService internal constructor(
                 return@withContext CollectionPlayOutcome.NO_HISTORY
             }
             runCatching {
-                playbackPort.play(collectionPlaybackRequest(titleId, latest, restartFromBeginning))
+                playback.play(collectionPlaybackRequest(titleId, latest, restartFromBeginning))
                 CollectionPlayOutcome.STARTED
             }.onFailure {
                 logger.error(it) { "collection: cannot start playback of title $titleId" }

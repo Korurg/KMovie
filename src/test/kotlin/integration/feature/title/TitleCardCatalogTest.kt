@@ -9,7 +9,6 @@ import com.github.korurg.di.databaseModule
 import com.github.korurg.di.httpClientModule
 import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.collection.di.collectionModule
-import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.docker.DockerService
 import com.github.korurg.feature.episodes.EpisodeCatalogService
 import com.github.korurg.feature.episodes.di.episodesModule
@@ -34,10 +33,10 @@ import com.github.korurg.feature.tmdb.domain.TmdbSpokenLanguage
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.client.TorrServerClient
+import com.github.korurg.feature.torrserver.domain.TorrServerState
 import com.github.korurg.shared.error.TmdbUnreachableException
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.media.MediaType
-import com.github.korurg.shared.playback.PlaybackRequest
 import com.github.korurg.shared.serialization.AppJson
 import com.github.korurg.unit.shared.coroutines.testIoDispatcher
 import io.ktor.client.HttpClient
@@ -46,13 +45,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import java.nio.file.Files
 import java.time.ZoneId
@@ -110,11 +109,10 @@ class TitleCardCatalogTest {
                 module {
                     single { ReleaseTorrentRepository(get()) }
                     single { WatchProgressRepository(get()) }
-                    single<CollectionPlaybackPort> {
-                        object : CollectionPlaybackPort {
-                            override val available: StateFlow<Boolean> = MutableStateFlow(false)
-
-                            override fun play(request: PlaybackRequest) = Unit
+                    single<PlaybackService> { mock() }
+                    single<TorrServerService> {
+                        mock {
+                            on { state } doReturn MutableStateFlow<TorrServerState>(TorrServerState.Idle)
                         }
                     }
                 },

@@ -5,18 +5,21 @@ import com.github.korurg.database.domain.application.WatchStartRequest
 import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.collection.catalog.CollectionCatalogService
 import com.github.korurg.feature.collection.domain.CollectionPlayOutcome
-import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.collection.domain.CollectionQuery
 import com.github.korurg.feature.collection.domain.CollectionSection
+import com.github.korurg.feature.torrserver.domain.TorrServerState
 import com.github.korurg.integration.database.EpisodeDatabaseFixture
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
-import com.github.korurg.shared.playback.PlaybackRequest
 import com.github.korurg.shared.status.TitleStatus
+import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -32,7 +35,10 @@ import kotlin.test.assertTrue
  */
 class CollectionActionServiceTest : EpisodeDatabaseFixture() {
 
-    private val playback = FakePlaybackPort()
+    private val playback = RecordingPlayback()
+    private val torrServerState = MutableStateFlow<TorrServerState>(TorrServerState.Running("1.0", true))
+    private val torrServer = torrServerService(torrServerState)
+    private val scope = CoroutineScope(SupervisorJob() + testUnconfinedDispatcher())
     private val collectionService = CollectionService(
         catalog = CollectionCatalogService(
             statuses = statuses,
@@ -42,9 +48,16 @@ class CollectionActionServiceTest : EpisodeDatabaseFixture() {
             collection = collection,
             history = playbackHistory,
         ),
-        playbackPort = playback,
+        playback = playback.service,
+        torrServer = torrServer,
+        scope = scope,
         language = { Language.RU },
     )
+
+    @AfterTest
+    fun stopScope() {
+        scope.cancel()
+    }
 
     private fun saveSeries(name: String): Long = titles.saveReleaseTitle(MediaType.TV, name, 2020).id
 
@@ -112,7 +125,7 @@ class CollectionActionServiceTest : EpisodeDatabaseFixture() {
         val episodeIds = addEpisodes(titleId, count = 1)
         statuses.setStatus(titleId, TitleStatus.WATCHING, now = 100)
         watch("hash-show", "Show/S01E01.mkv", 1, episodeIds[0])
-        playback.availability.value = false
+        torrServerState.value = TorrServerState.Idle
 
         assertFalse(collectionService.playbackAvailable.value)
         assertEquals(CollectionPlayOutcome.UNAVAILABLE, collectionService.play(titleId))
@@ -146,18 +159,5 @@ class CollectionActionServiceTest : EpisodeDatabaseFixture() {
         assertNull(item.resumeTorrentHash)
         assertEquals(0, item.watchCount)
         assertEquals("hash-other", page.items.single { it.titleId == otherId }.resumeTorrentHash)
-    }
-
-    private class FakePlaybackPort : CollectionPlaybackPort {
-        val availability = MutableStateFlow(true)
-        val requests = mutableListOf<PlaybackRequest>()
-        var failure: Throwable? = null
-
-        override val available: StateFlow<Boolean> = availability
-
-        override fun play(request: PlaybackRequest) {
-            failure?.let { throw it }
-            requests += request
-        }
     }
 }

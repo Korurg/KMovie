@@ -22,7 +22,9 @@ fun collectionModule() = module {
                 collection = get(),
                 history = get(),
             ),
-            playbackPort = get(),
+            playback = get(),
+            torrServer = get(),
+            scope = get(),
             language = { get<ConfigurationService>().appConfig.generalConfig.language },
         )
     }
