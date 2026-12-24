@@ -4,8 +4,8 @@ import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
 import com.github.korurg.configuration.model.TmdbConfig
+import com.github.korurg.feature.tmdb.TmdbPosterService
 import com.github.korurg.feature.tmdb.posters.PosterCacheRules
-import com.github.korurg.feature.tmdb.posters.TmdbPosterCache
 import com.github.korurg.shared.serialization.AppJson
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -27,14 +27,14 @@ import kotlin.test.assertNull
  * fresh file without the network and must keep serving a stale one when the download
  * fails, so the continue-watching rail keeps its posters with TMDB down.
  */
-class TmdbPosterCacheTest {
+class TmdbPosterServiceTest {
 
     private val json = AppJson.file
     private val directory = Files.createTempDirectory("kmovie-poster-cache")
     private val configuration = configuration(apiKey = "test-key")
     private val client = offlineClient()
-    private val cache = TmdbPosterCache(client, configuration)
-    private val disabledCache = TmdbPosterCache(client, configuration(apiKey = "", file = "disabled.json"))
+    private val cache = TmdbPosterService(client, configuration)
+    private val disabledCache = TmdbPosterService(client, configuration(apiKey = "", file = "disabled.json"))
 
     @AfterTest
     fun cleanUp() {

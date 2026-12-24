@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,16 +36,19 @@ private const val FALLBACK_INITIAL_LENGTH = 4
  */
 @Composable
 fun Poster(posterPath: String?, fallbackText: String?, modifier: Modifier = Modifier, size: String = "w342") {
-    var image by remember(posterPath, size) { mutableStateOf<ImageBitmap?>(null) }
-    var failed by remember(posterPath, size) { mutableStateOf(false) }
     val store = LocalPosterImageStore.current
     val loader = remember(store) { store?.let(::PosterImageLoader) }
+    val initialImage = remember(posterPath, size, loader) {
+        posterPath?.takeIf { it.isNotBlank() }?.let { PosterImages.cached(it, size) }
+    }
+    var image by remember(posterPath, size, loader) { mutableStateOf(initialImage) }
+    var failed by remember(posterPath, size, loader) { mutableStateOf(false) }
 
     LaunchedEffect(posterPath, size, loader) {
         if (posterPath.isNullOrBlank() || loader == null) return@LaunchedEffect
         val loaded = loader.load(posterPath, size)
         if (loaded == null) {
-            failed = true
+            if (image == null) failed = true
             return@LaunchedEffect
         }
         image = loaded
