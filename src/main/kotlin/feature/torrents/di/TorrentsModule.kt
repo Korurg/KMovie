@@ -15,8 +15,8 @@ fun torrentsModule() = module {
                 torrServer = get(),
                 releases = get(),
                 progress = get(),
-                addPort = get(),
-                playPort = get(),
+                libraryAdd = get(),
+                playback = get(),
                 scope = get(),
             ),
         )

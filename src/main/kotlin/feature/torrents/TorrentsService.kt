@@ -7,11 +7,14 @@ import com.github.korurg.feature.torrents.domain.TorrentStorage
 import com.github.korurg.feature.torrents.domain.TorrentsError
 import com.github.korurg.feature.torrents.domain.TorrentsServerState
 import com.github.korurg.feature.torrents.mapper.toLinkData
+import com.github.korurg.feature.torrents.mapper.toTorrentAddOutcome
 import com.github.korurg.feature.torrents.mapper.toTorrentItem
 import com.github.korurg.feature.torrents.mapper.toTorrentStorage
 import com.github.korurg.feature.torrents.mapper.toTorrentsServerState
+import com.github.korurg.feature.torrents.mapper.torrentPlaybackRequest
 import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.shared.coroutines.runCatchingCancellable
+import com.github.korurg.shared.episode.pickStart
 import com.github.korurg.shared.error.TorrServerRequestException
 import com.github.korurg.shared.error.TorrServerUnavailableException
 import com.github.korurg.shared.error.findCause
@@ -41,8 +44,8 @@ class TorrentsService(
     private val torrServer = dependencies.torrServer
     private val releases = dependencies.releases
     private val progress = dependencies.progress
-    private val addPort = dependencies.addPort
-    private val playPort = dependencies.playPort
+    private val libraryAdd = dependencies.libraryAdd
+    private val playback = dependencies.playback
     private val scope = dependencies.scope
     private val _torrents = MutableStateFlow<List<TorrentItem>>(emptyList())
 
@@ -166,9 +169,11 @@ class TorrentsService(
 
     /** Adds a magnet or URL and starts playback when a video file is found. */
     suspend fun addMagnet(link: String, title: String?): TorrentAddOutcome {
-        val outcome = addPort.addManual(link, title)
+        val outcome = libraryAdd
+            .addManual(link = link, title = title, pick = { _, files -> files.pickStart() })
+            .toTorrentAddOutcome()
         if (outcome is TorrentAddOutcome.Ready) {
-            playPort.play(outcome.torrentHash, outcome.file)
+            playback.play(torrentPlaybackRequest(outcome.torrentHash, outcome.file))
         }
         refresh()
         updateStorage()
@@ -177,7 +182,7 @@ class TorrentsService(
 
     /** Starts playback of [file] from [item]. */
     fun playFile(item: TorrentItem, file: TorrentFile) {
-        playPort.play(item.hash, file)
+        playback.play(torrentPlaybackRequest(item.hash, file))
     }
 
     /** Stored resume positions keyed by hash and then by file path. */
