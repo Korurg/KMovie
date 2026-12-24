@@ -11,4 +11,5 @@ internal fun SearchWatchFailure.toMessageKey(): MessageKey = when (this) {
     SearchWatchFailure.REQUEST_REJECTED -> MessageKey.TORRENT_ADD_FAILED
     SearchWatchFailure.UNEXPECTED -> MessageKey.TORRENT_ADD_FAILED
     SearchWatchFailure.NO_VIDEO -> MessageKey.TORRENT_ADDED_NO_VIDEO
+    SearchWatchFailure.EPISODE_NOT_FOUND -> MessageKey.EPISODE_NOT_IN_RELEASE
 }

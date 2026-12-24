@@ -47,6 +47,9 @@ enum class MessageKey(
     /** Torrent added no video. */
     TORRENT_ADDED_NO_VIDEO("torrentAddedNoVideo"),
 
+    /** The torrent was added but it does not hold the selected episode. */
+    EPISODE_NOT_IN_RELEASE("episodeNotInRelease"),
+
     /** Torrent add in progress. */
     TORRENT_ADD_IN_PROGRESS("torrServerAddInProgress"),
 

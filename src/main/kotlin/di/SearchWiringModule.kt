@@ -74,4 +74,5 @@ private fun LibraryFailure.toSearchFailure(): SearchWatchFailure = when (this) {
     LibraryFailure.REQUEST_REJECTED -> SearchWatchFailure.REQUEST_REJECTED
     LibraryFailure.UNEXPECTED -> SearchWatchFailure.UNEXPECTED
     LibraryFailure.NO_VIDEO -> SearchWatchFailure.NO_VIDEO
+    LibraryFailure.EPISODE_NOT_FOUND -> SearchWatchFailure.EPISODE_NOT_FOUND
 }

@@ -101,4 +101,5 @@ private fun LibraryFailure.toTitleFailure(): TitleWatchFailure = when (this) {
     LibraryFailure.REQUEST_REJECTED -> TitleWatchFailure.REQUEST_REJECTED
     LibraryFailure.UNEXPECTED -> TitleWatchFailure.UNEXPECTED
     LibraryFailure.NO_VIDEO -> TitleWatchFailure.NO_VIDEO
+    LibraryFailure.EPISODE_NOT_FOUND -> TitleWatchFailure.EPISODE_NOT_FOUND
 }

@@ -4,9 +4,11 @@ import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.application.TitleRecord
 import com.github.korurg.feature.library.domain.AudioStart
+import com.github.korurg.feature.library.domain.LibraryFailure
 import com.github.korurg.feature.library.domain.LibraryResult
 import com.github.korurg.feature.library.domain.WatchOutcome
 import com.github.korurg.feature.library.domain.WatchReleasePorts
+import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.shared.audio.AudioChoiceRequest
 import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioOption
@@ -58,19 +60,51 @@ class WatchReleaseService(
         continued: EpisodeRef? = null,
         pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
         seasonNumber: Int? = null,
+    ): WatchOutcome = watchWithFilePick(result, titleId, seasonNumber, pickAudio) { status, files ->
+        // The card knows its title, so the episode mapping decides; the search
+        // screen has none, and a season pack there starts at its earliest
+        // episode rather than at whichever file is largest.
+        val episodeFile = titleId?.let { id -> ports.episodes.startFile(id, status.hash, files, continued) }
+        episodeFile ?: if (titleId == null) files.pickStart() else files.pickVideo()
+    }
+
+    /**
+     * Watches [result] for exactly [episode] of its series.
+     *
+     * Unlike [watch], a torrent that does not hold this episode fails instead of
+     * falling back to the earliest file: the user picked the row and must not get
+     * another episode silently.
+     */
+    suspend fun watchEpisode(
+        result: SearchResult,
+        titleId: Long?,
+        episode: EpisodeRef,
+        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+        seasonNumber: Int? = null,
+    ): WatchOutcome {
+        val id = titleId ?: return WatchOutcome.Failed(LibraryFailure.EPISODE_NOT_FOUND)
+        var episodeMissing = false
+        val outcome = watchWithFilePick(result, id, seasonNumber, pickAudio) { status, files ->
+            ports.episodes.startEpisodeFile(id, status.hash, files, episode).also { file ->
+                if (file == null) episodeMissing = true
+            }
+        }
+        return if (episodeMissing && outcome is WatchOutcome.Failed && outcome.reason == LibraryFailure.NO_VIDEO) {
+            WatchOutcome.Failed(LibraryFailure.EPISODE_NOT_FOUND)
+        } else {
+            outcome
+        }
+    }
+
+    private suspend fun watchWithFilePick(
+        result: SearchResult,
+        titleId: Long?,
+        seasonNumber: Int?,
+        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+        pick: suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile?,
     ): WatchOutcome {
         val title = titleId?.let { id -> loadTitle(id) }
-        val outcome = library.add(
-            result = result,
-            title = title,
-            pick = { status, files ->
-                // The card knows its title, so the episode mapping decides; the search
-                // screen has none, and a season pack there starts at its earliest
-                // episode rather than at whichever file is largest.
-                val episodeFile = titleId?.let { id -> ports.episodes.startFile(id, status.hash, files, continued) }
-                episodeFile ?: if (titleId == null) files.pickStart() else files.pickVideo()
-            },
-        )
+        val outcome = library.add(result = result, title = title, pick = pick)
         return when (outcome) {
             is LibraryResult.Added -> {
                 play(outcome, result, titleId, seasonNumber, pickAudio)
