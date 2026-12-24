@@ -3,16 +3,20 @@ package com.github.korurg.unit.feature.title.ui
 import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleCatalog
 import com.github.korurg.feature.title.domain.TitleCatalogUpdate
+import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleEpisodesModel
 import com.github.korurg.feature.title.domain.TitleLoadResult
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.title.domain.TitleReleaseResponse
 import com.github.korurg.feature.title.domain.TitleReloadResult
 import com.github.korurg.feature.title.domain.TitleSearchOutcome
+import com.github.korurg.feature.title.domain.TitleSearchQuery
+import com.github.korurg.feature.title.domain.TitleWatchFailure
 import com.github.korurg.feature.title.domain.TitleWatchOutcome
 import com.github.korurg.feature.title.screen.TitleScreenScenarioService
 import com.github.korurg.feature.title.ui.ReleaseFilters
 import com.github.korurg.feature.title.ui.TitleStateHolder
+import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.playback.PlaybackRequest
@@ -27,9 +31,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -115,6 +125,8 @@ class TitleStateHolderTest {
             on { load(any()) } doSuspendableAnswer { invocation -> loadResult(invocation.getArgument(0)) }
             on { search(any()) } doReturn searchOutcome
             on { watch(any(), anyOrNull(), anyOrNull(), any(), anyOrNull()) } doReturn watchOutcome
+            on { watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull()) } doReturn watchOutcome
+            on { playEpisode(any(), any()) } doSuspendableAnswer { Unit }
             on { reload(any(), any(), anyOrNull(), any()) } doReturn TitleReloadResult(
                 TitleEpisodesModel.EMPTY,
                 emptyList(),
@@ -129,6 +141,51 @@ class TitleStateHolderTest {
         TitleStateHolder(screen, CoroutineScope(testUnconfinedDispatcher()))
 
     private class Fixture(val screen: TitleScreenScenarioService, val updates: MutableSharedFlow<TitleCatalogUpdate>)
+
+    private fun episodeRelease(title: String, seasons: List<Int> = listOf(1)) = SearchResult(
+        title = title,
+        size = 1_000,
+        quality = VideoQuality.P1080,
+        categories = listOf("5000"),
+        audio = emptyList(),
+        seasons = seasons,
+        seeders = 10,
+        peers = 1,
+        episodeCount = 1,
+        avgEpisodeSeconds = null,
+        totalSeconds = null,
+        magnetUri = "magnet:show-$title",
+    )
+
+    private fun episodeRow(season: Int = 1, episode: Int = 1, filePath: String? = null) = TitleEpisodeRow(
+        ref = EpisodeRef(season = season, episode = episode),
+        name = null,
+        airDate = null,
+        runtimeMinutes = null,
+        stillPath = null,
+        filePath = filePath,
+        fileIndex = 0,
+        torrentHash = null,
+        progress = null,
+    )
+
+    private fun seriesLoad() = TitleLoadResult(
+        storedTitleId = 42,
+        card = TitleCardModel(mediaType = MediaType.TV, title = "Show"),
+        episodes = TitleEpisodesModel.EMPTY,
+        torrents = emptyList(),
+        detailsError = null,
+        catalogKey = null,
+        catalog = TitleCatalog(),
+        resumeFileIndex = 0,
+    )
+
+    private fun searchOutcome(items: List<SearchResult>) = TitleSearchOutcome.Success(
+        response = TitleReleaseResponse(items = items),
+        responseSeason = 1,
+        evaluations = emptyMap(),
+        bestKey = null,
+    )
 
     @Test
     fun `reset clears the stored id, the resume file and the notice`() {
@@ -366,5 +423,110 @@ class TitleStateHolderTest {
         assertEquals("Dune", state.state.value.card?.title)
         assertNull(state.state.value.detailsError)
         assertEquals(2, calls)
+    }
+
+    @Test
+    fun `playing a downloaded episode plays its file`() {
+        val fixture = screen(loadResult = { seriesLoad() })
+        val state = fixture.holder()
+        state.onOpen(target("Show"))
+        val row = episodeRow(filePath = "Show/S01E01.mkv")
+
+        state.onPlayEpisode(row)
+
+        runBlocking {
+            verify(fixture.screen).playEpisode(42L, row)
+            verify(fixture.screen, never()).watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull())
+        }
+    }
+
+    @Test
+    fun `playing an episode without a file starts the matching release exactly`() {
+        val row = episodeRow(episode = 2)
+        val matching = episodeRelease("Show S01E02")
+        val fixture = screen(
+            loadResult = { seriesLoad() },
+            searchOutcome = searchOutcome(listOf(matching)),
+        )
+        val state = fixture.holder()
+        state.onOpen(target("Show"))
+
+        state.onPlayEpisode(row)
+
+        runBlocking {
+            verify(fixture.screen).watchEpisode(
+                eq(matching.key),
+                eq(42L),
+                eq(row.ref),
+                any(),
+                eq(row.ref.season),
+            )
+        }
+        assertEquals(MessageKey.WATCHING, state.state.value.notice)
+        runBlocking { verify(fixture.screen, never()).playEpisode(any(), any()) }
+    }
+
+    @Test
+    fun `an episode failure shows its mapped notice`() {
+        val row = episodeRow(episode = 4)
+        val fixture = screen(
+            loadResult = { seriesLoad() },
+            searchOutcome = searchOutcome(listOf(episodeRelease("Show S01E04"))),
+            watchOutcome = TitleWatchOutcome.Failed(TitleWatchFailure.EPISODE_NOT_FOUND),
+        )
+        val state = fixture.holder()
+        state.onOpen(target("Show"))
+
+        state.onPlayEpisode(row)
+
+        assertEquals(MessageKey.EPISODE_NOT_IN_RELEASE, state.state.value.notice)
+    }
+
+    @Test
+    fun `an episode without a suitable release starts nothing`() {
+        val fixture = screen(
+            loadResult = { seriesLoad() },
+            searchOutcome = searchOutcome(emptyList()),
+        )
+        val state = fixture.holder()
+        state.onOpen(target("Show"))
+
+        state.onPlayEpisode(episodeRow(episode = 2))
+
+        runBlocking {
+            verify(fixture.screen, never()).playEpisode(any(), any())
+            verify(fixture.screen, never()).watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull())
+        }
+    }
+
+    @Test
+    fun `selecting another season searches releases for that season`() {
+        val fixture = screen(loadResult = { seriesLoad() })
+        val state = fixture.holder()
+        state.onOpen(target("Show"))
+
+        state.onSeasonSelected(2)
+
+        assertEquals(2, state.state.value.selectedSeason)
+        assertEquals(2, state.state.value.season)
+        val queries = argumentCaptor<TitleSearchQuery>()
+        runBlocking {
+            verify(fixture.screen, atLeastOnce()).search(queries.capture())
+        }
+        assertEquals(2, queries.lastValue.season)
+    }
+
+    @Test
+    fun `selecting another season keeps a pinned season filter`() {
+        val fixture = screen(loadResult = { seriesLoad() })
+        val state = fixture.holder()
+        state.onOpen(target("Show"))
+        state.onFilterChange(ReleaseFilters(season = 1))
+
+        state.onSeasonSelected(2)
+
+        assertEquals(2, state.state.value.selectedSeason)
+        assertEquals(1, state.state.value.season)
+        runBlocking { verify(fixture.screen, times(2)).search(any()) }
     }
 }

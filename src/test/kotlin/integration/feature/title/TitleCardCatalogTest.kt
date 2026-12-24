@@ -202,6 +202,14 @@ class TitleCardCatalogTest {
                 pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
                 seasonNumber: Int?,
             ): TitleWatchOutcome = error("Watch is not used")
+
+            override suspend fun watchEpisode(
+                result: SearchResult,
+                titleId: Long?,
+                episode: EpisodeRef,
+                pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+                seasonNumber: Int?,
+            ): TitleWatchOutcome = error("Watch is not used")
         },
         audio = object : TitleAudioPort {
             override suspend fun optionsFor(result: SearchResult): List<AudioOption> = emptyList()
