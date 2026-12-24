@@ -7,18 +7,17 @@ import com.github.korurg.feature.collection.catalog.CollectionCatalogService
 import com.github.korurg.feature.collection.domain.CollectionItem
 import com.github.korurg.feature.collection.domain.CollectionPage
 import com.github.korurg.feature.collection.domain.CollectionPlayOutcome
-import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.collection.domain.CollectionSection
 import com.github.korurg.feature.collection.domain.CollectionSort
 import com.github.korurg.feature.collection.ui.CollectionIntent
 import com.github.korurg.feature.collection.ui.CollectionItemUiState
 import com.github.korurg.feature.collection.ui.CollectionStateHolder
 import com.github.korurg.feature.collection.ui.CollectionViewMode
+import com.github.korurg.feature.torrserver.domain.TorrServerState
 import com.github.korurg.integration.database.EpisodeDatabaseFixture
 import com.github.korurg.shared.i18n.MessageKey
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
-import com.github.korurg.shared.playback.PlaybackRequest
 import com.github.korurg.shared.status.TitleStatus
 import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.CompletableDeferred
@@ -26,7 +25,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -47,7 +45,10 @@ import kotlin.test.assertTrue
 class CollectionStateHolderTest : EpisodeDatabaseFixture() {
 
     private val dispatcher = testUnconfinedDispatcher()
-    private val playback = FakePlaybackPort()
+    private val playback = RecordingPlayback()
+    private val torrServerState = MutableStateFlow<TorrServerState>(TorrServerState.Running("1.0", true))
+    private val torrServer = torrServerService(torrServerState)
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val collectionService = CollectionService(
         catalog = CollectionCatalogService(
             statuses = statuses,
@@ -57,11 +58,12 @@ class CollectionStateHolderTest : EpisodeDatabaseFixture() {
             collection = collection,
             history = playbackHistory,
         ),
-        playbackPort = playback,
+        playback = playback.service,
+        torrServer = torrServer,
+        scope = scope,
         language = { Language.RU },
         ioDispatcher = dispatcher,
     )
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val holder = CollectionStateHolder(collectionService, scope)
 
     @AfterTest
@@ -270,12 +272,12 @@ class CollectionStateHolderTest : EpisodeDatabaseFixture() {
 
         holder.onIntent(CollectionIntent.NoticeDismissed)
         assertNull(holder.state.value.notice)
-        playback.availability.value = false
+        torrServerState.value = TorrServerState.Idle
         assertFalse(holder.state.value.playbackAvailable)
         holder.onIntent(CollectionIntent.Continue(reloaded))
         assertEquals(MessageKey.TORRSERVER_UNAVAILABLE, holder.state.value.notice)
         assertEquals(2, playback.requests.size)
-        playback.availability.value = true
+        torrServerState.value = TorrServerState.Running("1.0", true)
         holder.onIntent(CollectionIntent.Continue(reloaded))
         assertEquals(MessageKey.COLLECTION_PLAYBACK_NO_HISTORY, holder.state.value.notice)
     }
@@ -392,16 +394,5 @@ class CollectionStateHolderTest : EpisodeDatabaseFixture() {
         assertEquals(MessageKey.COLLECTION_HISTORY_DELETE_FAILED, holder.state.value.notice)
         assertEquals(listOf(titleId), holder.state.value.items.map { it.titleId })
         assertNull(holder.state.value.pendingRemoval)
-    }
-
-    private class FakePlaybackPort : CollectionPlaybackPort {
-        val availability = MutableStateFlow(true)
-        val requests = mutableListOf<PlaybackRequest>()
-
-        override val available: StateFlow<Boolean> = availability
-
-        override fun play(request: PlaybackRequest) {
-            requests += request
-        }
     }
 }

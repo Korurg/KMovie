@@ -3,7 +3,6 @@ package com.github.korurg.integration.di
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.configuration.model.AppProfile
 import com.github.korurg.database.TasteRepository
-import com.github.korurg.di.collectionWiringModule
 import com.github.korurg.di.configurationModule
 import com.github.korurg.di.coroutineModule
 import com.github.korurg.di.databaseModule
@@ -117,7 +116,6 @@ class DiGraphTest {
         titleModule(),
         episodesModule(),
         collectionModule(),
-        collectionWiringModule(),
         searchModule(),
         recommendationModule(),
         speedTestModule(),

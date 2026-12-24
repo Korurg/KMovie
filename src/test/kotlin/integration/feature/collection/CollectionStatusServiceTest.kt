@@ -16,16 +16,18 @@ import com.github.korurg.database.domain.application.WatchPositionUpdate
 import com.github.korurg.database.domain.application.WatchStartRequest
 import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.collection.catalog.CollectionCatalogService
-import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.collection.domain.TitleStatusState
+import com.github.korurg.feature.torrserver.domain.TorrServerState
 import com.github.korurg.shared.language.Language
 import com.github.korurg.shared.media.MediaType
-import com.github.korurg.shared.playback.PlaybackRequest
 import com.github.korurg.shared.status.TitleStatus
+import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import liquibase.Contexts
 import liquibase.LabelExpression
@@ -72,11 +74,10 @@ class CollectionStatusServiceTest {
     private val releases: ReleaseTorrentRepository
     private val collection: CollectionRepository
     private val playbackHistory: PlaybackHistoryRepository
-    private val playback = object : CollectionPlaybackPort {
-        override val available: StateFlow<Boolean> = MutableStateFlow(true)
-
-        override fun play(request: PlaybackRequest) = Unit
-    }
+    private val scope = CoroutineScope(SupervisorJob() + testUnconfinedDispatcher())
+    private val playback = RecordingPlayback()
+    private val torrServerState = MutableStateFlow<TorrServerState>(TorrServerState.Running("1.0", true))
+    private val torrServer = torrServerService(torrServerState)
     private val service: CollectionService
 
     init {
@@ -108,13 +109,16 @@ class CollectionStatusServiceTest {
                 collection = collection,
                 history = playbackHistory,
             ),
-            playbackPort = playback,
+            playback = playback.service,
+            torrServer = torrServer,
+            scope = scope,
             language = { Language.RU },
         )
     }
 
     @AfterTest
     fun cleanUp() {
+        scope.cancel()
         dataSource.close()
         directory.toFile().deleteRecursively()
     }
