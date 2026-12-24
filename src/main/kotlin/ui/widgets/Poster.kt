@@ -55,6 +55,8 @@ fun Poster(posterPath: String?, fallbackText: String?, modifier: Modifier = Modi
         failed = false
     }
 
+    val loadingImage = !posterPath.isNullOrBlank() && loader != null && image == null && !failed
+
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
@@ -71,6 +73,8 @@ fun Poster(posterPath: String?, fallbackText: String?, modifier: Modifier = Modi
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+        } else if (loadingImage) {
+            SkeletonBox(Modifier.fillMaxSize())
         } else {
             Text(
                 text = fallbackText?.take(FALLBACK_INITIAL_LENGTH).orEmpty(),
