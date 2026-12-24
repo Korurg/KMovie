@@ -68,8 +68,8 @@ internal fun SearchSuggestionPosterGrid(
         if (isExpanded) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CARD_SPACING),
-                verticalArrangement = Arrangement.spacedBy(CARD_SPACING),
+                horizontalArrangement = Arrangement.spacedBy(SuggestionCardSpacing),
+                verticalArrangement = Arrangement.spacedBy(SuggestionCardSpacing),
             ) {
                 suggestions.forEach { suggestion ->
                     SuggestionPosterCard(suggestion = suggestion, onOpen = { onOpen(suggestion) })
@@ -77,9 +77,11 @@ internal fun SearchSuggestionPosterGrid(
             }
         } else {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val slots = ((maxWidth + CARD_SPACING) / (CARD_WIDTH + CARD_SPACING)).toInt().coerceAtLeast(1)
+                val slots = ((maxWidth + SuggestionCardSpacing) / (SuggestionCardWidth + SuggestionCardSpacing))
+                    .toInt()
+                    .coerceAtLeast(1)
                 val layout = searchSuggestionRowLayout(suggestions, slots)
-                Row(horizontalArrangement = Arrangement.spacedBy(CARD_SPACING)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(SuggestionCardSpacing)) {
                     layout.visible.forEach { suggestion ->
                         SuggestionPosterCard(suggestion = suggestion, onOpen = { onOpen(suggestion) })
                     }
@@ -95,13 +97,13 @@ internal fun SearchSuggestionPosterGrid(
 @Composable
 private fun SuggestionPosterCard(suggestion: SearchSuggestion, onOpen: () -> Unit) {
     Column(
-        modifier = Modifier.width(CARD_WIDTH).clickable(onClick = onOpen),
+        modifier = Modifier.width(SuggestionCardWidth).clickable(onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Poster(
             posterPath = suggestion.posterPath,
             fallbackText = suggestion.title,
-            modifier = Modifier.fillMaxWidth().height(POSTER_HEIGHT),
+            modifier = Modifier.fillMaxWidth().height(SuggestionPosterHeight),
             size = "w342",
         )
         Text(
@@ -129,7 +131,7 @@ private fun ShowAllPosterTile(onClick: () -> Unit) {
     Surface(
         color = CardColor,
         shape = MaterialTheme.shapes.small,
-        modifier = Modifier.width(CARD_WIDTH).height(POSTER_HEIGHT).clickable(onClick = onClick),
+        modifier = Modifier.width(SuggestionCardWidth).height(SuggestionPosterHeight).clickable(onClick = onClick),
     ) {
         Box(
             modifier = Modifier.padding(12.dp),
@@ -144,9 +146,9 @@ private fun ShowAllPosterTile(onClick: () -> Unit) {
     }
 }
 
-private val CARD_WIDTH = 128.dp
-private val POSTER_HEIGHT = 192.dp
-private val CARD_SPACING = 10.dp
+internal val SuggestionCardWidth = 128.dp
+internal val SuggestionPosterHeight = 192.dp
+internal val SuggestionCardSpacing = 10.dp
 private const val GRID_ANIMATION_MILLIS = 240
 private const val GRID_FAST_ANIMATION_MILLIS = 140
 private const val GRID_SLIDE_DIVISOR = 12
