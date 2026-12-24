@@ -2,7 +2,7 @@ package com.github.korurg.feature.recommendation
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.feature.recommendation.domain.RecommendationSettingsSnapshot
-import com.github.korurg.feature.recommendation.domain.SpeedMeasurePort
+import com.github.korurg.feature.speedtest.SpeedTestService
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.speed.SpeedResult
 import com.github.korurg.shared.video.VideoQuality
@@ -10,10 +10,10 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 
 private val logger = KotlinLogging.logger {}
 
-/** Reads and writes recommendation settings and runs speed measurements through a port. */
+/** Reads and writes recommendation settings and runs speed measurements. */
 class RecommendationSettingsService(
     private val configuration: ConfigurationService,
-    private val speedMeasure: SpeedMeasurePort,
+    private val speedTest: SpeedTestService,
 ) {
     /** Current settings snapshot. */
     fun snapshot(): RecommendationSettingsSnapshot {
@@ -44,7 +44,7 @@ class RecommendationSettingsService(
 
     /** Runs one measurement, mapping an unexpected failure to [SpeedResult.Failed]. */
     suspend fun measure(url: String): SpeedResult {
-        val result = runCatchingCancellable { speedMeasure.measure(url) }
+        val result = runCatchingCancellable { speedTest.measure(url) }
             .onFailure { logger.error(it) { "speedtest: measurement failed unexpectedly" } }
             .getOrElse { error -> SpeedResult.Failed(error.message ?: error::class.simpleName) }
         when (result) {

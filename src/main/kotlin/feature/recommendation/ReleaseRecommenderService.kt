@@ -1,11 +1,13 @@
 package com.github.korurg.feature.recommendation
 
 import com.github.korurg.configuration.ConfigurationService
-import com.github.korurg.feature.recommendation.domain.AudioRatingPort
+import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.feature.audio.AudioStudioSettingsService
+import com.github.korurg.feature.recommendation.mapper.studioId
+import com.github.korurg.feature.recommendation.mapper.toStudioPriority
 import com.github.korurg.shared.ranking.RecommendationProfile
 import com.github.korurg.shared.ranking.ReleaseEvaluation
 import com.github.korurg.shared.ranking.ReleaseRanking
-import com.github.korurg.shared.ranking.ReleaseRankingPort
 import com.github.korurg.shared.ranking.ReleaseScorer
 import com.github.korurg.shared.release.ReleaseSort
 import com.github.korurg.shared.release.SearchResult
@@ -28,21 +30,21 @@ private val logger = KotlinLogging.logger {}
  */
 class ReleaseRecommenderService(
     private val configuration: ConfigurationService,
-    private val audioRatings: AudioRatingPort,
+    private val audio: AudioService,
+    private val audioStudioSettings: AudioStudioSettingsService,
     private val scorer: ReleaseScorer = ReleaseScorer(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) : ReleaseRankingPort {
-
-    override suspend fun profile(
-        monitorSize: MonitorSize?,
-        targetSeason: Int?,
-        titleId: Long?,
+) {
+    suspend fun profile(
+        monitorSize: MonitorSize? = null,
+        targetSeason: Int? = null,
+        titleId: Long? = null,
     ): RecommendationProfile = withContext(ioDispatcher) {
-        val studios = runCatching { audioRatings.studios() }
+        val studios = runCatching { audioStudioSettings.studios().map { it.toStudioPriority() } }
             .onFailure { logger.error(it) { "database: cannot read audio studios" } }
             .getOrDefault(emptyList())
         val preferred = titleId?.let { id ->
-            runCatching { audioRatings.preferredStudioId(id) }
+            runCatching { audio.preferredForTitle(id).studioId() }
                 .onFailure { logger.error(it) { "database: cannot read the title's audio preference" } }
                 .getOrNull()
         }
@@ -57,7 +59,7 @@ class ReleaseRecommenderService(
         )
     }
 
-    override fun rank(
+    fun rank(
         results: List<SearchResult>,
         sort: ReleaseSort,
         descending: Boolean,

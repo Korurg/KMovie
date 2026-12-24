@@ -8,12 +8,10 @@ import com.github.korurg.feature.jackett.domain.SearchResults
 import com.github.korurg.feature.library.LibraryAddService
 import com.github.korurg.feature.library.WatchReleaseService
 import com.github.korurg.feature.recommendation.ReleaseRecommenderService
-import com.github.korurg.feature.recommendation.domain.AudioRatingPort
 import com.github.korurg.feature.search.SearchScreenService
 import com.github.korurg.feature.search.SearchSourcesService
 import com.github.korurg.feature.search.ui.SearchStateHolder
 import com.github.korurg.integration.feature.recommendation.RecommendationDatabaseFixture
-import com.github.korurg.shared.ranking.StudioPriority
 import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.shared.window.MonitorSize
@@ -51,14 +49,6 @@ class SearchRecommendationRankingTest : RecommendationDatabaseFixture() {
         )
     }
 
-    private fun audioRatingPort(): AudioRatingPort = object : AudioRatingPort {
-        override fun studios(): List<StudioPriority> = audioSettingsService.studios().map { studio ->
-            StudioPriority(studio.id, studio.canonicalName, studio.rating)
-        }
-
-        override fun preferredStudioId(titleId: Long): Long? = audioService.preferredForTitle(titleId)?.id
-    }
-
     private fun screenService(recommender: ReleaseRecommenderService): SearchScreenService {
         val search = SearchService(
             connectionsProvider = { listOf(RemoteJackettInstance(id = "i1", url = "http://j", apiKey = "k")) },
@@ -94,7 +84,7 @@ class SearchRecommendationRankingTest : RecommendationDatabaseFixture() {
     fun `a changed monitor profile re-ranks the cached search result`() = runBlocking {
         val studio = checkNotNull(audioService.ensureStudio("LostFilm"))
         audioSettingsService.setRating(studio.id, 5)
-        val recommender = ReleaseRecommenderService(configurationService, audioRatingPort())
+        val recommender = ReleaseRecommenderService(configurationService, audioService, audioSettingsService)
         val service = screenService(recommender)
         val holder = SearchStateHolder(service, CoroutineScope(SupervisorJob() + testUnconfinedDispatcher()))
 
