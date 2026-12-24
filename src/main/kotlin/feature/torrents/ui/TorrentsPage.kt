@@ -94,22 +94,30 @@ private fun TorrentsContent(state: TorrentsUiState, actions: TorrentsActions) {
             onRefresh = actions.onRefresh,
             onAddMagnet = actions.onAddMagnet,
         )
-        TorrentStats(state.stats)
+        if (state.loading) {
+            TorrentStatsSkeleton()
+        } else {
+            TorrentStats(state.stats)
+        }
         TorrentSearchField(state.query, actions.onQueryChanged)
         TorrentFilterChips(state.filterCounts, state.filter, actions.onFilterSelected)
         state.error?.let { Text(localizedText(it), color = MaterialTheme.colorScheme.error) }
-        if (state.torrents.isEmpty() && state.error == null) {
-            Text(localizedText("noTorrents"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (state.loading) {
+            TorrentSkeletonList()
+        } else {
+            if (state.torrents.isEmpty() && state.error == null) {
+                Text(localizedText("noTorrents"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TorrentList(
+                model = TorrentListModel(state.visibleTorrents, state.expanded, state.linked, state.progressByHash),
+                handlers = TorrentListHandlers(
+                    onPlay = actions.onPlay,
+                    onToggle = actions.onToggle,
+                    onRemove = actions.onRemove,
+                    onDrop = actions.onDrop,
+                ),
+            )
         }
-        TorrentList(
-            model = TorrentListModel(state.visibleTorrents, state.expanded, state.linked, state.progressByHash),
-            handlers = TorrentListHandlers(
-                onPlay = actions.onPlay,
-                onToggle = actions.onToggle,
-                onRemove = actions.onRemove,
-                onDrop = actions.onDrop,
-            ),
-        )
     }
     TorrentsDialogs(state, actions)
 }
