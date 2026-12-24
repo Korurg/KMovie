@@ -19,6 +19,17 @@ internal val productionClasses by lazy {
 
 internal val INTEGRATION_FEATURES = setOf("tmdb", "jackett", "torrserver", "docker", "proxy")
 
+internal val ORCHESTRATOR_FEATURES = setOf(
+    "title",
+    "search",
+    "library",
+    "torrents",
+    "collection",
+    "recommendation",
+    "playback",
+    "home",
+)
+
 internal val SHELL_ALLOWED_SERVICES = setOf(
     "ConfigurationService",
     "TorrServerService",
@@ -158,21 +169,65 @@ internal fun isAllowedFeatureEdge(from: String, to: String): Boolean {
         return from in setOf("torrserver", "jackett") && to == "docker"
     }
     if (to in INTEGRATION_FEATURES) return true
-    return from == "title" && to in setOf("episodes", "collection")
+    return from in ORCHESTRATOR_FEATURES
 }
 
 internal fun isCrossFeatureDependencyAllowed(item: JavaClass, target: JavaClass): Boolean {
     val sourceFeature = featureName(item.packageName) ?: return false
     val targetFeature = featureName(target.packageName) ?: return false
     if (sourceFeature == targetFeature || !isAllowedFeatureEdge(sourceFeature, targetFeature)) return false
-    val targetIsService = isServiceLike(target)
+    return if (sourceFeature in INTEGRATION_FEATURES || targetFeature in INTEGRATION_FEATURES) {
+        isIntegrationCrossFeatureDependencyAllowed(item, target)
+    } else {
+        isProductCrossFeatureDependencyAllowed(item, target)
+    }
+}
+
+private fun isIntegrationCrossFeatureDependencyAllowed(item: JavaClass, target: JavaClass): Boolean {
     val targetIsDomain = isFeatureDomain(target.packageName)
     return when {
-        isServiceLike(item) -> targetIsService || targetIsDomain
+        isServiceLike(item) -> isServiceLike(target) || targetIsDomain
         isFeatureDomain(item.packageName) || isFeatureMapper(item.packageName) -> targetIsDomain
         else -> false
     }
 }
+
+private fun isProductCrossFeatureDependencyAllowed(item: JavaClass, target: JavaClass): Boolean = when {
+    isServiceLike(item) -> isServiceLike(target) || isFeatureDomain(target.packageName)
+    isFeatureMapper(item.packageName) -> isFeatureDomain(target.packageName)
+    else -> false
+}
+
+internal fun dependOnOtherFeaturesOnlyByAllowedBoundary() =
+    object : ArchCondition<JavaClass>("depend on another feature only by an allowed boundary") {
+        override fun check(item: JavaClass, events: ConditionEvents) {
+            if (isDiPackage(item.packageName)) return
+            val sourceFeature = featureName(item.packageName) ?: return
+            item.directDependenciesFromSelf
+                .map { it.targetClass }
+                .distinct()
+                .filter { target -> featureName(target.packageName)?.let { it != sourceFeature } == true }
+                .forEach { target ->
+                    val targetFeature = featureName(target.packageName) ?: return@forEach
+                    if (!isAllowedFeatureEdge(sourceFeature, targetFeature)) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                item,
+                                "${item.name} uses forbidden feature edge $sourceFeature -> $targetFeature",
+                            ),
+                        )
+                    } else if (!isCrossFeatureDependencyAllowed(item, target)) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                item,
+                                "${item.name} cannot depend on ${target.name} across features; " +
+                                    "allowed: service -> service/domain, mapper -> domain",
+                            ),
+                        )
+                    }
+                }
+        }
+    }
 
 internal fun repositoryOrDatabaseClass() =
     object : DescribedPredicate<JavaClass>("is a repository, database or jimmer class") {

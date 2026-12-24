@@ -4,8 +4,8 @@ import com.github.korurg.feature.title.domain.TitleCatalog
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.title.domain.releaseQuery
+import com.github.korurg.feature.title.screen.TitleReleaseScenarioService
 import com.github.korurg.feature.title.screen.TitleScreenScenarioService
-import com.github.korurg.feature.title.screen.playResume
 import com.github.korurg.feature.title.session.finishWatch
 import com.github.korurg.feature.title.session.loadTitle
 import com.github.korurg.feature.title.session.playEpisodeFile
@@ -34,7 +34,11 @@ import kotlinx.coroutines.launch
 private val logger = KotlinLogging.logger {}
 
 /** State and actions of the title card; a single Koin bean so it survives navigation. */
-class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal val scope: CoroutineScope) {
+class TitleStateHolder(
+    internal val screen: TitleScreenScenarioService,
+    internal val releaseScenario: TitleReleaseScenarioService,
+    internal val scope: CoroutineScope,
+) {
     internal val mutableState = MutableStateFlow(TitleUiState())
 
     /** Current title card state. */
@@ -157,7 +161,7 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
                 audioChoice.await(request)
             }
             val outcome = runCatchingCancellable {
-                screen.watch(
+                releaseScenario.watch(
                     releaseKey = release.key,
                     titleId = snapshot.storedTitleId,
                     continued = continued,
@@ -243,7 +247,7 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
     fun onAudioRatingChanged(option: AudioOption, rating: Int) {
         val releaseKey = audioReleaseKey ?: return
         scope.launch {
-            val updated = runCatchingCancellable { screen.rateAudio(releaseKey, option, rating) }
+            val updated = runCatchingCancellable { releaseScenario.rateAudio(releaseKey, option, rating) }
                 .onFailure { logger.error(it) { "title: cannot rate the audio option" } }
                 .getOrNull()
                 ?: return@launch

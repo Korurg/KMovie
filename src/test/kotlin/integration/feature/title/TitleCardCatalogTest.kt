@@ -13,18 +13,13 @@ import com.github.korurg.feature.collection.domain.CollectionPlaybackPort
 import com.github.korurg.feature.docker.DockerService
 import com.github.korurg.feature.episodes.EpisodeCatalogService
 import com.github.korurg.feature.episodes.di.episodesModule
-import com.github.korurg.feature.jackett.SearchService
+import com.github.korurg.feature.library.LibraryAddService
+import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.title.di.titleModule
-import com.github.korurg.feature.title.domain.TitleAudioPort
-import com.github.korurg.feature.title.domain.TitleCollectionPort
-import com.github.korurg.feature.title.domain.TitleEpisodePlayback
 import com.github.korurg.feature.title.domain.TitleLoadError
 import com.github.korurg.feature.title.domain.TitleOpenTarget
-import com.github.korurg.feature.title.domain.TitlePlaybackPort
-import com.github.korurg.feature.title.domain.TitleWatchOutcome
-import com.github.korurg.feature.title.domain.TitleWatchPort
-import com.github.korurg.feature.title.screen.TitleCardCollaborators
+import com.github.korurg.feature.title.screen.TitleScenarioLoadingService
 import com.github.korurg.feature.title.screen.TitleScreenScenarioService
 import com.github.korurg.feature.tmdb.TmdbCatalogRefreshService
 import com.github.korurg.feature.tmdb.TmdbCatalogService
@@ -39,22 +34,11 @@ import com.github.korurg.feature.tmdb.domain.TmdbSpokenLanguage
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
 import com.github.korurg.feature.torrserver.TorrServerService
 import com.github.korurg.feature.torrserver.client.TorrServerClient
-import com.github.korurg.shared.audio.AudioChoiceRequest
-import com.github.korurg.shared.audio.AudioChoiceResult
-import com.github.korurg.shared.audio.AudioOption
-import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.error.TmdbUnreachableException
 import com.github.korurg.shared.id.TmdbId
 import com.github.korurg.shared.media.MediaType
 import com.github.korurg.shared.playback.PlaybackRequest
-import com.github.korurg.shared.ranking.RecommendationProfile
-import com.github.korurg.shared.ranking.ReleaseRanking
-import com.github.korurg.shared.ranking.ReleaseRankingPort
-import com.github.korurg.shared.release.ReleaseSort
-import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.serialization.AppJson
-import com.github.korurg.shared.status.TitleStatus
-import com.github.korurg.shared.window.MonitorSize
 import com.github.korurg.unit.shared.coroutines.testIoDispatcher
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CompletableDeferred
@@ -69,6 +53,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
+import org.mockito.kotlin.mock
 import java.nio.file.Files
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -150,84 +135,27 @@ class TitleCardCatalogTest {
             scope = scope,
             ioDispatcher = ioDispatcher,
         )
+        val torrServer = TorrServerService(
+            docker = DockerService(AppJson.network),
+            client = TorrServerClient(koin.get<HttpClient>(), AppJson.network) { "http://127.0.0.1:0" },
+            configuration = koin.get(),
+            scope = koin.get(),
+        )
+        val loading = TitleScenarioLoadingService(
+            titleService = koin.get<TitleService>(),
+            episodes = koin.get<EpisodeCatalogService>(),
+            tmdbCatalog = catalog,
+            torrServer = torrServer,
+        )
         return TitleScreenScenarioService(
             titleService = koin.get<TitleService>(),
             episodes = koin.get<EpisodeCatalogService>(),
-            catalog = catalog,
-            search = SearchService(
-                connectionsProvider = { emptyList() },
-                prepare = { error("Jackett is not used") },
-                fetch = { _, _, _ -> error("Jackett is not used") },
-            ),
-            torrServer = TorrServerService(
-                docker = DockerService(AppJson.network),
-                client = TorrServerClient(koin.get<HttpClient>(), AppJson.network) { "http://127.0.0.1:0" },
-                configuration = koin.get(),
-                scope = koin.get(),
-            ),
-            collaborators = collaborators(koin.get<CollectionService>()),
+            collection = koin.get<CollectionService>(),
+            playback = mock<PlaybackService>(),
+            libraryAdd = mock<LibraryAddService>(),
+            loading = loading,
         )
     }
-
-    private fun collaborators(collection: CollectionService) = TitleCardCollaborators(
-        collection = object : TitleCollectionPort {
-            override suspend fun stateOf(titleId: Long) = collection.stateOf(titleId)
-
-            override suspend fun setStatus(titleId: Long, status: TitleStatus) = collection.setStatus(titleId, status)
-
-            override suspend fun setFavorite(titleId: Long, favorite: Boolean) =
-                collection.setFavorite(titleId, favorite)
-        },
-        ioDispatcher = ioDispatcher,
-        ranking = object : ReleaseRankingPort {
-            override suspend fun profile(
-                monitorSize: MonitorSize?,
-                targetSeason: Int?,
-                titleId: Long?,
-            ): RecommendationProfile = error("Ranking is not used")
-
-            override fun rank(
-                results: List<SearchResult>,
-                sort: ReleaseSort,
-                descending: Boolean,
-                profile: RecommendationProfile,
-            ): ReleaseRanking = error("Ranking is not used")
-        },
-        watch = object : TitleWatchPort {
-            override val inProgress: StateFlow<Set<String>> = MutableStateFlow(emptySet())
-
-            override suspend fun watch(
-                result: SearchResult,
-                titleId: Long?,
-                continued: EpisodeRef?,
-                pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
-                seasonNumber: Int?,
-            ): TitleWatchOutcome = error("Watch is not used")
-
-            override suspend fun watchEpisode(
-                result: SearchResult,
-                titleId: Long?,
-                episode: EpisodeRef,
-                pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
-                seasonNumber: Int?,
-            ): TitleWatchOutcome = error("Watch is not used")
-
-            override suspend fun playEpisodeFile(
-                playback: TitleEpisodePlayback,
-                pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
-            ): TitleWatchOutcome = error("Watch is not used")
-        },
-        audio = object : TitleAudioPort {
-            override suspend fun optionsFor(result: SearchResult): List<AudioOption> = emptyList()
-
-            override suspend fun rate(option: AudioOption, rating: Int) = Unit
-        },
-        playback = object : TitlePlaybackPort {
-            override fun play(request: PlaybackRequest) = Unit
-
-            override val active: StateFlow<PlaybackRequest?> = MutableStateFlow(null)
-        },
-    )
 
     private fun details(type: MediaType, id: Long) = TmdbTitleDetails(
         id = TmdbId.of(id),

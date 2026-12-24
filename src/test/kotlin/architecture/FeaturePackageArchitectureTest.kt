@@ -119,37 +119,6 @@ class FeaturePackageArchitectureTest {
             }
         }
 
-    private fun dependOnOtherFeaturesOnlyByAllowedBoundary() =
-        object : ArchCondition<JavaClass>("depend on another feature only by an allowed boundary") {
-            override fun check(item: JavaClass, events: ConditionEvents) {
-                if (isDiPackage(item.packageName)) return
-                val sourceFeature = featureName(item.packageName) ?: return
-                item.directDependenciesFromSelf
-                    .map { it.targetClass }
-                    .distinct()
-                    .filter { target -> featureName(target.packageName)?.let { it != sourceFeature } == true }
-                    .forEach { target ->
-                        val targetFeature = featureName(target.packageName) ?: return@forEach
-                        if (!isAllowedFeatureEdge(sourceFeature, targetFeature)) {
-                            events.add(
-                                SimpleConditionEvent.violated(
-                                    item,
-                                    "${item.name} uses forbidden feature edge $sourceFeature -> $targetFeature",
-                                ),
-                            )
-                        } else if (!isCrossFeatureDependencyAllowed(item, target)) {
-                            events.add(
-                                SimpleConditionEvent.violated(
-                                    item,
-                                    "${item.name} cannot depend on ${target.name} across features; " +
-                                        "allowed: service -> service/domain, mapper/domain -> domain",
-                                ),
-                            )
-                        }
-                    }
-            }
-        }
-
     private fun shellUsesOnlyPublicFeatureApi() =
         object : ArchCondition<JavaClass>("depend only on public feature entry points, domain or allowed services") {
             override fun check(item: JavaClass, events: ConditionEvents) {
