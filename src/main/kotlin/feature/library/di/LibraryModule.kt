@@ -4,6 +4,7 @@ import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.database.TitleLinksRepository
 import com.github.korurg.feature.library.LibraryAddService
 import com.github.korurg.feature.library.LibraryService
+import com.github.korurg.feature.library.WatchReleaseService
 import org.koin.dsl.module
 
 /** "Add to library": the release, title and TorrServer join shared by the screens. */
@@ -18,4 +19,13 @@ fun libraryModule() = module {
         )
     }
     single { LibraryService(get(), get()) { get<ConfigurationService>().appConfig.generalConfig.language } }
+    single {
+        WatchReleaseService(
+            library = get(),
+            progress = get(),
+            episodes = get(),
+            audio = get(),
+            playback = get(),
+        )
+    }
 }

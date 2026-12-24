@@ -61,6 +61,9 @@ class LibraryService(
         }
     }
 
+    /** Stored title by its row id, used when the watch pipeline links a release. */
+    fun titleById(titleId: Long): TitleRecord? = titles.titleById(titleId)
+
     private fun AddTorrentFailure.toLibraryFailure(): LibraryFailure = when (this) {
         AddTorrentFailure.NO_LINK -> LibraryFailure.NO_LINK
         AddTorrentFailure.IN_PROGRESS -> LibraryFailure.IN_PROGRESS

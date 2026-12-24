@@ -1,18 +1,17 @@
 package com.github.korurg.unit.feature.library
 
-import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
+import com.github.korurg.database.domain.application.AudioStudioRecord
 import com.github.korurg.database.domain.application.WatchProgressRecord
+import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.feature.episodes.EpisodeCatalogService
 import com.github.korurg.feature.library.LibraryService
 import com.github.korurg.feature.library.WatchReleaseService
 import com.github.korurg.feature.library.domain.EpisodeFilePlayback
-import com.github.korurg.feature.library.domain.LibraryAudioPort
-import com.github.korurg.feature.library.domain.LibraryEpisodeFilePort
 import com.github.korurg.feature.library.domain.LibraryFailure
-import com.github.korurg.feature.library.domain.LibraryPlaybackPort
 import com.github.korurg.feature.library.domain.LibraryResult
 import com.github.korurg.feature.library.domain.WatchOutcome
-import com.github.korurg.feature.library.domain.WatchReleasePorts
+import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.shared.audio.AudioChoiceRequest
 import com.github.korurg.shared.audio.AudioChoiceResult
@@ -26,6 +25,8 @@ import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.runBlocking
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
@@ -75,50 +76,38 @@ class WatchReleaseServiceTest {
         audioTrackIndex = track,
     )
 
+    private fun studio(id: Long?): AudioStudioRecord? = id?.let { AudioStudioRecord(it, "studio-$it", 3, 0, 0) }
+
     private class RecordingAudio(
         var titleStudio: Long? = null,
         var seasonStudio: Long? = null,
         var options: List<AudioOption> = emptyList(),
         var ensuredStudio: Long? = null,
-    ) : LibraryAudioPort {
+    ) {
         val seasonAsked = mutableListOf<Pair<Long, Int>>()
         val seasonSaved = mutableListOf<Triple<Long, Int, Long>>()
+    }
 
-        override suspend fun optionsFor(result: SearchResult): List<AudioOption> = options
-
-        override suspend fun preferredStudioForTitle(titleId: Long): Long? = titleStudio
-
-        override suspend fun preferredStudioForSeason(titleId: Long, seasonNumber: Int): Long? {
-            seasonAsked += titleId to seasonNumber
-            return seasonStudio
+    private fun audioService(audio: RecordingAudio): AudioService = mock {
+        on { optionsFor(any()) } doReturn audio.options
+        on { preferredForTitle(any()) } doReturn studio(audio.titleStudio)
+        on { preferredForSeason(any(), any()) } doAnswer { invocation ->
+            audio.seasonAsked += invocation.getArgument<Long>(0) to invocation.getArgument<Int>(1)
+            studio(audio.seasonStudio)
         }
-
-        override suspend fun ensureStudio(name: String): Long? = ensuredStudio
-
-        override suspend fun rememberSeasonChoice(titleId: Long, seasonNumber: Int, studioId: Long) {
-            seasonSaved += Triple(titleId, seasonNumber, studioId)
+        on { ensureStudio(any()) } doReturn studio(audio.ensuredStudio)
+        on { rememberSeasonChoice(any(), any(), any()) } doAnswer { invocation ->
+            audio.seasonSaved += Triple(
+                invocation.getArgument(0),
+                invocation.getArgument(1),
+                invocation.getArgument(2),
+            )
+            Unit
         }
     }
 
-    private class RecordingEpisodeFiles(var episodeFile: TorrentFile? = null) : LibraryEpisodeFilePort {
+    private class RecordingEpisodes(var episodeFile: TorrentFile? = null) {
         val exactCalls = mutableListOf<Pair<String, EpisodeRef>>()
-
-        override suspend fun startFile(
-            titleId: Long,
-            torrentHash: String,
-            files: List<TorrentFile>,
-            continued: EpisodeRef?,
-        ): TorrentFile? = null
-
-        override suspend fun startEpisodeFile(
-            titleId: Long,
-            torrentHash: String,
-            files: List<TorrentFile>,
-            episode: EpisodeRef,
-        ): TorrentFile? {
-            exactCalls += torrentHash to episode
-            return episodeFile
-        }
     }
 
     private suspend fun resolvePick(
@@ -138,29 +127,39 @@ class WatchReleaseServiceTest {
         audio: RecordingAudio,
         progress: WatchProgressRepository,
         requests: MutableList<PlaybackRequest>,
-        episodes: LibraryEpisodeFilePort = RecordingEpisodeFiles(),
+        episodes: RecordingEpisodes = RecordingEpisodes(),
         pickOutcome: suspend (pick: suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile?) -> LibraryResult =
             { LibraryResult.Added("hash", "S01E01.mkv", 1) },
     ): WatchReleaseService {
         val library = mock<LibraryService>()
+        val episodesService = mock<EpisodeCatalogService>()
         runBlocking {
             whenever(library.add(any(), anyOrNull(), anyOrNull(), anyOrNull()))
                 .doSuspendableAnswer { invocation ->
                     val pick = invocation.getArgument<suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile?>(3)
                     pickOutcome(pick)
                 }
-        }
-        val titles = mock<TitleRepository>()
-        val ports = WatchReleasePorts(
-            episodes = episodes,
-            audio = audio,
-            player = object : LibraryPlaybackPort {
-                override fun play(request: PlaybackRequest) {
-                    requests += request
+            whenever(episodesService.startFile(any(), any(), any(), anyOrNull())).thenReturn(null)
+            whenever(episodesService.startEpisodeFile(any(), any(), any(), any()))
+                .doSuspendableAnswer { invocation ->
+                    episodes.exactCalls += invocation.getArgument<String>(1) to invocation.getArgument(3)
+                    episodes.episodeFile
                 }
-            },
+        }
+        val playback = mock<PlaybackService> {
+            on { play(any()) } doAnswer { invocation ->
+                requests += invocation.getArgument<PlaybackRequest>(0)
+                Unit
+            }
+        }
+        return WatchReleaseService(
+            library = library,
+            progress = progress,
+            episodes = episodesService,
+            audio = audioService(audio),
+            playback = playback,
+            ioDispatcher = testUnconfinedDispatcher(),
         )
-        return WatchReleaseService(library, titles, progress, ports, testUnconfinedDispatcher())
     }
 
     private fun progress(studioId: Long?, track: Int?): WatchProgressRepository {
@@ -264,7 +263,7 @@ class WatchReleaseServiceTest {
     fun `an exact episode launch plays the selected episode file`() = runBlocking {
         val requests = mutableListOf<PlaybackRequest>()
         val audio = RecordingAudio()
-        val episodes = RecordingEpisodeFiles(episodeFile = TorrentFile(2, "Show/S01E01.mkv"))
+        val episodes = RecordingEpisodes(episodeFile = TorrentFile(2, "Show/S01E01.mkv"))
         val watch = service(
             audio,
             progress(null, null),
@@ -293,7 +292,7 @@ class WatchReleaseServiceTest {
     fun `an exact episode missing from the release fails without playing another episode`() = runBlocking {
         val requests = mutableListOf<PlaybackRequest>()
         val audio = RecordingAudio()
-        val episodes = RecordingEpisodeFiles(episodeFile = null)
+        val episodes = RecordingEpisodes(episodeFile = null)
         val watch = service(
             audio,
             progress(null, null),
@@ -320,7 +319,7 @@ class WatchReleaseServiceTest {
     fun `an exact episode without a stored title fails before adding a release`() = runBlocking {
         val requests = mutableListOf<PlaybackRequest>()
         val audio = RecordingAudio()
-        val episodes = RecordingEpisodeFiles(episodeFile = TorrentFile(2, "Show/S01E01.mkv"))
+        val episodes = RecordingEpisodes(episodeFile = TorrentFile(2, "Show/S01E01.mkv"))
         val watch = service(
             audio,
             progress(null, null),
