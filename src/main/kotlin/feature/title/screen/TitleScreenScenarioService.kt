@@ -69,7 +69,7 @@ class TitleScreenScenarioService internal constructor(
     private val rankingPort: ReleaseRankingPort get() = collaborators.ranking
     private val watchPort get() = collaborators.watch
     private val audioPort get() = collaborators.audio
-    private val playbackPort get() = collaborators.playback
+    internal val playbackPort get() = collaborators.playback
     private val ioDispatcher: CoroutineDispatcher get() = collaborators.ioDispatcher
     private val resultsByKey = ConcurrentHashMap<String, SearchResult>()
     private val loading = TitleScenarioLoadingService(titleService, catalog, torrServer)
@@ -218,6 +218,19 @@ class TitleScreenScenarioService internal constructor(
             .getOrDefault(TitleWatchOutcome.Failed(TitleWatchFailure.UNEXPECTED))
     }
 
+    suspend fun watchEpisode(
+        releaseKey: String,
+        titleId: Long?,
+        episode: EpisodeRef,
+        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+        seasonNumber: Int? = null,
+    ): TitleWatchOutcome {
+        val result = resultsByKey[releaseKey] ?: return TitleWatchOutcome.Failed(TitleWatchFailure.UNEXPECTED)
+        return runCatchingCancellable { watchPort.watchEpisode(result, titleId, episode, pickAudio, seasonNumber) }
+            .onFailure { logger.error(it) { "library: watch episode failed unexpectedly" } }
+            .getOrDefault(TitleWatchOutcome.Failed(TitleWatchFailure.UNEXPECTED))
+    }
+
     suspend fun audioOptions(releaseKey: String): List<AudioOption> = withContext(ioDispatcher) {
         val result = resultsByKey[releaseKey] ?: return@withContext emptyList()
         runCatchingCancellable { audioPort.optionsFor(result) }
@@ -262,20 +275,6 @@ class TitleScreenScenarioService internal constructor(
                 titleId = titleId,
                 seasonNumber = episode.ref.season,
                 restartFromBeginning = episode.progress?.watchedToEnd == true,
-            ),
-        )
-    }
-
-    fun playResume(titleId: Long?, resume: TitleCardModel.ResumeFile?, resumeFileIndex: Int) {
-        val file = resume ?: return
-        playbackPort.play(
-            PlaybackRequest(
-                torrentHash = file.torrentHash,
-                filePath = file.filePath,
-                fileIndex = resumeFileIndex,
-                fallbackFile = TorrentFile(resumeFileIndex, file.filePath),
-                titleId = titleId,
-                seasonNumber = file.season,
             ),
         )
     }

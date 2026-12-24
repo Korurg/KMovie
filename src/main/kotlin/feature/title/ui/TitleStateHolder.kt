@@ -3,14 +3,16 @@ package com.github.korurg.feature.title.ui
 import com.github.korurg.feature.title.domain.TitleCatalog
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleOpenTarget
-import com.github.korurg.feature.title.domain.TitleWatchOutcome
 import com.github.korurg.feature.title.domain.releaseQuery
 import com.github.korurg.feature.title.screen.TitleScreenScenarioService
+import com.github.korurg.feature.title.screen.playResume
+import com.github.korurg.feature.title.session.finishWatch
 import com.github.korurg.feature.title.session.loadTitle
+import com.github.korurg.feature.title.session.playEpisodeFile
+import com.github.korurg.feature.title.session.playEpisodeRelease
 import com.github.korurg.feature.title.session.reloadBlocks
 import com.github.korurg.feature.title.session.startCatalogUpdates
 import com.github.korurg.feature.title.session.startSearch
-import com.github.korurg.feature.title.ui.mapper.toMessageKey
 import com.github.korurg.shared.audio.AudioChoiceRequest
 import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioChoiceSession
@@ -48,8 +50,8 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
     internal var catalog: TitleCatalog? = null
     internal var catalogKey: String? = null
     internal var latestCatalogUpdate: String? = null
-    private var audioReleaseKey: String? = null
-    private val audioChoice = AudioChoiceSession { request ->
+    internal var audioReleaseKey: String? = null
+    internal val audioChoice = AudioChoiceSession { request ->
         mutableState.update { it.copy(pendingAudio = request) }
     }
 
@@ -108,7 +110,16 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
 
     /** Selects a season in the episode block. */
     fun onSeasonSelected(season: Int) {
-        mutableState.update { it.copy(selectedSeason = season, seasonListPinned = true) }
+        val current = mutableState.value
+        val shouldSearch = !current.seasonFilterPinned && current.season != season
+        mutableState.update { state ->
+            state.copy(
+                selectedSeason = season,
+                seasonListPinned = true,
+                season = if (state.seasonFilterPinned) state.season else season,
+            )
+        }
+        if (shouldSearch) startSearch()
     }
 
     /** Applies a release filter change and searches again. */
@@ -155,23 +166,16 @@ class TitleStateHolder(internal val screen: TitleScreenScenarioService, internal
                 )
             }.onFailure { logger.error(it) { "title: cannot watch the release" } }
                 .getOrNull()
-            if (generation != loadGeneration) return@launch
-            val notice = when (outcome) {
-                is TitleWatchOutcome.Watching -> MessageKey.WATCHING
-                is TitleWatchOutcome.Failed -> outcome.reason.toMessageKey()
-                null -> MessageKey.TORRENT_ADD_FAILED
-            }
-            mutableState.update { it.copy(notice = notice) }
-            reloadBlocks(false)
+            finishWatch(outcome, generation)
         }
     }
 
     /** Plays one episode row of the series block. */
     fun onPlayEpisode(episode: TitleEpisodeRow) {
-        val titleId = mutableState.value.storedTitleId
-        scope.launch {
-            runCatchingCancellable { screen.playEpisode(titleId, episode) }
-                .onFailure { logger.error(it) { "title: cannot play the episode" } }
+        when (val action = mutableState.value.episodePlayAction(episode)) {
+            EpisodePlayAction.File -> playEpisodeFile(episode)
+            is EpisodePlayAction.Release -> playEpisodeRelease(episode, action.release)
+            is EpisodePlayAction.Unavailable -> Unit
         }
     }
 

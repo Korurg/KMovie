@@ -19,4 +19,13 @@ interface TitleWatchPort {
         pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
         seasonNumber: Int?,
     ): TitleWatchOutcome
+
+    /** Adds the release to the library and starts exactly [episode] of its series. */
+    suspend fun watchEpisode(
+        result: SearchResult,
+        titleId: Long?,
+        episode: EpisodeRef,
+        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+        seasonNumber: Int?,
+    ): TitleWatchOutcome
 }

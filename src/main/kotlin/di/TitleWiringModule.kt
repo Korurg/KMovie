@@ -75,6 +75,25 @@ fun titleWiringModule() = module {
                         WatchOutcome.Watching -> TitleWatchOutcome.Watching
                         is WatchOutcome.Failed -> TitleWatchOutcome.Failed(outcome.reason.toTitleFailure())
                     }
+
+                    override suspend fun watchEpisode(
+                        result: SearchResult,
+                        titleId: Long?,
+                        episode: EpisodeRef,
+                        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+                        seasonNumber: Int?,
+                    ): TitleWatchOutcome = when (
+                        val outcome = watchService.watchEpisode(
+                            result = result,
+                            titleId = titleId,
+                            episode = episode,
+                            pickAudio = pickAudio,
+                            seasonNumber = seasonNumber,
+                        )
+                    ) {
+                        WatchOutcome.Watching -> TitleWatchOutcome.Watching
+                        is WatchOutcome.Failed -> TitleWatchOutcome.Failed(outcome.reason.toTitleFailure())
+                    }
                 },
                 audio = object : TitleAudioPort {
                     override suspend fun optionsFor(result: SearchResult): List<AudioOption> =
