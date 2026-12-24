@@ -1,12 +1,12 @@
 package com.github.korurg.unit.feature.playback
 
 import com.github.korurg.database.WatchProgressRepository
+import com.github.korurg.database.domain.application.AudioStudioRecord
 import com.github.korurg.database.domain.application.WatchProgressRecord
+import com.github.korurg.feature.audio.AudioService
 import com.github.korurg.feature.playback.PlaybackAudioService
 import com.github.korurg.feature.playback.client.AudioStartupTarget
-import com.github.korurg.feature.playback.client.PlaybackHooks
 import com.github.korurg.feature.playback.client.PlaybackSession
-import com.github.korurg.feature.playback.domain.AudioSelectionPort
 import com.github.korurg.feature.playback.domain.PlaybackChoice
 import com.github.korurg.feature.playback.domain.PreferredAudio
 import com.github.korurg.feature.playback.domain.VlcAudioStream
@@ -25,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -49,7 +50,7 @@ class PlaybackAudioServiceTest {
         decoded = index == 1,
     )
 
-    private class FakeAudioPort : AudioSelectionPort {
+    private class FakeAudio {
         var titleStudio: Long? = null
         var seasonStudio: Long? = null
         var rememberedStudio: Long? = 55
@@ -60,56 +61,66 @@ class PlaybackAudioServiceTest {
         val titleSaved = mutableListOf<Pair<Long, Long>>()
         val rateCalls = mutableListOf<Pair<AudioOption, Int>>()
 
-        override suspend fun preferredStudioForTitle(titleId: Long): Long? = titleStudio
+        private fun studio(id: Long?): AudioStudioRecord? =
+            id?.let { AudioStudioRecord(it, "studio-$it", rating, 0, 0) }
 
-        override suspend fun preferredStudioForSeason(titleId: Long, seasonNumber: Int): Long? = seasonStudio
-
-        override suspend fun studioForStreamTitle(title: String?): Long? = streamStudios[title]
-
-        override suspend fun rememberStudioForStreamTitle(title: String?): Long? = rememberedStudio
-
-        override suspend fun rememberTitleChoice(titleId: Long, studioId: Long) {
-            titleSaved += titleId to studioId
-        }
-
-        override suspend fun rememberSeasonChoice(titleId: Long, seasonNumber: Int, studioId: Long) {
-            seasonSaved += Triple(titleId, seasonNumber, studioId)
-        }
-
-        override suspend fun optionsForStreams(streams: List<VlcAudioStream>): List<AudioOption> =
-            streams.mapIndexed { index, stream ->
-                AudioOption(
-                    studioId = streamStudios[stream.title],
-                    displayName = stream.title ?: "Option $index",
-                    rating = rating,
-                    audioTrackIndex = index,
-                    matchedName = stream.title ?: "Option $index",
-                )
+        val service: AudioService = mock {
+            on { preferredForTitle(any()) } doAnswer { studio(titleStudio) }
+            on { preferredForSeason(any(), any()) } doAnswer { studio(seasonStudio) }
+            on { findStudioForTitle(anyOrNull()) } doAnswer { invocation ->
+                studio(invocation.getArgument<String?>(0)?.let { streamStudios[it] })
             }
-
-        override suspend fun rateOption(option: AudioOption, rating: Int) {
-            rateCalls += option to rating
-            onRate()
+            on { rememberStreamTitle(anyOrNull()) } doAnswer { studio(rememberedStudio) }
+            on { rememberTitleChoice(any(), any()) } doAnswer { invocation ->
+                titleSaved += invocation.getArgument<Long>(0) to invocation.getArgument<Long>(1)
+                Unit
+            }
+            on { rememberSeasonChoice(any(), any(), any()) } doAnswer { invocation ->
+                seasonSaved += Triple(
+                    invocation.getArgument(0),
+                    invocation.getArgument(1),
+                    invocation.getArgument(2),
+                )
+                Unit
+            }
+            on { optionForName(anyOrNull(), anyOrNull()) } doAnswer { invocation ->
+                val name = invocation.getArgument<String?>(0)
+                val index = invocation.getArgument<Int?>(1) ?: 0
+                name?.let {
+                    AudioOption(
+                        studioId = streamStudios[it],
+                        displayName = it,
+                        rating = rating,
+                        audioTrackIndex = index,
+                        matchedName = it,
+                    )
+                }
+            }
+            on { rate(any(), any()) } doAnswer { invocation ->
+                val option = invocation.getArgument<AudioOption>(0)
+                val newRating = invocation.getArgument<Int>(1)
+                rateCalls += option to newRating
+                rating = newRating
+                onRate()
+                null
+            }
         }
     }
 
     private fun service(
         progress: WatchProgressRepository,
-        port: FakeAudioPort,
+        port: FakeAudio,
         switches: MutableList<Int>? = null,
-    ): PlaybackAudioService {
-        val hooks = PlaybackHooks(executableProvider = { "vlc" }, audio = port)
-        return PlaybackAudioService(
-            progress = progress,
-            hooks = hooks,
-            ioDispatcher = dispatcher,
-            scope = CoroutineScope(SupervisorJob() + dispatcher),
-            switchTrack = { _, streamIndex ->
-                switches?.add(streamIndex)
-                true
-            },
-        )
-    }
+    ): PlaybackAudioService = PlaybackAudioService(
+        progress = progress,
+        audio = port.service,
+        ioDispatcher = dispatcher,
+        scope = CoroutineScope(SupervisorJob() + dispatcher),
+        switchTrack = { _, streamIndex ->
+            switches?.add(streamIndex)
+            true
+        },
+    )
 
     private fun progressRecord(studioId: Long, track: Int) = WatchProgressRecord(
         torrentHash = "abc",
@@ -145,7 +156,7 @@ class PlaybackAudioServiceTest {
 
     @Test
     fun `preferred audio checks the explicit choice, then the file, then season, then title`() = runBlocking {
-        val port = FakeAudioPort().apply {
+        val port = FakeAudio().apply {
             titleStudio = 22
             seasonStudio = 33
         }
@@ -169,7 +180,7 @@ class PlaybackAudioServiceTest {
     @Test
     fun `persist choice writes the season only when asked`() = runBlocking {
         val progress = mock<WatchProgressRepository>()
-        val port = FakeAudioPort()
+        val port = FakeAudio()
         val service = service(progress, port)
         val streams = listOf(stream(1, "LostFilm"), stream(2, "Yakuza"))
         val picked = streams.first()
@@ -187,7 +198,7 @@ class PlaybackAudioServiceTest {
     @Test
     fun `a remembered studio present among the tracks skips the dialog and keeps the held choice`() = runBlocking {
         val progress = mock<WatchProgressRepository>()
-        val port = FakeAudioPort().apply {
+        val port = FakeAudio().apply {
             streamStudios["LostFilm"] = 55
             streamStudios["Yakuza"] = 66
         }
@@ -216,7 +227,7 @@ class PlaybackAudioServiceTest {
     @Test
     fun `a remembered studio without a known track switches and saves it`() = runBlocking {
         val progress = mock<WatchProgressRepository>()
-        val port = FakeAudioPort().apply {
+        val port = FakeAudio().apply {
             streamStudios["LostFilm"] = 55
             streamStudios["Yakuza"] = 66
         }
@@ -242,7 +253,7 @@ class PlaybackAudioServiceTest {
     @Test
     fun `a missing remembered studio opens the dialog and cancelling changes nothing`() = runBlocking {
         val progress = mock<WatchProgressRepository>()
-        val port = FakeAudioPort().apply {
+        val port = FakeAudio().apply {
             streamStudios["LostFilm"] = 55
             streamStudios["Yakuza"] = 66
         }
@@ -277,7 +288,7 @@ class PlaybackAudioServiceTest {
     @Test
     fun `picking a real track switches it, saves the file and remembers the season`() = runBlocking {
         val progress = mock<WatchProgressRepository>()
-        val port = FakeAudioPort().apply {
+        val port = FakeAudio().apply {
             streamStudios["LostFilm"] = 55
             streamStudios["Yakuza"] = 66
         }
@@ -311,7 +322,7 @@ class PlaybackAudioServiceTest {
     @Test
     fun `rating in the post-start dialog republishes the real track options`() = runBlocking {
         val progress = mock<WatchProgressRepository>()
-        val port = FakeAudioPort().apply {
+        val port = FakeAudio().apply {
             streamStudios["LostFilm"] = 55
             streamStudios["Yakuza"] = 66
             onRate = { rating = 5 }

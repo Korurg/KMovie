@@ -1,6 +1,7 @@
 package com.github.korurg.feature.playback
 
 import com.github.korurg.database.WatchProgressRepository
+import com.github.korurg.feature.audio.AudioService
 import com.github.korurg.feature.playback.client.AudioStartupTarget
 import com.github.korurg.feature.playback.client.PlaybackHooks
 import com.github.korurg.feature.playback.client.PlaybackSession
@@ -55,6 +56,7 @@ class PlaybackService(
     progress: WatchProgressRepository,
     private val scope: CoroutineScope,
     private val hooks: PlaybackHooks,
+    audio: AudioService,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val _events = MutableStateFlow<PlaybackEvent?>(null)
@@ -85,7 +87,7 @@ class PlaybackService(
     private var terminated = false
 
     private val files = PlaybackFileService(torrServer, progress, hooks, ioDispatcher, ::publishEvent)
-    private val audio = PlaybackAudioService(progress, hooks, ioDispatcher, scope)
+    private val audio = PlaybackAudioService(progress, audio, ioDispatcher, scope)
 
     /** Takes the last user-visible outcome, if any. */
     fun consumeEvent(): PlaybackEvent? {
