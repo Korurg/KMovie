@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.title.domain.TitleCardModel
 import com.github.korurg.feature.title.domain.TitleEpisodeRow
 import com.github.korurg.feature.title.domain.TitleEpisodesModel
+import com.github.korurg.feature.title.domain.pickBestRelease
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.ui.i18n.localizedText
