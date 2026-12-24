@@ -46,6 +46,18 @@ class EpisodeCatalogService(
             .getOrNull()
     }
 
+    /** The file of exactly [episode], or `null` when the torrent does not hold it. */
+    suspend fun startEpisodeFile(
+        titleId: Long,
+        torrentHash: String,
+        files: List<TorrentFile>,
+        episode: EpisodeRef,
+    ): TorrentFile? = withContext(ioDispatcher) {
+        runCatchingCancellable { torrentEpisodes.startEpisodeFile(titleId, torrentHash, files, episode) }
+            .onFailure { logger.error(it) { "episodes: cannot pick the file of episode for title $titleId" } }
+            .getOrNull()
+    }
+
     /**
      * Reads the stored seasons, fills missing seasons synchronously and schedules the
      * daily background refresh of the seasons that already have episodes.

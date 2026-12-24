@@ -12,4 +12,12 @@ interface LibraryEpisodeFilePort {
         files: List<TorrentFile>,
         continued: EpisodeRef?,
     ): TorrentFile?
+
+    /** The file of exactly [episode], or `null` when the torrent does not hold it. */
+    suspend fun startEpisodeFile(
+        titleId: Long,
+        torrentHash: String,
+        files: List<TorrentFile>,
+        episode: EpisodeRef,
+    ): TorrentFile?
 }

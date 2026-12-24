@@ -7,9 +7,12 @@ import com.github.korurg.feature.library.LibraryService
 import com.github.korurg.feature.library.WatchReleaseService
 import com.github.korurg.feature.library.domain.LibraryAudioPort
 import com.github.korurg.feature.library.domain.LibraryEpisodeFilePort
+import com.github.korurg.feature.library.domain.LibraryFailure
 import com.github.korurg.feature.library.domain.LibraryPlaybackPort
 import com.github.korurg.feature.library.domain.LibraryResult
+import com.github.korurg.feature.library.domain.WatchOutcome
 import com.github.korurg.feature.library.domain.WatchReleasePorts
+import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.shared.audio.AudioChoiceRequest
 import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioOption
@@ -22,6 +25,7 @@ import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.runBlocking
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import kotlin.test.Test
@@ -94,26 +98,59 @@ class WatchReleaseServiceTest {
         }
     }
 
+    private class RecordingEpisodeFiles(var episodeFile: TorrentFile? = null) : LibraryEpisodeFilePort {
+        val exactCalls = mutableListOf<Pair<String, EpisodeRef>>()
+
+        override suspend fun startFile(
+            titleId: Long,
+            torrentHash: String,
+            files: List<TorrentFile>,
+            continued: EpisodeRef?,
+        ): TorrentFile? = null
+
+        override suspend fun startEpisodeFile(
+            titleId: Long,
+            torrentHash: String,
+            files: List<TorrentFile>,
+            episode: EpisodeRef,
+        ): TorrentFile? {
+            exactCalls += torrentHash to episode
+            return episodeFile
+        }
+    }
+
+    private suspend fun resolvePick(
+        pick: suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile?,
+    ): LibraryResult {
+        val snapshot = mock<TorrentSnapshot>()
+        whenever(snapshot.hash).thenReturn("hash")
+        val file = pick(snapshot, listOf(TorrentFile(1, "Show/S01E02.mkv")))
+        return if (file == null) {
+            LibraryResult.Failed(LibraryFailure.NO_VIDEO)
+        } else {
+            LibraryResult.Added("hash", file.path, file.id)
+        }
+    }
+
     private fun service(
         audio: RecordingAudio,
         progress: WatchProgressRepository,
         requests: MutableList<PlaybackRequest>,
+        episodes: LibraryEpisodeFilePort = RecordingEpisodeFiles(),
+        pickOutcome: suspend (pick: suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile?) -> LibraryResult =
+            { LibraryResult.Added("hash", "S01E01.mkv", 1) },
     ): WatchReleaseService {
         val library = mock<LibraryService>()
         runBlocking {
             whenever(library.add(any(), anyOrNull(), anyOrNull(), anyOrNull()))
-                .thenReturn(LibraryResult.Added("hash", "S01E01.mkv", 1))
+                .doSuspendableAnswer { invocation ->
+                    val pick = invocation.getArgument<suspend (TorrentSnapshot, List<TorrentFile>) -> TorrentFile?>(3)
+                    pickOutcome(pick)
+                }
         }
         val titles = mock<TitleRepository>()
         val ports = WatchReleasePorts(
-            episodes = object : LibraryEpisodeFilePort {
-                override suspend fun startFile(
-                    titleId: Long,
-                    torrentHash: String,
-                    files: List<TorrentFile>,
-                    continued: EpisodeRef?,
-                ) = null
-            },
+            episodes = episodes,
             audio = audio,
             player = object : LibraryPlaybackPort {
                 override fun play(request: PlaybackRequest) {
@@ -219,5 +256,87 @@ class WatchReleaseServiceTest {
         assertEquals(55, request.audioStudioId)
         assertEquals(0, request.audioTrackIndex)
         assertEquals(false, request.rememberForSeason)
+    }
+
+    @Test
+    fun `an exact episode launch plays the selected episode file`() = runBlocking {
+        val requests = mutableListOf<PlaybackRequest>()
+        val audio = RecordingAudio()
+        val episodes = RecordingEpisodeFiles(episodeFile = TorrentFile(2, "Show/S01E01.mkv"))
+        val watch = service(
+            audio,
+            progress(null, null),
+            requests,
+            episodes,
+            pickOutcome = { pick -> resolvePick(pick) },
+        )
+        val episode = EpisodeRef(season = 1, episode = 1)
+
+        val outcome = watch.watchEpisode(
+            result = result(),
+            titleId = 7,
+            episode = episode,
+            pickAudio = { error("picker not used") },
+            seasonNumber = 1,
+        )
+
+        assertEquals(WatchOutcome.Watching, outcome)
+        assertEquals(listOf("hash" to episode), episodes.exactCalls)
+        val request = requests.single()
+        assertEquals("Show/S01E01.mkv", request.filePath)
+        assertEquals(2, request.fileIndex)
+    }
+
+    @Test
+    fun `an exact episode missing from the release fails without playing another episode`() = runBlocking {
+        val requests = mutableListOf<PlaybackRequest>()
+        val audio = RecordingAudio()
+        val episodes = RecordingEpisodeFiles(episodeFile = null)
+        val watch = service(
+            audio,
+            progress(null, null),
+            requests,
+            episodes,
+            pickOutcome = { pick -> resolvePick(pick) },
+        )
+        val episode = EpisodeRef(season = 1, episode = 4)
+
+        val outcome = watch.watchEpisode(
+            result = result(),
+            titleId = 7,
+            episode = episode,
+            pickAudio = { error("picker not used") },
+            seasonNumber = 1,
+        )
+
+        assertEquals(WatchOutcome.Failed(LibraryFailure.EPISODE_NOT_FOUND), outcome)
+        assertEquals(listOf("hash" to episode), episodes.exactCalls)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun `an exact episode without a stored title fails before adding a release`() = runBlocking {
+        val requests = mutableListOf<PlaybackRequest>()
+        val audio = RecordingAudio()
+        val episodes = RecordingEpisodeFiles(episodeFile = TorrentFile(2, "Show/S01E01.mkv"))
+        val watch = service(
+            audio,
+            progress(null, null),
+            requests,
+            episodes,
+            pickOutcome = { pick -> resolvePick(pick) },
+        )
+
+        val outcome = watch.watchEpisode(
+            result = result(),
+            titleId = null,
+            episode = EpisodeRef(season = 1, episode = 1),
+            pickAudio = { error("picker not used") },
+            seasonNumber = 1,
+        )
+
+        assertEquals(WatchOutcome.Failed(LibraryFailure.EPISODE_NOT_FOUND), outcome)
+        assertTrue(episodes.exactCalls.isEmpty())
+        assertTrue(requests.isEmpty())
     }
 }

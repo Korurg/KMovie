@@ -25,6 +25,13 @@ fun libraryWiringModule() = module {
                 files: List<TorrentFile>,
                 continued: EpisodeRef?,
             ) = catalog.startFile(titleId, torrentHash, files, continued)
+
+            override suspend fun startEpisodeFile(
+                titleId: Long,
+                torrentHash: String,
+                files: List<TorrentFile>,
+                episode: EpisodeRef,
+            ) = catalog.startEpisodeFile(titleId, torrentHash, files, episode)
         }
     }
     single<LibraryAudioPort> {

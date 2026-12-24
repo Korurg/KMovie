@@ -39,6 +39,14 @@ class TorrentEpisodeService(private val mapping: EpisodeFileService, private val
         continued: EpisodeRef? = null,
     ): TorrentFile? = mapping.startFile(titleId, torrentHash, files, continued)
 
+    /** The file of exactly [episode], with no fallback to another episode. */
+    suspend fun startEpisodeFile(
+        titleId: Long,
+        torrentHash: String,
+        files: List<TorrentFile>,
+        episode: EpisodeRef,
+    ): TorrentFile? = mapping.startEpisodeFile(titleId, torrentHash, files, episode)
+
     /** The series block of a title. */
     suspend fun seriesBlock(
         titleId: Long,

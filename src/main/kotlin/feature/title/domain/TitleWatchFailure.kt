@@ -19,4 +19,7 @@ enum class TitleWatchFailure {
 
     /** The torrent has no video file. */
     NO_VIDEO,
+
+    /** The torrent does not hold the selected episode. */
+    EPISODE_NOT_FOUND,
 }

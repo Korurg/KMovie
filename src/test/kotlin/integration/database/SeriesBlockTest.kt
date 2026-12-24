@@ -156,6 +156,32 @@ class SeriesBlockTest : EpisodeDatabaseFixture() {
     }
 
     @Test
+    fun `an exact episode picks its own file even when it is not the largest`() = runBlocking {
+        val titleId = createSeries()
+        val files = torrent(
+            "Show/S01E01.mkv" to 500,
+            "Show/S01E02.mkv" to 5_000,
+        )
+
+        val file = assertNotNull(
+            service.startEpisodeFile(titleId, hash, files, EpisodeRef(season = 1, episode = 1)),
+        )
+
+        assertEquals("Show/S01E01.mkv", file.path)
+    }
+
+    @Test
+    fun `an exact episode missing from the pack starts nothing`() = runBlocking {
+        val titleId = createSeries()
+        val files = torrent(
+            "Show/S01E02.mkv" to 500,
+            "Show/S01E03.mkv" to 5_000,
+        )
+
+        assertNull(service.startEpisodeFile(titleId, hash, files, EpisodeRef(season = 1, episode = 1)))
+    }
+
+    @Test
     fun `a pack with number-first folders and release indexes maps every episode`() = runBlocking {
         val titleId = createSeries()
         // The layout of a real Russian pack: `1 Сезон/1-01. Роза.mkv`.

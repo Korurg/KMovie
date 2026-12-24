@@ -5,6 +5,7 @@ import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.application.EpisodeFileMappingRequest
 import com.github.korurg.database.domain.application.EpisodeFileRecord
 import com.github.korurg.database.domain.application.EpisodeKey
+import com.github.korurg.database.domain.application.EpisodeRecord
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.episode.EpisodeNameParser
 import com.github.korurg.shared.episode.EpisodeRef
@@ -111,33 +112,69 @@ class EpisodeFileService(
         files: List<TorrentFile>,
         continued: EpisodeRef? = null,
     ): TorrentFile? = withContext(ioDispatcher) {
+        val loaded = loadStartMappings(titleId, torrentHash, files) ?: return@withContext null
+        val rows = loaded.mappedRows()
+        // The episode to start from: the continued one, else the earliest the torrent
+        // holds. A pack that does not contain the continued episode still starts
+        // somewhere sensible instead of at whichever file is largest.
+        val target = continued?.let { ref ->
+            rows.firstOrNull {
+                it.seasonNumber == ref.season && it.episodeNumber == ref.episode
+            }
+        } ?: rows.minWithOrNull(compareBy({ it.seasonNumber }, { it.episodeNumber ?: Int.MAX_VALUE }))
+            ?: return@withContext null
+        loaded.fileOf(target, files)
+    }
+
+    /**
+     * The file of exactly [episode], with no fallback to another episode.
+     *
+     * A launch from one episode row must never start a different episode of the same
+     * season pack, so an absent episode answers `null` instead of the earliest file.
+     */
+    suspend fun startEpisodeFile(
+        titleId: Long,
+        torrentHash: String,
+        files: List<TorrentFile>,
+        episode: EpisodeRef,
+    ): TorrentFile? = withContext(ioDispatcher) {
+        val episodeNumber = episode.episode ?: return@withContext null
+        val loaded = loadStartMappings(titleId, torrentHash, files) ?: return@withContext null
+        val target = loaded.mappedRows().firstOrNull {
+            it.seasonNumber == episode.season && it.episodeNumber == episodeNumber
+        } ?: return@withContext null
+        loaded.fileOf(target, files)
+    }
+
+    private suspend fun loadStartMappings(
+        titleId: Long,
+        torrentHash: String,
+        files: List<TorrentFile>,
+    ): StartMappings? {
         runCatchingCancellable { mapFiles(titleId, torrentHash, files) }
             .onFailure { logger.error(it) { "episodes: cannot map files before picking the start file" } }
         val mappings = runCatching { episodes.fileMappings(listOf(torrentHash))[torrentHash.lowercase()] }
             .onFailure { logger.error(it) { "database: cannot read episode file mappings" } }
             .getOrDefault(emptyList())
             .orEmpty()
-        if (mappings.isEmpty()) return@withContext null
+        if (mappings.isEmpty()) return null
 
         val rows = runCatching { episodes.episodesOf(titleId) }
             .onFailure { logger.error(it) { "database: cannot read episodes of title $titleId" } }
             .getOrDefault(emptyList())
             .associateBy { it.id }
-        // The episode to start from: the continued one, else the earliest the torrent
-        // holds. A pack that does not contain the continued episode still starts
-        // somewhere sensible instead of at whichever file is largest.
-        val target = continued?.let { ref ->
-            mappings.mapNotNull { rows[it.episodeId] }.firstOrNull {
-                it.seasonNumber == ref.season && it.episodeNumber == ref.episode
-            }
-        } ?: mappings.mapNotNull { rows[it.episodeId] }
-            .minWithOrNull(compareBy({ it.seasonNumber }, { it.episodeNumber ?: Int.MAX_VALUE }))
-            ?: return@withContext null
+        return StartMappings(mappings, rows)
+    }
 
+    private fun StartMappings.mappedRows(): List<EpisodeRecord> = mappings.mapNotNull { rows[it.episodeId] }
+
+    private fun StartMappings.fileOf(target: EpisodeRecord, files: List<TorrentFile>): TorrentFile? {
         val paths = mappings.filter { it.episodeId == target.id }.map { it.filePath }.toSet()
         // The largest of the episode's files, so two voice-overs do not pick at random.
-        files.filter { it.isVideo() && it.path in paths }.maxByOrNull { it.length }
+        return files.filter { it.isVideo() && it.path in paths }.maxByOrNull { it.length }
     }
+
+    private data class StartMappings(val mappings: List<EpisodeFileRecord>, val rows: Map<Long, EpisodeRecord>)
 
     private fun needsMapping(current: EpisodeFileRecord?, fileIndex: Int, version: Int): Boolean =
         current == null || current.fileIndex != fileIndex || current.resolverVersion < version

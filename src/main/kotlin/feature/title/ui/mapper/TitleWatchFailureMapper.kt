@@ -11,4 +11,5 @@ internal fun TitleWatchFailure.toMessageKey(): MessageKey = when (this) {
     TitleWatchFailure.REQUEST_REJECTED -> MessageKey.TORRENT_ADD_FAILED
     TitleWatchFailure.UNEXPECTED -> MessageKey.TORRENT_ADD_FAILED
     TitleWatchFailure.NO_VIDEO -> MessageKey.TORRENT_ADDED_NO_VIDEO
+    TitleWatchFailure.EPISODE_NOT_FOUND -> MessageKey.EPISODE_NOT_IN_RELEASE
 }

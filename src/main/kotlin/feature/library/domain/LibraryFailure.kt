@@ -19,4 +19,7 @@ enum class LibraryFailure {
 
     /** The torrent was added but no video file could be chosen. */
     NO_VIDEO,
+
+    /** The torrent was added but it does not hold the selected episode. */
+    EPISODE_NOT_FOUND,
 }
