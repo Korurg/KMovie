@@ -56,7 +56,7 @@ internal fun TitleStateHolder.startSearch() {
         )
         searchJob = scope.launch {
             mutableState.update { it.copy(releasesLoading = true, releasesError = null) }
-            val outcome = runCatchingCancellable { screen.search(searchQuery) }
+            val outcome = runCatchingCancellable { releaseScenario.search(searchQuery) }
                 .onFailure { logger.error(it) { "title: cannot search releases" } }
                 .getOrNull()
             if (generation != searchGeneration || loadGenerationAtStart != loadGeneration) return@launch

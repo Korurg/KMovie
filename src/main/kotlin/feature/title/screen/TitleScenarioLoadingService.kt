@@ -1,8 +1,10 @@
 package com.github.korurg.feature.title.screen
 
+import com.github.korurg.feature.episodes.EpisodeCatalogService
 import com.github.korurg.feature.episodes.domain.TitleTarget
 import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.title.domain.TitleCardModel
+import com.github.korurg.feature.title.domain.TitleCatalogUpdate
 import com.github.korurg.feature.title.domain.TitleLoadError
 import com.github.korurg.feature.tmdb.TmdbCatalogService
 import com.github.korurg.feature.tmdb.domain.TmdbTitleDetails
@@ -14,15 +16,26 @@ import com.github.korurg.shared.error.TorrServerUnavailableException
 import com.github.korurg.shared.error.findCause
 import com.github.korurg.shared.torrent.TorrentFile
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 private val logger = KotlinLogging.logger {}
 
 /** Resolves the TMDB details, episodes and files the title card needs. */
 internal class TitleScenarioLoadingService(
     private val titleService: TitleService,
+    private val episodes: EpisodeCatalogService,
     private val tmdbCatalog: TmdbCatalogService,
     private val torrServer: TorrServerService,
 ) {
+    /** Emits when stored TMDB details or episodes are updated in the background. */
+    val catalogUpdates: Flow<TitleCatalogUpdate>
+        get() = merge(
+            tmdbCatalog.updates.map { update -> TitleCatalogUpdate(update.key) },
+            episodes.updates.map { update -> TitleCatalogUpdate(update.key) },
+        )
+
     suspend fun loadDetails(resolved: TitleTarget.Tmdb?): Pair<TmdbTitleDetails?, TitleLoadError?> {
         if (resolved == null) return null to null
         var details: TmdbTitleDetails? = null

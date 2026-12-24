@@ -28,7 +28,7 @@ internal fun TitleStateHolder.playEpisodeFile(episode: TitleEpisodeRow) {
             audioChoice.await(request)
         }
         val outcome = runCatchingCancellable {
-            screen.playEpisode(titleId, episode, pickAudio)
+            releaseScenario.playEpisode(titleId, episode, pickAudio)
         }.onFailure { logger.error(it) { "title: cannot play the episode" } }
             .getOrNull()
         finishWatch(outcome, generation)
@@ -44,7 +44,7 @@ internal fun TitleStateHolder.playEpisodeRelease(episode: TitleEpisodeRow, relea
             audioChoice.await(request)
         }
         val outcome = runCatchingCancellable {
-            screen.watchEpisode(
+            releaseScenario.watchEpisode(
                 releaseKey = release.key,
                 titleId = snapshot.storedTitleId,
                 episode = episode.ref,

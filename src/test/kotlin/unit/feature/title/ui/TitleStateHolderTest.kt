@@ -13,6 +13,7 @@ import com.github.korurg.feature.title.domain.TitleSearchOutcome
 import com.github.korurg.feature.title.domain.TitleSearchQuery
 import com.github.korurg.feature.title.domain.TitleWatchFailure
 import com.github.korurg.feature.title.domain.TitleWatchOutcome
+import com.github.korurg.feature.title.screen.TitleReleaseScenarioService
 import com.github.korurg.feature.title.screen.TitleScreenScenarioService
 import com.github.korurg.feature.title.ui.ReleaseFilters
 import com.github.korurg.feature.title.ui.TitleStateHolder
@@ -118,15 +119,11 @@ class TitleStateHolderTest {
         val updates = MutableSharedFlow<TitleCatalogUpdate>(extraBufferCapacity = 4)
         val activePlayback = MutableStateFlow<PlaybackRequest?>(null)
         val adding = MutableStateFlow<Set<String>>(emptySet())
-        val service = mock<TitleScreenScenarioService> {
+        val screen = mock<TitleScreenScenarioService> {
             on { this.activePlayback } doReturn activePlayback
             on { this.adding } doReturn adding
             on { this.catalogUpdates } doReturn updates
             on { load(any()) } doSuspendableAnswer { invocation -> loadResult(invocation.getArgument(0)) }
-            on { search(any()) } doReturn searchOutcome
-            on { watch(any(), anyOrNull(), anyOrNull(), any(), anyOrNull()) } doReturn watchOutcome
-            on { watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull()) } doReturn watchOutcome
-            on { playEpisode(any(), any(), any()) } doReturn watchOutcome
             on { reload(any(), any(), anyOrNull(), any()) } doReturn TitleReloadResult(
                 TitleEpisodesModel.EMPTY,
                 emptyList(),
@@ -134,13 +131,23 @@ class TitleStateHolderTest {
             on { setStatus(any(), any()) } doReturn setStatusResult
             on { setFavorite(any(), any()) } doReturn setFavoriteResult
         }
-        return Fixture(service, updates)
+        val releaseScenario = mock<TitleReleaseScenarioService> {
+            on { search(any()) } doReturn searchOutcome
+            on { watch(any(), anyOrNull(), anyOrNull(), any(), anyOrNull()) } doReturn watchOutcome
+            on { watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull()) } doReturn watchOutcome
+            on { playEpisode(any(), any(), any()) } doReturn watchOutcome
+        }
+        return Fixture(screen = screen, releaseScenario = releaseScenario, updates = updates)
     }
 
     private fun Fixture.holder(): TitleStateHolder =
-        TitleStateHolder(screen, CoroutineScope(testUnconfinedDispatcher()))
+        TitleStateHolder(screen, releaseScenario, CoroutineScope(testUnconfinedDispatcher()))
 
-    private class Fixture(val screen: TitleScreenScenarioService, val updates: MutableSharedFlow<TitleCatalogUpdate>)
+    private class Fixture(
+        val screen: TitleScreenScenarioService,
+        val releaseScenario: TitleReleaseScenarioService,
+        val updates: MutableSharedFlow<TitleCatalogUpdate>,
+    )
 
     private fun episodeRelease(title: String, seasons: List<Int> = listOf(1)) = SearchResult(
         title = title,
@@ -435,8 +442,8 @@ class TitleStateHolderTest {
         state.onPlayEpisode(row)
 
         runBlocking {
-            verify(fixture.screen).playEpisode(eq(42L), eq(row), any())
-            verify(fixture.screen, never()).watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull())
+            verify(fixture.releaseScenario).playEpisode(eq(42L), eq(row), any())
+            verify(fixture.releaseScenario, never()).watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull())
         }
     }
 
@@ -454,7 +461,7 @@ class TitleStateHolderTest {
         state.onPlayEpisode(row)
 
         runBlocking {
-            verify(fixture.screen).watchEpisode(
+            verify(fixture.releaseScenario).watchEpisode(
                 eq(matching.key),
                 eq(42L),
                 eq(row.ref),
@@ -463,7 +470,7 @@ class TitleStateHolderTest {
             )
         }
         assertEquals(MessageKey.WATCHING, state.state.value.notice)
-        runBlocking { verify(fixture.screen, never()).playEpisode(any(), any(), any()) }
+        runBlocking { verify(fixture.releaseScenario, never()).playEpisode(any(), any(), any()) }
     }
 
     @Test
@@ -494,8 +501,8 @@ class TitleStateHolderTest {
         state.onPlayEpisode(episodeRow(episode = 2))
 
         runBlocking {
-            verify(fixture.screen, never()).playEpisode(any(), any(), any())
-            verify(fixture.screen, never()).watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull())
+            verify(fixture.releaseScenario, never()).playEpisode(any(), any(), any())
+            verify(fixture.releaseScenario, never()).watchEpisode(any(), anyOrNull(), any(), any(), anyOrNull())
         }
     }
 
@@ -511,7 +518,7 @@ class TitleStateHolderTest {
         assertEquals(2, state.state.value.season)
         val queries = argumentCaptor<TitleSearchQuery>()
         runBlocking {
-            verify(fixture.screen, atLeastOnce()).search(queries.capture())
+            verify(fixture.releaseScenario, atLeastOnce()).search(queries.capture())
         }
         assertEquals(2, queries.lastValue.season)
     }
@@ -527,6 +534,6 @@ class TitleStateHolderTest {
 
         assertEquals(2, state.state.value.selectedSeason)
         assertEquals(1, state.state.value.season)
-        runBlocking { verify(fixture.screen, times(2)).search(any()) }
+        runBlocking { verify(fixture.releaseScenario, times(2)).search(any()) }
     }
 }
