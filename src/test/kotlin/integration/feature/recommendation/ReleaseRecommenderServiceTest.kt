@@ -1,9 +1,7 @@
 package com.github.korurg.integration.feature.recommendation
 
 import com.github.korurg.feature.recommendation.ReleaseRecommenderService
-import com.github.korurg.feature.recommendation.domain.AudioRatingPort
 import com.github.korurg.shared.ranking.ReleaseGrade
-import com.github.korurg.shared.ranking.StudioPriority
 import com.github.korurg.shared.release.ReleaseSort
 import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
@@ -36,18 +34,10 @@ class ReleaseRecommenderServiceTest : RecommendationDatabaseFixture() {
         )
     }
 
-    private fun audioRatingPort(): AudioRatingPort = object : AudioRatingPort {
-        override fun studios(): List<StudioPriority> = audioSettingsService.studios().map { studio ->
-            StudioPriority(studio.id, studio.canonicalName, studio.rating)
-        }
-
-        override fun preferredStudioId(titleId: Long): Long? = audioService.preferredForTitle(titleId)?.id
-    }
-
     private fun recommender(): ReleaseRecommenderService {
         val studio = checkNotNull(audioService.ensureStudio("LostFilm"))
         audioSettingsService.setRating(studio.id, 5)
-        return ReleaseRecommenderService(configurationService, audioRatingPort())
+        return ReleaseRecommenderService(configurationService, audioService, audioSettingsService)
     }
 
     @Test

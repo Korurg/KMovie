@@ -2,14 +2,19 @@ package com.github.korurg.unit.feature.recommendation
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.feature.recommendation.RecommendationSettingsService
-import com.github.korurg.feature.recommendation.domain.SpeedMeasurePort
 import com.github.korurg.feature.recommendation.ui.RecommendationSettingsStateHolder
+import com.github.korurg.feature.speedtest.SpeedTestService
 import com.github.korurg.shared.serialization.AppJson
+import com.github.korurg.shared.speed.DownloadSpeedMeter
 import com.github.korurg.shared.speed.SpeedResult
 import com.github.korurg.shared.speed.SpeedTestPresets
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.mock
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,18 +29,24 @@ class RecommendationSettingsStateHolderTest {
         try {
             val configuration = ConfigurationService(AppJson.file, directory.resolve("config.json"))
             var measuredUrl: String? = null
+            val meter = mock<DownloadSpeedMeter> {
+                on { measure(any(), any()) } doSuspendableAnswer { invocation ->
+                    measuredUrl = invocation.getArgument(0)
+                    SpeedResult.Measured(
+                        bytesPerSecond = 12_500_000,
+                        bytes = 10_000_000,
+                        millis = 800,
+                    )
+                }
+            }
+            val speedTest = SpeedTestService(
+                configuration = configuration,
+                meter = meter,
+                clientProvider = { mock<HttpClient>() },
+            )
             val service = RecommendationSettingsService(
                 configuration = configuration,
-                speedMeasure = object : SpeedMeasurePort {
-                    override suspend fun measure(url: String): SpeedResult {
-                        measuredUrl = url
-                        return SpeedResult.Measured(
-                            bytesPerSecond = 12_500_000,
-                            bytes = 10_000_000,
-                            millis = 800,
-                        )
-                    }
-                },
+                speedTest = speedTest,
             )
             val holder = RecommendationSettingsStateHolder(service, CoroutineScope(testUnconfinedDispatcher()))
 
