@@ -13,6 +13,7 @@ import com.github.korurg.di.loggingModule
 import com.github.korurg.di.playbackWiringModule
 import com.github.korurg.di.posterStoreModule
 import com.github.korurg.di.shellModule
+import com.github.korurg.feature.ai.di.aiModule
 import com.github.korurg.feature.audio.di.audioModule
 import com.github.korurg.feature.collection.di.collectionModule
 import com.github.korurg.feature.episodes.di.episodesModule
@@ -115,6 +116,7 @@ private fun applicationModules(logging: LoggingService, profile: AppProfile): Li
     homeModule(),
     libraryModule(),
     torrentsModule(),
+    aiModule(),
     settingsModule(),
     updateModule(),
     shellModule(),

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.github.korurg.feature.ai.ui.AiSettingsMenu
 import com.github.korurg.feature.audio.ui.AudioSettingsMenu
 import com.github.korurg.feature.jackett.ui.JackettSettingsMenu
 import com.github.korurg.feature.playback.ui.VlcSettingsMenu
@@ -35,7 +36,8 @@ fun SettingsMenu(active: ActiveSettingsMenu, currentVersion: String, onSelect: (
                 .weight(1f),
         ) {
             when (active) {
-                ActiveSettingsMenu.GENERAL, ActiveSettingsMenu.AI -> GeneralSettingsMenu()
+                ActiveSettingsMenu.GENERAL -> GeneralSettingsMenu()
+                ActiveSettingsMenu.AI -> AiSettingsMenu()
                 ActiveSettingsMenu.AUDIO -> AudioSettingsMenu()
                 ActiveSettingsMenu.RECOMMENDATION -> RecommendationSettingsMenu()
                 ActiveSettingsMenu.JACKETT -> JackettSettingsMenu()

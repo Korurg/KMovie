@@ -12,6 +12,8 @@ import com.github.korurg.di.loggingModule
 import com.github.korurg.di.playbackWiringModule
 import com.github.korurg.di.posterStoreModule
 import com.github.korurg.di.shellModule
+import com.github.korurg.feature.ai.di.aiModule
+import com.github.korurg.feature.ai.ui.AiSettingsStateHolder
 import com.github.korurg.feature.audio.di.audioModule
 import com.github.korurg.feature.collection.CollectionService
 import com.github.korurg.feature.collection.di.collectionModule
@@ -123,6 +125,7 @@ class DiGraphTest {
         homeModule(),
         libraryModule(),
         torrentsModule(),
+        aiModule(),
         settingsModule(),
         updateModule(),
         shellModule(),
@@ -145,6 +148,7 @@ class DiGraphTest {
         assertNotNull(koin.get<TitleStateHolder>())
         assertNotNull(koin.get<TorrentsStateHolder>())
         assertNotNull(koin.get<GeneralSettingsStateHolder>())
+        assertNotNull(koin.get<AiSettingsStateHolder>())
         assertNotNull(koin.get<RecommendationSettingsStateHolder>())
         assertNotNull(koin.get<JackettSettingsStateHolder>())
         assertNotNull(koin.get<TmdbSettingsStateHolder>())

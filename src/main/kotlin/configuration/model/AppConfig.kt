@@ -22,6 +22,8 @@ data class AppConfig(
     val proxyConfig: ProxyConfig = ProxyConfig(),
     /** Recommendation config. */
     val recommendationConfig: RecommendationConfig = RecommendationConfig(),
+    /** AI config. */
+    val aiConfig: AiConfig = AiConfig(),
     /** Application update config. */
     val updateConfig: UpdateConfig = UpdateConfig(),
 ) {

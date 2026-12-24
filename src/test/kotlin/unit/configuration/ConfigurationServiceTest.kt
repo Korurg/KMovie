@@ -3,6 +3,7 @@ package com.github.korurg.unit.configuration
 import com.github.korurg.configuration.ConfigMigration
 import com.github.korurg.configuration.ConfigMigrator
 import com.github.korurg.configuration.ConfigurationService
+import com.github.korurg.configuration.model.AiConfig
 import com.github.korurg.configuration.model.AppConfig
 import com.github.korurg.configuration.model.AppPaths
 import com.github.korurg.configuration.model.AppProfile
@@ -12,6 +13,8 @@ import com.github.korurg.configuration.model.FlareSolverrMode
 import com.github.korurg.configuration.model.GeneralConfig
 import com.github.korurg.configuration.model.IndexerPriorityConfig
 import com.github.korurg.configuration.model.JackettConfig
+import com.github.korurg.configuration.model.LlmApiType
+import com.github.korurg.configuration.model.LlmConfig
 import com.github.korurg.configuration.model.LogLevel
 import com.github.korurg.configuration.model.RecommendationConfig
 import com.github.korurg.configuration.model.RemoteJackettInstance
@@ -115,6 +118,43 @@ class ConfigurationServiceTest {
         assertEquals("https://example.com/file", reloaded.appConfig.recommendationConfig.speedTestUrl)
         assertEquals(VideoQuality.P1080, reloaded.appConfig.recommendationConfig.preferredQuality)
         assertEquals(VideoQuality.P1080, reloaded.appConfig.recommendationConfig.preferredQuality)
+    }
+
+    @Test
+    fun `ai llm settings use defaults and survive a reload`() {
+        val service = ConfigurationService(json, path)
+        val defaultLlm = json.parseToJsonElement(path.readText()).jsonObject
+            .getValue("aiConfig").jsonObject
+            .getValue("llm").jsonObject
+        assertEquals("", defaultLlm.getValue("provider").jsonPrimitive.content)
+        assertEquals("completions", defaultLlm.getValue("apiType").jsonPrimitive.content)
+        assertEquals("", defaultLlm.getValue("address").jsonPrimitive.content)
+        assertEquals("", defaultLlm.getValue("apiKey").jsonPrimitive.content)
+
+        service.save(
+            appConfig = service.appConfig.copy(
+                aiConfig = AiConfig(
+                    llm = LlmConfig(
+                        provider = "OpenAI",
+                        apiType = LlmApiType.RESPONSES,
+                        address = "https://api.openai.com/v1",
+                        apiKey = "secret",
+                    ),
+                ),
+            ),
+        )
+        val reloaded = ConfigurationService(json, path)
+        val savedLlm = reloaded.appConfig.aiConfig.llm
+
+        assertEquals("OpenAI", savedLlm.provider)
+        assertEquals(LlmApiType.RESPONSES, savedLlm.apiType)
+        assertEquals("https://api.openai.com/v1", savedLlm.address)
+        assertEquals("secret", savedLlm.apiKey)
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+            .getValue("aiConfig").jsonObject
+            .getValue("llm").jsonObject
+            .getValue("apiType").jsonPrimitive.content
+        assertEquals("responses", written)
     }
 
     @Test
