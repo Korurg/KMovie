@@ -60,6 +60,37 @@ class EpisodeRepositoryTest : EpisodeDatabaseFixture() {
     }
 
     @Test
+    fun `a season-only file maps beside numbered episodes without failing`() = runBlocking {
+        val titleId = createSeries()
+        episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1), EpisodeKey(1, 2)))
+        val files = torrent("Show/Season 1.mkv")
+
+        val written = service.mapFiles(titleId, hash, files)
+
+        assertEquals(1, written)
+        val seasonRow = episodes.episodesOf(titleId).single { it.episodeNumber == null }
+        assertEquals(1, seasonRow.seasonNumber)
+        assertEquals(
+            seasonRow.id,
+            assertNotNull(episodes.fileMapping(hash, "Show/Season 1.mkv")).episodeId,
+        )
+    }
+
+    @Test
+    fun `an episode number before a title maps to its catalog episode`() = runBlocking {
+        val titleId = createSeries()
+        episodes.saveEpisodes(titleId, listOf(EpisodeKey(1, 1), EpisodeKey(1, 2)))
+        val files = torrent("Show/Season 1/01. Pilot.mkv", "Show/Season 1/02. Second.mkv")
+
+        val written = service.mapFiles(titleId, hash, files)
+
+        assertEquals(2, written)
+        val mapping = assertNotNull(episodes.fileMapping(hash, "Show/Season 1/01. Pilot.mkv"))
+        val episode = episodes.episodesOf(titleId).first { it.id == mapping.episodeId }
+        assertEquals(1, episode.episodeNumber)
+    }
+
+    @Test
     fun `an episode links to its TMDB episode and keeps its id`() {
         val titleId = createSeries()
         val tmdbTitle = assertNotNull(tmdbTitles.findTitle(MediaType.TV, 95396))

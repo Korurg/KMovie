@@ -47,8 +47,8 @@ internal fun LazyListScope.episodesItem(model: TitleDetailsModel, actions: Title
             SeasonEpisodes(
                 episodes = model.episodes,
                 selectedSeason = model.selectedSeason,
-                onSeasonSelected = actions.onSeasonSelected,
-                onPlay = actions.onPlayEpisode,
+                playActions = model.playActions,
+                actions = actions,
             )
         }
     }
@@ -157,23 +157,23 @@ private fun resolveHero(model: TitleDetailsModel, actions: TitleDetailsActions):
     val activeResume = resumeFile?.takeIf { resumeRow?.progress?.watchedToEnd != true }
     val next = episodes.upNext
     val seriesRow = next ?: episodes.continueWatching
-    val targetSeason = next?.ref?.season
-    val bestRelease = bestHeroRelease(model, targetSeason)
+    if (activeResume != null) {
+        val action = if (card.isSeries && resumeRef != null) {
+            HeroAction("watchSeasonEpisode", resumeRef.season, resumeRef.episode)
+        } else {
+            HeroAction("continueWatching")
+        }
+        return HeroChoice(action, actions.onResumeFile, resumeRef ?: seriesRow?.ref)
+    }
+    val bestRelease = if (seriesRow == null) bestHeroRelease(model) else null
     val action: HeroAction?
     val onHeroWatch: () -> Unit
     when {
-        activeResume != null -> {
-            action = if (card.isSeries && resumeRef != null) {
-                HeroAction("watchSeasonEpisode", resumeRef.season, resumeRef.episode)
-            } else {
-                HeroAction("continueWatching")
-            }
-            onHeroWatch = actions.onResumeFile
-        }
-
         seriesRow != null -> {
             val ref = seriesRow.ref
-            action = if (seriesRow.available || bestRelease != null) {
+            val playAction = model.playActions[ref]
+            val canPlay = playAction != null && playAction !is EpisodePlayAction.Unavailable
+            action = if (canPlay) {
                 if (card.isSeries) {
                     HeroAction("watchSeasonEpisode", ref.season, ref.episode)
                 } else {
@@ -182,10 +182,10 @@ private fun resolveHero(model: TitleDetailsModel, actions: TitleDetailsActions):
             } else {
                 null
             }
-            onHeroWatch = if (seriesRow.available) {
+            onHeroWatch = if (canPlay) {
                 { actions.onPlayEpisode(seriesRow) }
             } else {
-                { bestRelease?.let(actions.onWatch) }
+                {}
             }
         }
 
@@ -199,8 +199,7 @@ private fun resolveHero(model: TitleDetailsModel, actions: TitleDetailsActions):
             onHeroWatch = {}
         }
     }
-    val stopped = (if (activeResume != null) resumeRef else null) ?: seriesRow?.ref
-    return HeroChoice(action, onHeroWatch, stopped)
+    return HeroChoice(action, onHeroWatch, seriesRow?.ref)
 }
 
 private fun findResumeRow(
@@ -217,18 +216,7 @@ private fun findResumeRow(
         }
 }
 
-private fun bestHeroRelease(model: TitleDetailsModel, targetSeason: Int?): SearchResult? {
-    val seasonFilterMatches = targetSeason == null ||
-        model.filters.season == null ||
-        model.filters.season == targetSeason
-    val releasesReady = !model.loading &&
-        seasonFilterMatches &&
-        (targetSeason == null || model.responseSeason == targetSeason)
-    if (!releasesReady) return null
-    val candidates = if (targetSeason != null) {
-        model.response.items.filter { it.seasons.isEmpty() || targetSeason in it.seasons }
-    } else {
-        model.response.items
-    }
-    return pickBestRelease(candidates, model.bestKey, model.evaluations)
+private fun bestHeroRelease(model: TitleDetailsModel): SearchResult? {
+    if (model.loading) return null
+    return pickBestRelease(model.response.items, model.bestKey, model.evaluations)
 }

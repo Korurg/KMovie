@@ -18,6 +18,7 @@ import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.title.di.titleModule
 import com.github.korurg.feature.title.domain.TitleAudioPort
 import com.github.korurg.feature.title.domain.TitleCollectionPort
+import com.github.korurg.feature.title.domain.TitleEpisodePlayback
 import com.github.korurg.feature.title.domain.TitleLoadError
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.title.domain.TitlePlaybackPort
@@ -209,6 +210,11 @@ class TitleCardCatalogTest {
                 episode: EpisodeRef,
                 pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
                 seasonNumber: Int?,
+            ): TitleWatchOutcome = error("Watch is not used")
+
+            override suspend fun playEpisodeFile(
+                playback: TitleEpisodePlayback,
+                pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
             ): TitleWatchOutcome = error("Watch is not used")
         },
         audio = object : TitleAudioPort {

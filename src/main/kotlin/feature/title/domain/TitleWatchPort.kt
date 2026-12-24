@@ -28,4 +28,10 @@ interface TitleWatchPort {
         pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
         seasonNumber: Int?,
     ): TitleWatchOutcome
+
+    /** Plays an episode file already in the library, selecting its dubbing first. */
+    suspend fun playEpisodeFile(
+        playback: TitleEpisodePlayback,
+        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+    ): TitleWatchOutcome
 }

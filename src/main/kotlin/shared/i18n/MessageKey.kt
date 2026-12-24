@@ -50,6 +50,21 @@ enum class MessageKey(
     /** The torrent was added but it does not hold the selected episode. */
     EPISODE_NOT_IN_RELEASE("episodeNotInRelease"),
 
+    /** Releases are still being searched to start an episode. */
+    EPISODE_PLAY_LOADING("episodePlayLoading"),
+
+    /** The release search for an episode failed. */
+    EPISODE_PLAY_SEARCH_FAILED("episodePlaySearchFailed"),
+
+    /** The release season filter hides the episode's season. */
+    EPISODE_PLAY_SEASON_FILTERED("episodePlaySeasonFiltered"),
+
+    /** No suitable release can start the episode. */
+    EPISODE_PLAY_NO_RELEASE("episodePlayNoRelease"),
+
+    /** The row has no episode number to start. */
+    EPISODE_PLAY_NO_EPISODE("episodePlayNoEpisode"),
+
     /** Torrent add in progress. */
     TORRENT_ADD_IN_PROGRESS("torrServerAddInProgress"),
 

@@ -6,12 +6,14 @@ import com.github.korurg.feature.episodes.EpisodeCatalogService
 import com.github.korurg.feature.jackett.SearchService
 import com.github.korurg.feature.library.LibraryAddService
 import com.github.korurg.feature.library.WatchReleaseService
+import com.github.korurg.feature.library.domain.EpisodeFilePlayback
 import com.github.korurg.feature.library.domain.LibraryFailure
 import com.github.korurg.feature.library.domain.WatchOutcome
 import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.title.TitleService
 import com.github.korurg.feature.title.domain.TitleAudioPort
 import com.github.korurg.feature.title.domain.TitleCollectionPort
+import com.github.korurg.feature.title.domain.TitleEpisodePlayback
 import com.github.korurg.feature.title.domain.TitlePlaybackPort
 import com.github.korurg.feature.title.domain.TitleWatchFailure
 import com.github.korurg.feature.title.domain.TitleWatchOutcome
@@ -89,6 +91,27 @@ fun titleWiringModule() = module {
                             episode = episode,
                             pickAudio = pickAudio,
                             seasonNumber = seasonNumber,
+                        )
+                    ) {
+                        WatchOutcome.Watching -> TitleWatchOutcome.Watching
+                        is WatchOutcome.Failed -> TitleWatchOutcome.Failed(outcome.reason.toTitleFailure())
+                    }
+
+                    override suspend fun playEpisodeFile(
+                        playback: TitleEpisodePlayback,
+                        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+                    ): TitleWatchOutcome = when (
+                        val outcome = watchService.playEpisodeFile(
+                            playback = EpisodeFilePlayback(
+                                torrentHash = playback.torrentHash,
+                                filePath = playback.filePath,
+                                fileId = playback.fileId,
+                                result = playback.release,
+                                titleId = playback.titleId,
+                                seasonNumber = playback.seasonNumber,
+                                restartFromBeginning = playback.restartFromBeginning,
+                            ),
+                            pickAudio = pickAudio,
                         )
                     ) {
                         WatchOutcome.Watching -> TitleWatchOutcome.Watching

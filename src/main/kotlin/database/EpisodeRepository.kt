@@ -51,6 +51,7 @@ class EpisodeRepository(private val sql: KSqlClient) {
      * therefore its watch history and its file mapping. When the title is linked to
      * TMDB, the row also points at its normalized TMDB episode.
      */
+    @Synchronized
     fun saveEpisodes(
         titleId: Long,
         refs: Collection<EpisodeKey>,
@@ -112,13 +113,17 @@ class EpisodeRepository(private val sql: KSqlClient) {
      * The episode row matching [ref], creating it when the parser found an episode
      * TMDB did not list (an extra, a split file).
      */
+    @Synchronized
     fun episodeFor(titleId: Long, ref: EpisodeKey): EpisodeRecord {
-        val existing = sql.createQuery(Episode::class) {
+        // A season-only key has no episode number: loading the season's rows and
+        // matching the null number keeps it from taking every episode of the season.
+        val candidates = sql.createQuery(Episode::class) {
             where(table.title.id eq titleId)
             where(table.seasonNumber eq ref.season)
             ref.episode?.let { where(table.episodeNumber eq it) }
             select(table)
-        }.fetchOneOrNull()
+        }.execute()
+        val existing = candidates.firstOrNull { it.episodeNumber == ref.episode }
         if (existing != null) return existing.toRecord()
         return saveEpisodes(titleId, listOf(ref)).first()
     }

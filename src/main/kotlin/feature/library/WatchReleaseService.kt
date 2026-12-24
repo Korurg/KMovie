@@ -4,6 +4,7 @@ import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.application.TitleRecord
 import com.github.korurg.feature.library.domain.AudioStart
+import com.github.korurg.feature.library.domain.EpisodeFilePlayback
 import com.github.korurg.feature.library.domain.LibraryFailure
 import com.github.korurg.feature.library.domain.LibraryResult
 import com.github.korurg.feature.library.domain.WatchOutcome
@@ -96,6 +97,32 @@ class WatchReleaseService(
         }
     }
 
+    /**
+     * Plays an episode whose file is already in the library, choosing its dubbing first.
+     *
+     * [EpisodeFilePlayback.result] is the release the file came from when the card still
+     * knows it; its probe/tracker tracks are what lets the picker appear before the
+     * player starts. Without a release the remembered choice (or the player's own
+     * post-start prompt) is used as before.
+     */
+    suspend fun playEpisodeFile(
+        playback: EpisodeFilePlayback,
+        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
+    ): WatchOutcome {
+        val added = LibraryResult.Added(playback.torrentHash, playback.filePath, playback.fileId)
+        play(
+            PlayContext(
+                added = added,
+                result = playback.result,
+                titleId = playback.titleId,
+                seasonNumber = playback.seasonNumber,
+                restartFromBeginning = playback.restartFromBeginning,
+            ),
+            pickAudio,
+        )
+        return WatchOutcome.Watching
+    }
+
     private suspend fun watchWithFilePick(
         result: SearchResult,
         titleId: Long?,
@@ -107,7 +134,16 @@ class WatchReleaseService(
         val outcome = library.add(result = result, title = title, pick = pick)
         return when (outcome) {
             is LibraryResult.Added -> {
-                play(outcome, result, titleId, seasonNumber, pickAudio)
+                play(
+                    PlayContext(
+                        added = outcome,
+                        result = result,
+                        titleId = titleId,
+                        seasonNumber = seasonNumber,
+                        restartFromBeginning = false,
+                    ),
+                    pickAudio,
+                )
                 WatchOutcome.Watching
             }
 
@@ -121,42 +157,32 @@ class WatchReleaseService(
             .getOrNull()
     }
 
-    private suspend fun play(
-        added: LibraryResult.Added,
-        result: SearchResult,
-        titleId: Long?,
-        seasonNumber: Int?,
-        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
-    ) {
-        when (val decision = loadDecision(added, result, titleId, seasonNumber)) {
+    private suspend fun play(context: PlayContext, pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?) {
+        val added = context.added
+        val decision = loadDecision(added, context.result, context.titleId, context.seasonNumber)
+        when (decision) {
             is AudioStart.Remembered -> start(
-                added,
-                titleId,
-                seasonNumber,
+                context,
                 StartAudio(decision.studioId, decision.trackIndex, rememberForSeason = false),
             )
 
             is AudioStart.SeasonWide -> start(
-                added,
-                titleId,
-                seasonNumber,
+                context,
                 StartAudio(decision.studioId, null, rememberForSeason = false),
             )
 
             is AudioStart.TitleWide -> start(
-                added,
-                titleId,
-                seasonNumber,
+                context,
                 StartAudio(decision.studioId, null, rememberForSeason = false),
             )
 
-            is AudioStart.Options -> startOptions(added, titleId, seasonNumber, decision.options, pickAudio)
+            is AudioStart.Options -> startOptions(context, decision.options, pickAudio)
         }
     }
 
     private suspend fun loadDecision(
         added: LibraryResult.Added,
-        result: SearchResult,
+        result: SearchResult?,
         titleId: Long?,
         seasonNumber: Int?,
     ): AudioStart {
@@ -166,25 +192,7 @@ class WatchReleaseService(
                 .onFailure { logger.error(it) { "database: cannot read the remembered audio choice" } }
                 .getOrNull()
         }
-        val seasonPreferred = if (remembered?.audioStudioId == null && titleId != null && seasonNumber != null) {
-            withContext(ioDispatcher) {
-                runCatchingCancellable { ports.audio.preferredStudioForSeason(titleId, seasonNumber) }
-                    .onFailure { logger.error(it) { "database: cannot read the season's audio choice" } }
-                    .getOrNull()
-            }
-        } else {
-            null
-        }
-        val preferred = if (remembered?.audioStudioId == null && seasonPreferred == null && titleId != null) {
-            withContext(ioDispatcher) {
-                runCatchingCancellable { ports.audio.preferredStudioForTitle(titleId) }
-                    .onFailure { logger.error(it) { "database: cannot read the title's audio choice" } }
-                    .getOrNull()
-            }
-        } else {
-            null
-        }
-        val options = if (remembered?.audioStudioId == null && seasonPreferred == null && preferred == null) {
+        val options = if (remembered?.audioStudioId == null && result != null) {
             withContext(ioDispatcher) {
                 runCatchingCancellable { ports.audio.optionsFor(result) }
                     .onFailure { logger.warn(it) { "audio: cannot read the audio options" } }
@@ -193,75 +201,90 @@ class WatchReleaseService(
         } else {
             emptyList()
         }
+        val seasonCandidate = if (remembered?.audioStudioId == null && titleId != null && seasonNumber != null) {
+            withContext(ioDispatcher) {
+                runCatchingCancellable { ports.audio.preferredStudioForSeason(titleId, seasonNumber) }
+                    .onFailure { logger.error(it) { "database: cannot read the season's audio choice" } }
+                    .getOrNull()
+            }
+        } else {
+            null
+        }
+        val titleCandidate = if (remembered?.audioStudioId == null && seasonCandidate == null && titleId != null) {
+            withContext(ioDispatcher) {
+                runCatchingCancellable { ports.audio.preferredStudioForTitle(titleId) }
+                    .onFailure { logger.error(it) { "database: cannot read the title's audio choice" } }
+                    .getOrNull()
+            }
+        } else {
+            null
+        }
+        // A preference from another release only starts playback silently while the
+        // known options either include it or cannot tell its studio. Otherwise ask
+        // before VLC opens instead of starting and correcting the track afterwards.
+        val seasonPreferred = seasonCandidate?.takeIf { options.allowsStudio(it) }
+        val titlePreferred = titleCandidate?.takeIf { options.allowsStudio(it) }
         return AudioStart.decide(
             rememberedStudioId = remembered?.audioStudioId,
             rememberedTrackIndex = remembered?.audioTrackIndex,
             seasonStudioId = seasonPreferred,
-            titleStudioId = preferred,
+            titleStudioId = titlePreferred,
             options = options,
         )
     }
 
+    private fun List<AudioOption>.allowsStudio(studioId: Long): Boolean =
+        none { it.studioId != null } || any { it.studioId == studioId }
+
     private suspend fun startOptions(
-        added: LibraryResult.Added,
-        titleId: Long?,
-        seasonNumber: Int?,
+        context: PlayContext,
         options: List<AudioOption>,
         pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
     ) {
         when {
             options.isEmpty() -> start(
-                added,
-                titleId,
-                seasonNumber,
+                context,
                 StartAudio(null, null, rememberForSeason = false),
             )
 
             options.size == 1 -> startPicked(
-                added,
-                titleId,
-                seasonNumber,
+                context,
                 AudioChoiceResult(options.single(), rememberForSeason = false),
             )
 
             else -> startPicked(
-                added,
-                titleId,
-                seasonNumber,
+                context,
                 pickAudio(
                     AudioChoiceRequest(
                         options = options,
-                        canRememberForSeason = titleId != null && seasonNumber != null,
+                        canRememberForSeason = context.titleId != null && context.seasonNumber != null,
                     ),
                 ),
             )
         }
     }
 
-    private fun start(added: LibraryResult.Added, titleId: Long?, seasonNumber: Int?, audio: StartAudio) {
+    private fun start(context: PlayContext, audio: StartAudio) {
+        val added = context.added
         ports.player.play(
             PlaybackRequest(
                 torrentHash = added.torrentHash,
                 filePath = added.filePath,
                 fileIndex = added.fileId,
                 fallbackFile = TorrentFile(added.fileId, added.filePath),
-                titleId = titleId,
+                titleId = context.titleId,
                 audioStudioId = audio.studioId,
                 audioTrackIndex = audio.trackIndex,
-                seasonNumber = seasonNumber,
+                seasonNumber = context.seasonNumber,
                 rememberForSeason = audio.rememberForSeason,
+                restartFromBeginning = context.restartFromBeginning,
             ),
         )
     }
 
-    private suspend fun startPicked(
-        added: LibraryResult.Added,
-        titleId: Long?,
-        seasonNumber: Int?,
-        result: AudioChoiceResult?,
-    ) {
+    private suspend fun startPicked(context: PlayContext, result: AudioChoiceResult?) {
         if (result == null) {
-            start(added, titleId, seasonNumber, StartAudio(null, null, rememberForSeason = false))
+            start(context, StartAudio(null, null, rememberForSeason = false))
             return
         }
         val option = result.option
@@ -271,7 +294,7 @@ class WatchReleaseService(
                 .getOrNull()
         } ?: option.studioId
         val seasonTarget = if (result.rememberForSeason) {
-            titleId?.let { id -> seasonNumber?.let { season -> id to season } }
+            context.titleId?.let { id -> context.seasonNumber?.let { season -> id to season } }
         } else {
             null
         }
@@ -283,12 +306,19 @@ class WatchReleaseService(
             }
         }
         start(
-            added,
-            titleId,
-            seasonNumber,
+            context,
             StartAudio(studioId, option.audioTrackIndex, result.rememberForSeason),
         )
     }
+
+    /** One playback start: the file, its title context and whether to restart it. */
+    private data class PlayContext(
+        val added: LibraryResult.Added,
+        val result: SearchResult?,
+        val titleId: Long?,
+        val seasonNumber: Int?,
+        val restartFromBeginning: Boolean,
+    )
 
     /** Audio fields of a playback start request. */
     private data class StartAudio(
