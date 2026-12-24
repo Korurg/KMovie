@@ -179,20 +179,6 @@ internal fun ReleaseFiltersRow(
 }
 
 /** One release: its name on a full-width line, size and peers on the right. */
-internal fun pickBestRelease(
-    items: List<SearchResult>,
-    bestKey: String?,
-    evaluations: Map<String, ReleaseEvaluation>,
-): SearchResult? {
-    if (items.isEmpty()) return null
-    bestKey?.let { key -> items.firstOrNull { it.key == key }?.let { return it } }
-    val scored = items.filter { it.key in evaluations }
-    if (scored.isNotEmpty()) {
-        return scored.maxByOrNull { evaluations.getValue(it.key).score } ?: items.first()
-    }
-    return items.first()
-}
-
 @Composable
 internal fun ReleaseRow(
     result: SearchResult,
