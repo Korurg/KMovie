@@ -163,25 +163,29 @@ private fun TmdbHomeResults(state: SearchUiState, callbacks: HomeSearchCallbacks
             )
         }
     }
-    AnimatedContent(
-        targetState = state.suggestions,
-        transitionSpec = {
-            (
-                fadeIn(tween(ANIMATION_MILLIS)) +
-                    slideInVertically(tween(ANIMATION_MILLIS)) { height -> height / SLIDE_DIVISOR }
-                ) togetherWith (
-                fadeOut(tween(FAST_ANIMATION_MILLIS)) +
-                    slideOutVertically(tween(FAST_ANIMATION_MILLIS)) { height -> -height / SLIDE_DIVISOR }
+    if (state.tmdbSearching) {
+        SearchSuggestionSkeletonRow()
+    } else {
+        AnimatedContent(
+            targetState = state.suggestions,
+            transitionSpec = {
+                (
+                    fadeIn(tween(ANIMATION_MILLIS)) +
+                        slideInVertically(tween(ANIMATION_MILLIS)) { height -> height / SLIDE_DIVISOR }
+                    ) togetherWith (
+                    fadeOut(tween(FAST_ANIMATION_MILLIS)) +
+                        slideOutVertically(tween(FAST_ANIMATION_MILLIS)) { height -> -height / SLIDE_DIVISOR }
+                    )
+            },
+            label = "tmdbSuggestions",
+        ) { suggestions ->
+            if (suggestions.isNotEmpty()) {
+                SearchSuggestionPosterGrid(
+                    query = state.query,
+                    suggestions = suggestions,
+                    onOpen = callbacks.onOpenSuggestion,
                 )
-        },
-        label = "tmdbSuggestions",
-    ) { suggestions ->
-        if (suggestions.isNotEmpty()) {
-            SearchSuggestionPosterGrid(
-                query = state.query,
-                suggestions = suggestions,
-                onOpen = callbacks.onOpenSuggestion,
-            )
+            }
         }
     }
 }
@@ -229,6 +233,10 @@ private fun JackettHomeResults(state: SearchUiState, callbacks: HomeSearchCallba
 
 @Composable
 private fun JackettResultsList(state: SearchUiState, callbacks: HomeSearchCallbacks) {
+    if (state.loading && state.response.items.isEmpty()) {
+        SearchResultSkeletonList()
+        return
+    }
     AnimatedContent(
         targetState = state.response.items,
         transitionSpec = {
@@ -265,21 +273,6 @@ private fun JackettResultsList(state: SearchUiState, callbacks: HomeSearchCallba
 
 @Composable
 private fun JackettStatusRows(state: SearchUiState, callbacks: HomeSearchCallbacks) {
-    AnimatedVisibility(
-        visible = state.loading,
-        enter = fadeIn(tween(ANIMATION_MILLIS)) + expandVertically(tween(ANIMATION_MILLIS)),
-        exit = fadeOut(tween(FAST_ANIMATION_MILLIS)) + shrinkVertically(tween(FAST_ANIMATION_MILLIS)),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp)
-            Text(
-                text = localizedText("searching"),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 10.dp),
-            )
-        }
-    }
     AnimatedContent(
         targetState = state.error,
         transitionSpec = { fadeIn(tween(ANIMATION_MILLIS)) togetherWith fadeOut(tween(FAST_ANIMATION_MILLIS)) },
