@@ -19,8 +19,6 @@ import com.github.korurg.feature.home.domain.HomePopularTitle
 import com.github.korurg.feature.home.ui.HomePage
 import com.github.korurg.feature.playback.domain.PlaybackAudioPromptEvent
 import com.github.korurg.feature.search.domain.SearchOpenTarget
-import com.github.korurg.feature.search.ui.HomeSearchHost
-import com.github.korurg.feature.taste.ui.TasteSurveyHost
 import com.github.korurg.feature.title.domain.TitleOpenTarget
 import com.github.korurg.feature.title.ui.TitlePageHost
 import com.github.korurg.feature.torrents.ui.TorrentsPage
@@ -127,14 +125,7 @@ private fun HomeScreenContent(state: ShellUiState, monitorSize: MonitorSize?, ac
         HomePage(
             onOpenContinue = { item -> actions.onTitleRequested(item.toTitleTarget()) },
             onOpenPopular = { title -> actions.onTitleRequested(title.toTitleTarget()) },
-            searchHeader = {
-                HomeSearchHost(
-                    onOpenTitle = { openTarget ->
-                        actions.onTitleRequested(openTarget.toTitleTarget())
-                    },
-                )
-            },
-            tasteSurvey = { TasteSurveyHost() },
+            onOpenSearchTitle = { openTarget -> actions.onTitleRequested(openTarget.toTitleTarget()) },
         )
     }
 }

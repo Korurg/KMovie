@@ -37,6 +37,16 @@ class OrchestratorDependencyArchitectureTest {
         )
     }
 
+    private val uiFixtureClasses by lazy {
+        ClassFileImporter().importPackages(
+            "$ROOT_PACKAGE.feature.home.ui",
+            "$ROOT_PACKAGE.feature.search.ui",
+            "$ROOT_PACKAGE.feature.search.domain",
+            "$ROOT_PACKAGE.feature.episodes.ui",
+            "$ROOT_PACKAGE.feature.library.fixture",
+        )
+    }
+
     @Test
     fun `orchestrator service and mapper may depend on another product feature`() {
         classes()
@@ -63,6 +73,46 @@ class OrchestratorDependencyArchitectureTest {
                     .haveSimpleName(type.simpleName)
                     .should(dependOnOtherFeaturesOnlyByAllowedBoundary())
                     .check(fixtureClasses)
+            }
+        }
+    }
+
+    @Test
+    fun `orchestrator entry point may compose public hosts and domain`() {
+        classes()
+            .that()
+            .haveSimpleNameStartingWith("HomeAllowedFixture")
+            .should(dependOnOtherFeaturesOnlyByAllowedBoundary())
+            .check(uiFixtureClasses)
+        classes()
+            .that()
+            .haveSimpleNameStartingWith("HomeAllowedFixture")
+            .should(uiDependsOnlyOnOwnFeature())
+            .check(uiFixtureClasses)
+    }
+
+    @Test
+    fun `entry points cannot cross into other products beyond public hosts and domain`() {
+        val forbidden = listOf(
+            "HomeForbiddenInternalFixturePageKt",
+            "HomeForbiddenStateHolderFixturePageKt",
+            "HomeForbiddenServiceFixturePageKt",
+            "EpisodesForbiddenFixturePageKt",
+        )
+        forbidden.forEach { name ->
+            assertFailsWith<AssertionError>("$name must be rejected by feature boundaries") {
+                classes()
+                    .that()
+                    .haveSimpleName(name)
+                    .should(dependOnOtherFeaturesOnlyByAllowedBoundary())
+                    .check(uiFixtureClasses)
+            }
+            assertFailsWith<AssertionError>("$name must be rejected by UI boundaries") {
+                classes()
+                    .that()
+                    .haveSimpleName(name)
+                    .should(uiDependsOnlyOnOwnFeature())
+                    .check(uiFixtureClasses)
             }
         }
     }

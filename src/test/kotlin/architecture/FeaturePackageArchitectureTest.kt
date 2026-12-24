@@ -100,25 +100,6 @@ class FeaturePackageArchitectureTest {
             }
         }
 
-    private fun uiDependsOnlyOnOwnFeature() =
-        object : ArchCondition<JavaClass>("depend only on classes from the same feature") {
-            override fun check(item: JavaClass, events: ConditionEvents) {
-                val sourceFeature = featureName(item.packageName) ?: return
-                item.directDependenciesFromSelf
-                    .map { it.targetClass }
-                    .distinct()
-                    .filter { target -> featureName(target.packageName)?.let { it != sourceFeature } == true }
-                    .forEach { target ->
-                        events.add(
-                            SimpleConditionEvent.violated(
-                                item,
-                                "${item.name} depends on ${target.name} from another feature",
-                            ),
-                        )
-                    }
-            }
-        }
-
     private fun shellUsesOnlyPublicFeatureApi() =
         object : ArchCondition<JavaClass>("depend only on public feature entry points, domain or allowed services") {
             override fun check(item: JavaClass, events: ConditionEvents) {
