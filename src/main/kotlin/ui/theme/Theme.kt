@@ -61,6 +61,12 @@ val PosterPlaceholderStart = Color(0xFF33536A)
 /** Poster placeholder end. */
 val PosterPlaceholderEnd = Color(0xFF1E3040)
 
+/** Base fill of loading skeleton placeholders. */
+val SkeletonBaseColor = Color(0xFF2B3D4F)
+
+/** Moving highlight of loading skeleton placeholders. */
+val SkeletonHighlightColor = Color(0xFF3E5468)
+
 /** Selected chip whose value is not offered by the current result set. */
 val UnavailableChipContainer = Color(0xFF756C4C)
 
