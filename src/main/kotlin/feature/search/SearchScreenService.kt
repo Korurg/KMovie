@@ -1,5 +1,9 @@
 package com.github.korurg.feature.search
 
+import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.feature.library.LibraryAddService
+import com.github.korurg.feature.library.WatchReleaseService
+import com.github.korurg.feature.recommendation.ReleaseRecommenderService
 import com.github.korurg.feature.search.domain.SearchFailure
 import com.github.korurg.feature.search.domain.SearchRequest
 import com.github.korurg.feature.search.domain.SearchSearchOutcome
@@ -7,10 +11,13 @@ import com.github.korurg.feature.search.domain.SearchSuggestionsOutcome
 import com.github.korurg.feature.search.domain.SearchWatchFailure
 import com.github.korurg.feature.search.domain.SearchWatchOutcome
 import com.github.korurg.feature.search.mapper.toJackettFilters
+import com.github.korurg.feature.search.mapper.toJackettSearchFailure
 import com.github.korurg.feature.search.mapper.toJackettSort
 import com.github.korurg.feature.search.mapper.toReleaseSort
 import com.github.korurg.feature.search.mapper.toSearchResponse
 import com.github.korurg.feature.search.mapper.toSearchSuggestion
+import com.github.korurg.feature.search.mapper.toSearchWatchOutcome
+import com.github.korurg.feature.search.mapper.toTmdbSearchFailure
 import com.github.korurg.shared.audio.AudioChoiceRequest
 import com.github.korurg.shared.audio.AudioChoiceResult
 import com.github.korurg.shared.audio.AudioOption
@@ -28,18 +35,21 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * The search screen's data pipelines: Jackett search and ranking, TMDB
- * suggestions and genres, and the watch/audio scenarios through own ports.
+ * suggestions and genres, and the watch/audio scenarios.
  */
 class SearchScreenService(
     private val sources: SearchSourcesService,
-    private val ports: SearchPortsService,
+    private val watchRelease: WatchReleaseService,
+    private val audio: AudioService,
+    private val libraryAdd: LibraryAddService,
+    private val recommender: ReleaseRecommenderService,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** Whether the TMDB half of the screen is usable. */
     val tmdbAvailable: Boolean get() = sources.tmdbAvailable
 
     /** Keys of results that are being added to the library right now. */
-    val inProgress: StateFlow<Set<String>> get() = ports.libraryPort.inProgress
+    val inProgress: StateFlow<Set<String>> get() = libraryAdd.inProgress
 
     /** Runs one Jackett search and ranks the returned page with [request.profile]. */
     suspend fun search(request: SearchRequest): SearchSearchOutcome {
@@ -58,7 +68,7 @@ class SearchScreenService(
                 logger.debug { "jackett: search returned ${response.items.size} results" }
                 val domain = response.toSearchResponse()
                 if (request.profile != null) {
-                    val ranked = ports.ranking.rank(
+                    val ranked = recommender.rank(
                         domain.items,
                         request.sort.toReleaseSort(),
                         request.descending,
@@ -74,7 +84,7 @@ class SearchScreenService(
                 }
             },
             onFailure = { error ->
-                val failure = sources.failureClassifier.jackett(error)
+                val failure = error.toJackettSearchFailure()
                 when (failure) {
                     SearchFailure.NOT_CONFIGURED -> logger.warn(error) { "jackett: search is not configured" }
 
@@ -100,7 +110,7 @@ class SearchScreenService(
                 SearchSuggestionsOutcome.Success(titles.map { it.toSearchSuggestion() })
             },
             onFailure = { error ->
-                val failure = sources.failureClassifier.tmdb(error)
+                val failure = error.toTmdbSearchFailure()
                 if (failure == SearchFailure.UNREACHABLE) {
                     logger.warn(error) { "tmdb: cannot load suggestions" }
                 } else {
@@ -116,7 +126,7 @@ class SearchScreenService(
         monitorSize: MonitorSize? = null,
         targetSeason: Int? = null,
         titleId: Long? = null,
-    ): RecommendationProfile = ports.ranking.profile(monitorSize, targetSeason, titleId)
+    ): RecommendationProfile = recommender.profile(monitorSize, targetSeason, titleId)
 
     /** Loads genre names of the current UI language. */
     suspend fun genreNames(): Map<Int, String> = withContext(ioDispatcher) {
@@ -134,13 +144,15 @@ class SearchScreenService(
     suspend fun watch(
         result: SearchResult,
         pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
-    ): SearchWatchOutcome = runCatchingCancellable { ports.watchPort.watch(result, pickAudio) }
+    ): SearchWatchOutcome = runCatchingCancellable {
+        watchRelease.watch(result, pickAudio = pickAudio).toSearchWatchOutcome()
+    }
         .onFailure { logger.error(it) { "library: watch failed unexpectedly" } }
         .getOrElse { SearchWatchOutcome.Failed(SearchWatchFailure.UNEXPECTED) }
 
     /** Dubbing options of [result]. */
     suspend fun audioOptions(result: SearchResult): List<AudioOption> = withContext(ioDispatcher) {
-        runCatchingCancellable { ports.audioPort.optionsFor(result) }
+        runCatchingCancellable { audio.optionsFor(result) }
             .onFailure { logger.error(it) { "audio: cannot read the audio options" } }
             .getOrDefault(emptyList())
     }
@@ -148,7 +160,7 @@ class SearchScreenService(
     /** Stores the global rating of the studio behind [option]. */
     suspend fun rateAudio(option: AudioOption, rating: Int) {
         withContext(ioDispatcher) {
-            runCatchingCancellable { ports.audioPort.rate(option, rating) }
+            runCatchingCancellable { audio.rate(option, rating) }
                 .onFailure { logger.error(it) { "audio: cannot save the audio rating" } }
         }
     }

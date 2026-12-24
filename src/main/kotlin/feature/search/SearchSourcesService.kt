@@ -1,7 +1,6 @@
 package com.github.korurg.feature.search
 
 import com.github.korurg.feature.jackett.SearchService
-import com.github.korurg.feature.search.domain.SearchFailureClassifier
 import com.github.korurg.feature.tmdb.TmdbGenreService
 import com.github.korurg.feature.tmdb.TmdbService
 import com.github.korurg.shared.language.Language
@@ -14,8 +13,6 @@ class SearchSourcesService(
     val tmdbService: TmdbService? = null,
     /** TMDB genre catalog. */
     val tmdbGenreService: TmdbGenreService? = null,
-    /** Integration failure classifier. */
-    val failureClassifier: SearchFailureClassifier,
     /** Current UI language. */
     val languageProvider: () -> Language = { Language.EN },
     /** Test hook overriding availability. */
