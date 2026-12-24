@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -20,7 +19,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -168,31 +166,34 @@ private fun CollectionSearchRow(state: CollectionUiState, actions: CollectionAct
 
 @Composable
 private fun ColumnScope.CollectionBody(state: CollectionUiState, actions: CollectionActions) {
-    if (state.items.isEmpty()) {
-        Box(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            CollectionEmptyState(state = state, onRetry = actions.onRetry)
-        }
-    } else {
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (state.viewModeOf(state.section)) {
-                CollectionViewMode.LIST -> CollectionList(state, actions)
-                CollectionViewMode.GRID -> CollectionGrid(state, actions)
+    when {
+        state.loading && state.items.isEmpty() -> {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                CollectionLoadingSkeleton(viewMode = state.viewModeOf(state.section))
             }
         }
-        if (state.hasMore || state.loadingMore) {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Button(
-                    onClick = actions.onLoadMore,
-                    enabled = !state.loadingMore,
-                ) {
-                    if (state.loadingMore) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.size(8.dp))
+
+        state.items.isEmpty() -> {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                CollectionEmptyState(state = state, onRetry = actions.onRetry)
+            }
+        }
+
+        else -> {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when (state.viewModeOf(state.section)) {
+                    CollectionViewMode.LIST -> CollectionList(state, actions)
+                    CollectionViewMode.GRID -> CollectionGrid(state, actions)
+                }
+            }
+            if (state.hasMore && !state.loadingMore) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Button(onClick = actions.onLoadMore) {
+                        Text(localizedText("collectionLoadMore"))
                     }
-                    Text(localizedText("collectionLoadMore"))
                 }
             }
         }
@@ -213,6 +214,9 @@ private fun CollectionList(state: CollectionUiState, actions: CollectionActions)
                 actions = itemActions(item, actions),
             )
         }
+        if (state.loadingMore) {
+            items(COLLECTION_LOAD_MORE_SKELETON_COUNT) { CollectionItemRowSkeleton() }
+        }
     }
 }
 
@@ -231,6 +235,9 @@ private fun CollectionGrid(state: CollectionUiState, actions: CollectionActions)
                 canPlay = state.playbackAvailable,
                 actions = itemActions(item, actions),
             )
+        }
+        if (state.loadingMore) {
+            items(COLLECTION_LOAD_MORE_SKELETON_COUNT) { CollectionPosterSkeleton() }
         }
     }
 }

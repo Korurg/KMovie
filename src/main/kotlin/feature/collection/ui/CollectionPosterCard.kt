@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.widgets.Poster
 
-private const val POSTER_ASPECT_RATIO = 2f / 3f
+internal const val COLLECTION_POSTER_ASPECT_RATIO = 2f / 3f
 
 /** One collection item in the poster grid. */
 @Composable
@@ -32,7 +32,7 @@ internal fun CollectionPosterCard(item: CollectionItemUiState, canPlay: Boolean,
         modifier = Modifier.fillMaxWidth().clickable(onClick = actions.onOpen),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().aspectRatio(POSTER_ASPECT_RATIO)) {
+        Box(modifier = Modifier.fillMaxWidth().aspectRatio(COLLECTION_POSTER_ASPECT_RATIO)) {
             Poster(
                 posterPath = item.posterPath,
                 fallbackText = item.name,
