@@ -1,26 +1,18 @@
 package com.github.korurg.integration.feature.search.ui
 
 import com.github.korurg.configuration.model.RemoteJackettInstance
+import com.github.korurg.feature.audio.AudioService
 import com.github.korurg.feature.jackett.SearchService
 import com.github.korurg.feature.jackett.domain.PreparedJackett
 import com.github.korurg.feature.jackett.domain.SearchResults
+import com.github.korurg.feature.library.LibraryAddService
+import com.github.korurg.feature.library.WatchReleaseService
 import com.github.korurg.feature.recommendation.ReleaseRecommenderService
 import com.github.korurg.feature.recommendation.domain.AudioRatingPort
-import com.github.korurg.feature.search.SearchPortsService
 import com.github.korurg.feature.search.SearchScreenService
 import com.github.korurg.feature.search.SearchSourcesService
-import com.github.korurg.feature.search.domain.SearchAudioPort
-import com.github.korurg.feature.search.domain.SearchFailure
-import com.github.korurg.feature.search.domain.SearchFailureClassifier
-import com.github.korurg.feature.search.domain.SearchLibraryPort
-import com.github.korurg.feature.search.domain.SearchWatchOutcome
-import com.github.korurg.feature.search.domain.SearchWatchPort
 import com.github.korurg.feature.search.ui.SearchStateHolder
 import com.github.korurg.integration.feature.recommendation.RecommendationDatabaseFixture
-import com.github.korurg.shared.audio.AudioChoiceRequest
-import com.github.korurg.shared.audio.AudioChoiceResult
-import com.github.korurg.shared.audio.AudioOption
-import com.github.korurg.shared.ranking.ReleaseRankingPort
 import com.github.korurg.shared.ranking.StudioPriority
 import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
@@ -32,6 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,7 +59,7 @@ class SearchRecommendationRankingTest : RecommendationDatabaseFixture() {
         override fun preferredStudioId(titleId: Long): Long? = audioService.preferredForTitle(titleId)?.id
     }
 
-    private fun screenService(ranking: ReleaseRankingPort): SearchScreenService {
+    private fun screenService(recommender: ReleaseRecommenderService): SearchScreenService {
         val search = SearchService(
             connectionsProvider = { listOf(RemoteJackettInstance(id = "i1", url = "http://j", apiKey = "k")) },
             prepare = { PreparedJackett("http://j", "k") },
@@ -81,29 +75,14 @@ class SearchRecommendationRankingTest : RecommendationDatabaseFixture() {
                 searchService = search,
                 tmdbService = null,
                 tmdbGenreService = null,
-                failureClassifier = object : SearchFailureClassifier {
-                    override fun jackett(error: Throwable): SearchFailure = SearchFailure.FAILED
-                    override fun tmdb(error: Throwable): SearchFailure = SearchFailure.FAILED
-                },
                 availabilityOverride = false,
             ),
-            ports = SearchPortsService(
-                ranking = ranking,
-                watchPort = object : SearchWatchPort {
-                    override suspend fun watch(
-                        result: SearchResult,
-                        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
-                    ): SearchWatchOutcome = SearchWatchOutcome.Watching
-                },
-                audioPort = object : SearchAudioPort {
-                    override suspend fun optionsFor(result: SearchResult): List<AudioOption> = emptyList()
-
-                    override suspend fun rate(option: AudioOption, rating: Int) = Unit
-                },
-                libraryPort = object : SearchLibraryPort {
-                    override val inProgress = progress
-                },
-            ),
+            watchRelease = mock<WatchReleaseService>(),
+            audio = mock<AudioService>(),
+            libraryAdd = mock<LibraryAddService> {
+                on { inProgress } doReturn progress
+            },
+            recommender = recommender,
             ioDispatcher = testUnconfinedDispatcher(),
         )
     }

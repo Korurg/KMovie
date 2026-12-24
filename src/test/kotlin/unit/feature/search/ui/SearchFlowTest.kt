@@ -1,26 +1,18 @@
 package com.github.korurg.unit.feature.search.ui
 
 import com.github.korurg.configuration.model.RemoteJackettInstance
+import com.github.korurg.feature.audio.AudioService
 import com.github.korurg.feature.jackett.SearchService
 import com.github.korurg.feature.jackett.domain.PreparedJackett
 import com.github.korurg.feature.jackett.domain.SearchResults
-import com.github.korurg.feature.search.SearchPortsService
+import com.github.korurg.feature.library.LibraryAddService
+import com.github.korurg.feature.library.WatchReleaseService
+import com.github.korurg.feature.recommendation.ReleaseRecommenderService
 import com.github.korurg.feature.search.SearchScreenService
 import com.github.korurg.feature.search.SearchSourcesService
-import com.github.korurg.feature.search.domain.SearchAudioPort
-import com.github.korurg.feature.search.domain.SearchFailure
-import com.github.korurg.feature.search.domain.SearchFailureClassifier
-import com.github.korurg.feature.search.domain.SearchLibraryPort
-import com.github.korurg.feature.search.domain.SearchWatchOutcome
-import com.github.korurg.feature.search.domain.SearchWatchPort
 import com.github.korurg.feature.search.ui.SearchStateHolder
-import com.github.korurg.shared.audio.AudioChoiceRequest
-import com.github.korurg.shared.audio.AudioChoiceResult
-import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.ranking.RecommendationProfile
 import com.github.korurg.shared.ranking.ReleaseRanking
-import com.github.korurg.shared.ranking.ReleaseRankingPort
-import com.github.korurg.shared.release.ReleaseSort
 import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.shared.window.MonitorSize
@@ -31,6 +23,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,47 +69,26 @@ class SearchFlowTest {
 
     private fun service(available: Boolean = false): SearchScreenService {
         val progress = MutableStateFlow<Set<String>>(emptySet())
+        val recommender = mock<ReleaseRecommenderService> {
+            on { profile(anyOrNull(), anyOrNull(), anyOrNull()) } doReturn
+                RecommendationProfile(downloadSpeedMbps = 70)
+            on { rank(any(), any(), any(), any()) } doAnswer { invocation ->
+                ReleaseRanking(invocation.getArgument(0), emptyMap(), null)
+            }
+        }
         return SearchScreenService(
             sources = SearchSourcesService(
                 searchService = search,
                 tmdbService = null,
                 tmdbGenreService = null,
-                failureClassifier = object : SearchFailureClassifier {
-                    override fun jackett(error: Throwable): SearchFailure = SearchFailure.FAILED
-                    override fun tmdb(error: Throwable): SearchFailure = SearchFailure.FAILED
-                },
                 availabilityOverride = available,
             ),
-            ports = SearchPortsService(
-                ranking = object : ReleaseRankingPort {
-                    override suspend fun profile(
-                        monitorSize: MonitorSize?,
-                        targetSeason: Int?,
-                        titleId: Long?,
-                    ): RecommendationProfile = RecommendationProfile(downloadSpeedMbps = 70)
-
-                    override fun rank(
-                        results: List<SearchResult>,
-                        sort: ReleaseSort,
-                        descending: Boolean,
-                        profile: RecommendationProfile,
-                    ): ReleaseRanking = ReleaseRanking(results, emptyMap(), null)
-                },
-                watchPort = object : SearchWatchPort {
-                    override suspend fun watch(
-                        result: SearchResult,
-                        pickAudio: suspend (AudioChoiceRequest) -> AudioChoiceResult?,
-                    ): SearchWatchOutcome = SearchWatchOutcome.Watching
-                },
-                audioPort = object : SearchAudioPort {
-                    override suspend fun optionsFor(result: SearchResult): List<AudioOption> = emptyList()
-
-                    override suspend fun rate(option: AudioOption, rating: Int) = Unit
-                },
-                libraryPort = object : SearchLibraryPort {
-                    override val inProgress = progress
-                },
-            ),
+            watchRelease = mock<WatchReleaseService>(),
+            audio = mock<AudioService>(),
+            libraryAdd = mock<LibraryAddService> {
+                on { inProgress } doReturn progress
+            },
+            recommender = recommender,
             ioDispatcher = testUnconfinedDispatcher(),
         )
     }
