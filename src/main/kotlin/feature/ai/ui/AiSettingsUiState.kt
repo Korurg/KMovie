@@ -6,6 +6,8 @@ import com.github.korurg.shared.i18n.MessageKey
 data class AiSettingsUiState(
     /** LLM connection settings. */
     val llm: LlmSettingsUiState = LlmSettingsUiState(),
+    /** JEV connection settings. */
+    val jev: JevSettingsUiState = JevSettingsUiState(),
     /** Last save error. */
     val messageKey: MessageKey? = null,
 )
