@@ -26,6 +26,7 @@ import com.github.korurg.shared.status.TitleStatus
 import com.github.korurg.shared.video.VideoQuality
 import com.github.korurg.unit.shared.coroutines.testUnconfinedDispatcher
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,9 +42,12 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The card is closed and reopened for another title; anything that belonged to the
@@ -193,6 +197,26 @@ class TitleStateHolderTest {
         evaluations = emptyMap(),
         bestKey = null,
     )
+
+    @Test
+    fun `opening a title marks details loading before the load coroutine starts`() {
+        val queue = ArrayDeque<Runnable>()
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                queue.addLast(block)
+            }
+        }
+        val fixture = screen(loadResult = { loaded("Dune", null) })
+        val state = TitleStateHolder(fixture.screen, fixture.releaseScenario, CoroutineScope(dispatcher))
+
+        state.onOpen(target("Dune"))
+
+        assertTrue(state.state.value.detailsLoading)
+        assertNull(state.state.value.card)
+        while (queue.isNotEmpty()) queue.removeFirst().run()
+        assertFalse(state.state.value.detailsLoading)
+        assertEquals("Dune", state.state.value.card?.title)
+    }
 
     @Test
     fun `reset clears the stored id, the resume file and the notice`() {

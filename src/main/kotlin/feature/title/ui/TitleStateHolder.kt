@@ -100,7 +100,11 @@ class TitleStateHolder(
             mutableState.value = base.copy(target = null)
             return
         }
-        mutableState.value = base.copy(target = next, releaseQuery = next.releaseQuery())
+        mutableState.value = base.copy(
+            target = next,
+            releaseQuery = next.releaseQuery(),
+            detailsLoading = true,
+        )
         startCatalogUpdates(next)
         loadTitle(next)
     }
