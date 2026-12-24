@@ -1,25 +1,16 @@
 package com.github.korurg.feature.ai.ui
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import com.github.korurg.feature.ai.domain.LlmApiTypeOption
 import com.github.korurg.ui.i18n.localizedText
-import com.github.korurg.ui.widgets.settings.Choice
-import com.github.korurg.ui.widgets.settings.SettingPicker
 import com.github.korurg.ui.widgets.settings.SettingsDivider
 import com.github.korurg.ui.widgets.settings.SettingsErrorMessage
-import com.github.korurg.ui.widgets.settings.SettingsItem
 import com.github.korurg.ui.widgets.settings.SettingsPage
 import com.github.korurg.ui.widgets.settings.SettingsSection
 import org.koin.compose.koinInject
 
-/** AI settings: the LLM provider connection. */
+/** AI settings: the LLM and JEV provider connections. */
 @Composable
 fun AiSettingsMenu() {
     val stateHolder: AiSettingsStateHolder = koinInject()
@@ -31,81 +22,56 @@ fun AiSettingsMenu() {
         SettingsErrorMessage(state.messageKey)
         LlmSection(
             state = state.llm,
-            onProviderChange = stateHolder::onLlmProviderChanged,
-            onApiTypeChange = stateHolder::onLlmApiTypeChanged,
-            onAddressChange = stateHolder::onLlmAddressChanged,
-            onApiKeyChange = stateHolder::onLlmApiKeyChanged,
+            actions = LlmSettingsActions(
+                onProviderChange = stateHolder::onLlmProviderChanged,
+                onApiTypeChange = stateHolder::onLlmApiTypeChanged,
+                onModelChange = stateHolder::onLlmModelChanged,
+                onAddressChange = stateHolder::onLlmAddressChanged,
+                onApiKeyChange = stateHolder::onLlmApiKeyChanged,
+            ),
+        )
+        JevSection(
+            state = state.jev,
+            onProviderChange = stateHolder::onJevProviderChanged,
+            onModelChange = stateHolder::onJevModelChanged,
+            onAddressChange = stateHolder::onJevAddressChanged,
+            onApiKeyChange = stateHolder::onJevApiKeyChanged,
         )
     }
 }
 
 @Composable
-private fun LlmSection(
-    state: LlmSettingsUiState,
-    onProviderChange: (String) -> Unit,
-    onApiTypeChange: (LlmApiTypeOption) -> Unit,
-    onAddressChange: (String) -> Unit,
-    onApiKeyChange: (String) -> Unit,
-) {
+private fun LlmSection(state: LlmSettingsUiState, actions: LlmSettingsActions) {
     SettingsSection(title = localizedText("aiLlmSection")) {
-        SettingsItem(
-            title = localizedText("aiProvider"),
-            description = localizedText("aiProviderDescription"),
-        ) {
-            OutlinedTextField(
-                value = state.provider,
-                onValueChange = onProviderChange,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        AiProviderField(state.provider, actions.onProviderChange)
         SettingsDivider()
-        SettingsItem(
-            title = localizedText("aiApiType"),
-            description = localizedText("aiApiTypeDescription"),
-        ) {
-            SettingPicker(
-                options = LlmApiTypeOption.entries.map { option ->
-                    Choice(
-                        value = option,
-                        title = localizedText(llmApiTypeTitleKey(option)),
-                    )
-                },
-                selected = state.apiType,
-                onSelect = onApiTypeChange,
-            )
-        }
+        LlmApiTypeField(state.apiType, actions.onApiTypeChange)
         SettingsDivider()
-        SettingsItem(
-            title = localizedText("aiAddress"),
-            description = localizedText("aiAddressDescription"),
-        ) {
-            OutlinedTextField(
-                value = state.address,
-                onValueChange = onAddressChange,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        AiModelField(state.model, actions.onModelChange)
         SettingsDivider()
-        SettingsItem(
-            title = localizedText("aiApiKey"),
-            description = localizedText("aiApiKeyDescription"),
-        ) {
-            OutlinedTextField(
-                value = state.apiKey,
-                onValueChange = onApiKeyChange,
-                visualTransformation = PasswordVisualTransformation(),
-                placeholder = { Text("••••••••••••••••") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        AiAddressField(state.address, actions.onAddressChange)
+        SettingsDivider()
+        AiApiKeyField(state.apiKey, actions.onApiKeyChange)
     }
 }
 
-private fun llmApiTypeTitleKey(type: LlmApiTypeOption): String = when (type) {
-    LlmApiTypeOption.COMPLETIONS -> "aiApiTypeCompletions"
-    LlmApiTypeOption.RESPONSES -> "aiApiTypeResponses"
-    LlmApiTypeOption.MESSAGES -> "aiApiTypeMessages"
+@Composable
+private fun JevSection(
+    state: JevSettingsUiState,
+    onProviderChange: (String) -> Unit,
+    onModelChange: (String) -> Unit,
+    onAddressChange: (String) -> Unit,
+    onApiKeyChange: (String) -> Unit,
+) {
+    SettingsSection(title = localizedText("aiJevSection")) {
+        AiProviderField(state.provider, onProviderChange)
+        SettingsDivider()
+        JevApiTypeField()
+        SettingsDivider()
+        AiModelField(state.model, onModelChange)
+        SettingsDivider()
+        AiAddressField(state.address, onAddressChange)
+        SettingsDivider()
+        AiApiKeyField(state.apiKey, onApiKeyChange)
+    }
 }

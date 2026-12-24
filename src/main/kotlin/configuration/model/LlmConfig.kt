@@ -9,6 +9,8 @@ data class LlmConfig(
     val provider: String = "",
     /** Request format used by the provider. */
     val apiType: LlmApiType = LlmApiType.COMPLETIONS,
+    /** Model name used by the provider. */
+    val model: String = "",
     /** Provider server address. */
     val address: String = "",
     /** Provider API key. */

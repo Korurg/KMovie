@@ -13,6 +13,7 @@ import com.github.korurg.configuration.model.FlareSolverrMode
 import com.github.korurg.configuration.model.GeneralConfig
 import com.github.korurg.configuration.model.IndexerPriorityConfig
 import com.github.korurg.configuration.model.JackettConfig
+import com.github.korurg.configuration.model.JevConfig
 import com.github.korurg.configuration.model.LlmApiType
 import com.github.korurg.configuration.model.LlmConfig
 import com.github.korurg.configuration.model.LogLevel
@@ -128,6 +129,7 @@ class ConfigurationServiceTest {
             .getValue("llm").jsonObject
         assertEquals("", defaultLlm.getValue("provider").jsonPrimitive.content)
         assertEquals("completions", defaultLlm.getValue("apiType").jsonPrimitive.content)
+        assertEquals("", defaultLlm.getValue("model").jsonPrimitive.content)
         assertEquals("", defaultLlm.getValue("address").jsonPrimitive.content)
         assertEquals("", defaultLlm.getValue("apiKey").jsonPrimitive.content)
 
@@ -137,6 +139,7 @@ class ConfigurationServiceTest {
                     llm = LlmConfig(
                         provider = "OpenAI",
                         apiType = LlmApiType.RESPONSES,
+                        model = "gpt-4.1",
                         address = "https://api.openai.com/v1",
                         apiKey = "secret",
                     ),
@@ -148,6 +151,7 @@ class ConfigurationServiceTest {
 
         assertEquals("OpenAI", savedLlm.provider)
         assertEquals(LlmApiType.RESPONSES, savedLlm.apiType)
+        assertEquals("gpt-4.1", savedLlm.model)
         assertEquals("https://api.openai.com/v1", savedLlm.address)
         assertEquals("secret", savedLlm.apiKey)
         val written = json.parseToJsonElement(path.readText()).jsonObject
@@ -155,6 +159,45 @@ class ConfigurationServiceTest {
             .getValue("llm").jsonObject
             .getValue("apiType").jsonPrimitive.content
         assertEquals("responses", written)
+    }
+
+    @Test
+    fun `ai jev settings use defaults and survive a reload`() {
+        val service = ConfigurationService(json, path)
+        val defaultJev = json.parseToJsonElement(path.readText()).jsonObject
+            .getValue("aiConfig").jsonObject
+            .getValue("jev").jsonObject
+        assertEquals("", defaultJev.getValue("provider").jsonPrimitive.content)
+        assertEquals("/decisions", defaultJev.getValue("apiType").jsonPrimitive.content)
+        assertEquals("", defaultJev.getValue("model").jsonPrimitive.content)
+        assertEquals("", defaultJev.getValue("address").jsonPrimitive.content)
+        assertEquals("", defaultJev.getValue("apiKey").jsonPrimitive.content)
+
+        service.save(
+            appConfig = service.appConfig.copy(
+                aiConfig = service.appConfig.aiConfig.copy(
+                    jev = JevConfig(
+                        provider = "JEV",
+                        model = "jev-model",
+                        address = "https://jev.local",
+                        apiKey = "secret",
+                    ),
+                ),
+            ),
+        )
+        val reloaded = ConfigurationService(json, path)
+        val savedJev = reloaded.appConfig.aiConfig.jev
+
+        assertEquals("JEV", savedJev.provider)
+        assertEquals("/decisions", savedJev.apiType)
+        assertEquals("jev-model", savedJev.model)
+        assertEquals("https://jev.local", savedJev.address)
+        assertEquals("secret", savedJev.apiKey)
+        val written = json.parseToJsonElement(path.readText()).jsonObject
+            .getValue("aiConfig").jsonObject
+            .getValue("jev").jsonObject
+            .getValue("apiType").jsonPrimitive.content
+        assertEquals("/decisions", written)
     }
 
     @Test
