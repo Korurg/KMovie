@@ -9,7 +9,6 @@ import com.github.korurg.di.coroutineModule
 import com.github.korurg.di.databaseModule
 import com.github.korurg.di.dockerModule
 import com.github.korurg.di.httpClientModule
-import com.github.korurg.di.libraryWiringModule
 import com.github.korurg.di.loggingModule
 import com.github.korurg.di.playbackWiringModule
 import com.github.korurg.di.posterStoreModule
@@ -126,7 +125,6 @@ class DiGraphTest {
         tasteModule(),
         homeModule(),
         libraryModule(),
-        libraryWiringModule(),
         torrentsModule(),
         torrentsWiringModule(),
         settingsModule(),

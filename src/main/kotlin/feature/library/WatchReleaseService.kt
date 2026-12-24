@@ -1,14 +1,18 @@
 package com.github.korurg.feature.library
 
-import com.github.korurg.database.TitleRepository
 import com.github.korurg.database.WatchProgressRepository
 import com.github.korurg.database.domain.application.TitleRecord
+import com.github.korurg.feature.audio.AudioService
+import com.github.korurg.feature.episodes.EpisodeCatalogService
 import com.github.korurg.feature.library.domain.AudioStart
 import com.github.korurg.feature.library.domain.EpisodeFilePlayback
 import com.github.korurg.feature.library.domain.LibraryFailure
 import com.github.korurg.feature.library.domain.LibraryResult
 import com.github.korurg.feature.library.domain.WatchOutcome
-import com.github.korurg.feature.library.domain.WatchReleasePorts
+import com.github.korurg.feature.library.mapper.playbackRequest
+import com.github.korurg.feature.library.mapper.studioId
+import com.github.korurg.feature.library.mapper.withAudio
+import com.github.korurg.feature.playback.PlaybackService
 import com.github.korurg.feature.torrserver.domain.TorrentSnapshot
 import com.github.korurg.shared.audio.AudioChoiceRequest
 import com.github.korurg.shared.audio.AudioChoiceResult
@@ -16,7 +20,6 @@ import com.github.korurg.shared.audio.AudioOption
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import com.github.korurg.shared.episode.EpisodeRef
 import com.github.korurg.shared.episode.pickStart
-import com.github.korurg.shared.playback.PlaybackRequest
 import com.github.korurg.shared.release.SearchResult
 import com.github.korurg.shared.torrent.TorrentFile
 import com.github.korurg.shared.torrent.pickVideo
@@ -40,9 +43,10 @@ private val logger = KotlinLogging.logger {}
  */
 class WatchReleaseService(
     private val library: LibraryService,
-    private val titles: TitleRepository,
     private val progress: WatchProgressRepository,
-    private val ports: WatchReleasePorts,
+    private val episodes: EpisodeCatalogService,
+    private val audio: AudioService,
+    private val playback: PlaybackService,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /**
@@ -65,7 +69,7 @@ class WatchReleaseService(
         // The card knows its title, so the episode mapping decides; the search
         // screen has none, and a season pack there starts at its earliest
         // episode rather than at whichever file is largest.
-        val episodeFile = titleId?.let { id -> ports.episodes.startFile(id, status.hash, files, continued) }
+        val episodeFile = titleId?.let { id -> episodes.startFile(id, status.hash, files, continued) }
         episodeFile ?: if (titleId == null) files.pickStart() else files.pickVideo()
     }
 
@@ -86,7 +90,7 @@ class WatchReleaseService(
         val id = titleId ?: return WatchOutcome.Failed(LibraryFailure.EPISODE_NOT_FOUND)
         var episodeMissing = false
         val outcome = watchWithFilePick(result, id, seasonNumber, pickAudio) { status, files ->
-            ports.episodes.startEpisodeFile(id, status.hash, files, episode).also { file ->
+            episodes.startEpisodeFile(id, status.hash, files, episode).also { file ->
                 if (file == null) episodeMissing = true
             }
         }
@@ -152,7 +156,7 @@ class WatchReleaseService(
     }
 
     private suspend fun loadTitle(titleId: Long): TitleRecord? = withContext(ioDispatcher) {
-        runCatchingCancellable { titles.titleById(titleId) }
+        runCatchingCancellable { library.titleById(titleId) }
             .onFailure { logger.error(it) { "database: cannot read title $titleId" } }
             .getOrNull()
     }
@@ -194,7 +198,7 @@ class WatchReleaseService(
         }
         val options = if (remembered?.audioStudioId == null && result != null) {
             withContext(ioDispatcher) {
-                runCatchingCancellable { ports.audio.optionsFor(result) }
+                runCatchingCancellable { audio.optionsFor(result) }
                     .onFailure { logger.warn(it) { "audio: cannot read the audio options" } }
                     .getOrDefault(emptyList())
             }
@@ -203,7 +207,7 @@ class WatchReleaseService(
         }
         val seasonCandidate = if (remembered?.audioStudioId == null && titleId != null && seasonNumber != null) {
             withContext(ioDispatcher) {
-                runCatchingCancellable { ports.audio.preferredStudioForSeason(titleId, seasonNumber) }
+                runCatchingCancellable { audio.preferredForSeason(titleId, seasonNumber).studioId() }
                     .onFailure { logger.error(it) { "database: cannot read the season's audio choice" } }
                     .getOrNull()
             }
@@ -212,7 +216,7 @@ class WatchReleaseService(
         }
         val titleCandidate = if (remembered?.audioStudioId == null && seasonCandidate == null && titleId != null) {
             withContext(ioDispatcher) {
-                runCatchingCancellable { ports.audio.preferredStudioForTitle(titleId) }
+                runCatchingCancellable { audio.preferredForTitle(titleId).studioId() }
                     .onFailure { logger.error(it) { "database: cannot read the title's audio choice" } }
                     .getOrNull()
             }
@@ -265,19 +269,16 @@ class WatchReleaseService(
     }
 
     private fun start(context: PlayContext, audio: StartAudio) {
-        val added = context.added
-        ports.player.play(
-            PlaybackRequest(
-                torrentHash = added.torrentHash,
-                filePath = added.filePath,
-                fileIndex = added.fileId,
-                fallbackFile = TorrentFile(added.fileId, added.filePath),
+        playback.play(
+            playbackRequest(
+                added = context.added,
                 titleId = context.titleId,
+                seasonNumber = context.seasonNumber,
+                restartFromBeginning = context.restartFromBeginning,
+            ).withAudio(
                 audioStudioId = audio.studioId,
                 audioTrackIndex = audio.trackIndex,
-                seasonNumber = context.seasonNumber,
                 rememberForSeason = audio.rememberForSeason,
-                restartFromBeginning = context.restartFromBeginning,
             ),
         )
     }
@@ -289,7 +290,7 @@ class WatchReleaseService(
         }
         val option = result.option
         val studioId = withContext(ioDispatcher) {
-            runCatchingCancellable { ports.audio.ensureStudio(option.matchedName) }
+            runCatchingCancellable { audio.ensureStudio(option.matchedName).studioId() }
                 .onFailure { logger.error(it) { "database: cannot save the audio studio" } }
                 .getOrNull()
         } ?: option.studioId
@@ -301,7 +302,7 @@ class WatchReleaseService(
         if (seasonTarget != null && studioId != null) {
             withContext(ioDispatcher) {
                 runCatchingCancellable {
-                    ports.audio.rememberSeasonChoice(seasonTarget.first, seasonTarget.second, studioId)
+                    audio.rememberSeasonChoice(seasonTarget.first, seasonTarget.second, studioId)
                 }.onFailure { logger.error(it) { "database: cannot save the season's audio choice" } }
             }
         }
