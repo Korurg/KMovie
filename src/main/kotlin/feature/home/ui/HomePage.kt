@@ -34,6 +34,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.korurg.feature.home.domain.ContinueWatchingItem
 import com.github.korurg.feature.home.domain.HomePopularTitle
+import com.github.korurg.feature.search.domain.SearchOpenTarget
+import com.github.korurg.feature.search.ui.HomeSearchHost
+import com.github.korurg.feature.taste.ui.TasteSurveyHost
 import com.github.korurg.ui.i18n.localizedText
 import com.github.korurg.ui.theme.CardColor
 import com.github.korurg.ui.theme.PosterPlaceholderEnd
@@ -45,8 +48,8 @@ import org.koin.compose.koinInject
 /**
  * Home screen.
  *
- * Top to bottom: the optional [searchHeader] supplied by the shell, the optional
- * [tasteSurvey] card, "continue watching", then — when a TMDB integration is
+ * Top to bottom: the search block of the search feature, the taste survey card of
+ * the taste feature, "continue watching", then — when a TMDB integration is
  * available — the popular films and popular series rails. Without TMDB the rails are
  * absent; the continue-watching cards still show the posters already in the on-disk
  * cache, because a linked title carries its poster path even when the network is down.
@@ -55,8 +58,7 @@ import org.koin.compose.koinInject
 fun HomePage(
     onOpenContinue: (ContinueWatchingItem) -> Unit,
     onOpenPopular: (HomePopularTitle) -> Unit,
-    searchHeader: @Composable () -> Unit = {},
-    tasteSurvey: @Composable () -> Unit = {},
+    onOpenSearchTitle: (SearchOpenTarget) -> Unit,
     stateHolder: HomeStateHolder = koinInject(),
 ) {
     val state by stateHolder.state.collectAsState()
@@ -70,8 +72,8 @@ fun HomePage(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Text(localizedText("home"), style = MaterialTheme.typography.headlineMedium)
-        searchHeader()
-        tasteSurvey()
+        HomeSearchHost(onOpenTitle = onOpenSearchTitle)
+        TasteSurveyHost()
 
         ContinueWatchingRail(
             items = state.continueWatching,

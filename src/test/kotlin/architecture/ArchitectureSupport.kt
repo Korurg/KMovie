@@ -160,6 +160,18 @@ internal fun isNestedShellEntryPoint(item: JavaClass): Boolean {
 
 internal fun isPublicFeatureEntryPoint(target: JavaClass): Boolean = isTopLevelClass(target) && isEntryPoint(target)
 
+internal fun isAllowedOrchestratorEntryPointDependency(item: JavaClass, target: JavaClass): Boolean {
+    val sourceFeature = featureName(item.packageName) ?: return false
+    val targetFeature = featureName(target.packageName) ?: return false
+    if (sourceFeature == targetFeature || sourceFeature in INTEGRATION_FEATURES ||
+        targetFeature in INTEGRATION_FEATURES
+    ) {
+        return false
+    }
+    if (sourceFeature !in ORCHESTRATOR_FEATURES || !isEntryPoint(item)) return false
+    return isPublicFeatureEntryPoint(target) || isFeatureDomain(target.packageName)
+}
+
 internal fun isPublicSettingsMenu(target: JavaClass): Boolean = featureName(target.packageName) != null &&
     isUiPackage(target.packageName) &&
     (target.simpleName.endsWith("SettingsMenu") || target.simpleName.endsWith("SettingsMenuKt"))
@@ -193,6 +205,7 @@ private fun isIntegrationCrossFeatureDependencyAllowed(item: JavaClass, target: 
 }
 
 private fun isProductCrossFeatureDependencyAllowed(item: JavaClass, target: JavaClass): Boolean = when {
+    isAllowedOrchestratorEntryPointDependency(item, target) -> true
     isServiceLike(item) -> isServiceLike(target) || isFeatureDomain(target.packageName)
     isFeatureMapper(item.packageName) -> isFeatureDomain(target.packageName)
     else -> false
@@ -221,10 +234,31 @@ internal fun dependOnOtherFeaturesOnlyByAllowedBoundary() =
                             SimpleConditionEvent.violated(
                                 item,
                                 "${item.name} cannot depend on ${target.name} across features; " +
-                                    "allowed: service -> service/domain, mapper -> domain",
+                                    "allowed: service -> service/domain, mapper -> domain, " +
+                                    "orchestrator entry point -> public entry point/domain",
                             ),
                         )
                     }
+                }
+        }
+    }
+
+internal fun uiDependsOnlyOnOwnFeature() =
+    object : ArchCondition<JavaClass>("depend only on classes from the same feature") {
+        override fun check(item: JavaClass, events: ConditionEvents) {
+            val sourceFeature = featureName(item.packageName) ?: return
+            item.directDependenciesFromSelf
+                .map { it.targetClass }
+                .distinct()
+                .filter { target -> featureName(target.packageName)?.let { it != sourceFeature } == true }
+                .filterNot { target -> isAllowedOrchestratorEntryPointDependency(item, target) }
+                .forEach { target ->
+                    events.add(
+                        SimpleConditionEvent.violated(
+                            item,
+                            "${item.name} depends on ${target.name} from another feature",
+                        ),
+                    )
                 }
         }
     }
