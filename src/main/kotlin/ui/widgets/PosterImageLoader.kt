@@ -1,7 +1,6 @@
 package com.github.korurg.ui.widgets
 
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,7 +13,7 @@ internal class PosterImageLoader(
     suspend fun load(posterPath: String, size: String): ImageBitmap? {
         val file = store.cachedFile(posterPath, size) ?: return null
         return withContext(ioDispatcher) {
-            PosterImages.load(file.toString())?.toComposeImageBitmap()
+            PosterImages.load(posterPath, size, file)
         }
     }
 }

@@ -1,7 +1,10 @@
-package com.github.korurg.feature.tmdb.posters
+package com.github.korurg.feature.tmdb
 
 import com.github.korurg.configuration.ConfigurationService
 import com.github.korurg.feature.tmdb.client.TmdbClient
+import com.github.korurg.feature.tmdb.posters.PosterCacheEntry
+import com.github.korurg.feature.tmdb.posters.PosterCacheRules
+import com.github.korurg.feature.tmdb.posters.PosterCacheStats
 import com.github.korurg.shared.coroutines.runCatchingCancellable
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
@@ -32,7 +35,7 @@ private val logger = KotlinLogging.logger {}
  * least-recently-used files are deleted. All file work happens on the IO dispatcher,
  * because posters are requested from composition.
  */
-class TmdbPosterCache(
+class TmdbPosterService(
     private val client: HttpClient,
     private val configuration: ConfigurationService,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,

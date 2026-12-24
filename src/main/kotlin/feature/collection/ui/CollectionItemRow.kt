@@ -48,11 +48,12 @@ internal fun CollectionItemRow(item: CollectionItemUiState, canPlay: Boolean, ac
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Same size as the home poster rail, so a title already seen there is
+            // served from the on-disk and decoded caches instead of downloaded again.
             Poster(
                 posterPath = item.posterPath,
                 fallbackText = item.name,
                 modifier = Modifier.width(64.dp).height(96.dp),
-                size = "w185",
             )
             ItemDetails(item, Modifier.weight(1f))
             Column(

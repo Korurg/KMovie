@@ -6,7 +6,6 @@ import com.github.korurg.feature.tmdb.domain.TmdbPosterCacheLimits
 import com.github.korurg.feature.tmdb.domain.TmdbSettingsValues
 import com.github.korurg.feature.tmdb.domain.TmdbStatus
 import com.github.korurg.feature.tmdb.posters.PosterCacheStats
-import com.github.korurg.feature.tmdb.posters.TmdbPosterCache
 import com.github.korurg.shared.language.Language
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +19,7 @@ class TmdbSettingsService(
     private val configuration: ConfigurationService,
     private val tmdb: TmdbService,
     private val genreService: TmdbGenreService,
-    private val cache: TmdbPosterCache,
+    private val posterService: TmdbPosterService,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** Current editable settings values. */
@@ -37,9 +36,9 @@ class TmdbSettingsService(
     fun status(): TmdbStatus =
         if (configuration.appConfig.tmdbConfig.configured) tmdb.status.value else TmdbStatus.Unknown
 
-    suspend fun stats(): PosterCacheStats = withContext(ioDispatcher) { cache.stats() }
+    suspend fun stats(): PosterCacheStats = withContext(ioDispatcher) { posterService.stats() }
 
-    suspend fun clearCache(): PosterCacheStats = withContext(ioDispatcher) { cache.clear() }
+    suspend fun clearCache(): PosterCacheStats = withContext(ioDispatcher) { posterService.clear() }
 
     suspend fun loadedLanguages(): Set<Language> = withContext(ioDispatcher) { genreService.loadedLanguages() }
 
